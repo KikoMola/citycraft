@@ -1,0 +1,120 @@
+package io.github.kikomola.citycraft.client.screen;
+
+import java.text.NumberFormat;
+import java.util.List;
+import java.util.Locale;
+
+import io.github.kikomola.citycraft.client.MapTexture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+/** Paleta y piezas de dibujo comunes a todas las pantallas. */
+final class Ui {
+    static final int PANEL = 0xEB18212D;
+    static final int RAISED = 0xFF263445;
+    static final int HOVER = 0xFF34485F;
+    static final int LINE = 0xFF40546B;
+    static final int ACCENT = 0xFF49B3E8;
+    static final int TEXT = 0xFFF1F5F9;
+    static final int MUTED = 0xFF9DAEC2;
+    static final int MONEY = 0xFF7BE08B;
+    static final int DARK = 0xFF0E151E;
+
+    private Ui() {
+    }
+
+    static Font font() {
+        return Minecraft.getInstance().font;
+    }
+
+    /** Un rectangulo con las esquinas matadas. */
+    static void box(GuiGraphics g, int x, int y, int w, int h, int fill, int line) {
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+        g.fill(x + 1, y, x + w - 1, y + 1, line);
+        g.fill(x + 1, y + h - 1, x + w - 1, y + h, line);
+        g.fill(x, y + 1, x + 1, y + h - 1, line);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, line);
+    }
+
+    static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        box(g, x, y, w, h, PANEL, LINE);
+    }
+
+    static void heading(GuiGraphics g, Component text, int x, int y) {
+        g.drawString(font(), text, x, y, ACCENT, false);
+    }
+
+    /** El texto, recortado con puntos suspensivos si no cabe. */
+    static Component fit(Component text, int w) {
+        if (font().width(text) <= w) {
+            return text;
+        }
+        return Component.literal(font().plainSubstrByWidth(text.getString(), w - font().width("…")) + "…");
+    }
+
+    /** Parrafo ajustado al ancho. @return la Y siguiente */
+    static int paragraph(GuiGraphics g, Component text, int x, int y, int w, int color) {
+        List<FormattedCharSequence> lines = font().split(text, w);
+        for (FormattedCharSequence line : lines) {
+            g.drawString(font(), line, x, y, color, false);
+            y += 10;
+        }
+        return y;
+    }
+
+    static void scaled(GuiGraphics g, Component text, float x, float y, float scale, int color) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawString(font(), text, 0, 0, color, false);
+        g.pose().popPose();
+    }
+
+    /** El mapa ampliado y oscurecido, de fondo. */
+    static void backdrop(GuiGraphics g, MapTexture map, int width, int height) {
+        int size = Math.max(width, height);
+        map.draw(g, (width - size) / 2, (height - size) / 2, size);
+        g.fillGradient(0, 0, width, height, 0xB80E151E, 0xE00E151E);
+    }
+
+    static final int ICON = 9;
+
+    /** Un dibujo hecho a mano, un caracter por pixel. */
+    static void icon(GuiGraphics g, String[] rows, int x, int y, int color) {
+        for (int row = 0; row < rows.length; row++) {
+            for (int col = 0; col < rows[row].length(); col++) {
+                if (rows[row].charAt(col) == '#') {
+                    g.fill(x + col, y + row, x + col + 1, y + row + 1, color);
+                }
+            }
+        }
+    }
+
+    static final String[] PEOPLE = {" ##      ", "####  ## ", "#### ####", " ##  ####", "      ## ", "######   ", "#########", "#########"};
+    static final String[] MENU = {"#########", "#########", "         ", "         ", "#########", "#########", "         ", "#########", "#########"};
+    static final String[] HELP = {" ####### ", "##     ##", "##     ##", "     ### ", "    ##   ", "    ##   ", "         ", "    ##   ", "    ##   "};
+    static final String[] DICE = {"#########", "#       #", "# ##    #", "# ##    #", "#       #", "#    ## #", "#    ## #", "#       #", "#########"};
+    static final String[] BOLT = {"     ####", "    #### ", "    ###  ", "   ####  ", "   ###   ", "  ####   ", "  #######", " ####### ", " ####### ", "    ###  ", "   ###   ", "   ##    ", "  ##     ", "  #      "};
+    static final String[] PAUSE = {"###  ###", "###  ###", "###  ###", "###  ###", "###  ###", "###  ###", "###  ###"};
+    private static final String[] PLAY = {"#   ", "##  ", "### ", "####", "### ", "##  ", "#   "};
+
+    /** Tantos triangulos como velocidad. */
+    static void play(GuiGraphics g, int count, int centerX, int y, int color) {
+        int x = centerX - (count * 5 - 1) / 2;
+        for (int i = 0; i < count; i++) {
+            icon(g, PLAY, x + i * 5, y, color);
+        }
+    }
+
+    /** Una cifra con los separadores del idioma del juego. */
+    static String number(long value) {
+        return NumberFormat.getIntegerInstance(locale()).format(value);
+    }
+
+    private static Locale locale() {
+        return Locale.forLanguageTag(Minecraft.getInstance().getLanguageManager().getSelected().replace('_', '-'));
+    }
+}
