@@ -11,8 +11,13 @@ import com.mojang.math.Axis;
 
 import io.github.kikomola.citycraft.client.CityCamera;
 import io.github.kikomola.citycraft.client.ClientCity;
+import io.github.kikomola.citycraft.client.RoadTool;
 import io.github.kikomola.citycraft.client.Tool;
 import io.github.kikomola.citycraft.core.Calendar;
+import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.RoadDraft;
+import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Speed;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
@@ -29,6 +34,9 @@ public class CityScreen extends Screen {
     private static final int BAR = 22;
     private static final int TOOL = 26;
     private static final int TOP_BUTTON = 18;
+    private static final int ROAD = 34;
+    private static final int ROAD_HEIGHT = 22;
+    private static final int ROAD_PANEL = 56;
     private static final int DATE_WIDTH = 82;
     /** Grados por punto de pantalla al girar con el raton, y por segundo con las teclas. */
     private static final double DRAG_TURN = 0.5;
@@ -40,10 +48,17 @@ public class CityScreen extends Screen {
 
     private final Map<Speed, UiButton> speeds = new EnumMap<>(Speed.class);
     private final Map<Tool, UiButton> tools = new EnumMap<>(Tool.class);
+    private final Map<RoadType, UiButton> roads = new EnumMap<>(RoadType.class);
+    private UiButton straight;
+    private UiButton corner;
     private UiButton help;
     private long lastFrame = Util.getMillis();
     /** Si el raton esta arrastrando el mapa: no cuenta como clic en el HUD. */
     private boolean dragging;
+    /** Si el boton derecho se ha movido desde que se pulso: entonces no suelta la herramienta. */
+    private boolean moved;
+    /** Si se demuele todo lo que pase bajo el raton. */
+    private boolean wrecking;
 
     public CityScreen() {
         super(Component.translatable("citycraft.city.title"));
@@ -75,10 +90,42 @@ public class CityScreen extends Screen {
             button.setTooltip(Tooltip.create(button.getMessage()));
             tools.put(tool, addRenderableWidget(button));
         }
+        roadButtons(city.roadTool());
         int right = width - 4 - TOP_BUTTON;
         addRenderableWidget(topButton(right, "citycraft.city.menu", UiButton.glyph(Ui.MENU), this::openMenu));
         help = addRenderableWidget(topButton(right - 21, "citycraft.city.help", UiButton.glyph(Ui.HELP), city::toggleHelp));
         addRenderableWidget(topButton(right - 42, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
+    }
+
+    private void roadButtons(RoadTool tool) {
+        int x = roadPanelX() + 6;
+        int y = roadPanelY() + 28;
+        for (RoadType type : RoadTool.TYPES) {
+            UiButton button = UiButton.icon(x, y, ROAD, ROAD_HEIGHT, Component.translatable("citycraft.road." + type.id()),
+                    (g, fx, fy, w, h, color) -> roadIcon(g, type, fx + 3, fy + h / 2, w - 6), () -> tool.setType(type));
+            button.setTooltip(Tooltip.create(Component.translatable("citycraft.road." + type.id() + ".desc")));
+            roads.put(type, addRenderableWidget(button));
+            x += ROAD + 3;
+        }
+        x += 6;
+        straight = addRenderableWidget(UiButton.icon(x, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.straight"),
+                UiButton.glyph(Ui.STRAIGHT), () -> tool.setCorner(false)));
+        corner = addRenderableWidget(UiButton.icon(x + ROAD_HEIGHT + 3, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.corner"),
+                UiButton.glyph(Ui.CORNER), () -> tool.setCorner(true)));
+        straight.setTooltip(Tooltip.create(straight.getMessage()));
+        corner.setTooltip(Tooltip.create(corner.getMessage()));
+    }
+
+    private static int roadPanelWidth() {
+        return RoadTool.TYPES.size() * (ROAD + 3) + 6 + 2 * (ROAD_HEIGHT + 3) + 9;
+    }
+
+    private int roadPanelX() {
+        return (width - roadPanelWidth()) / 2;
+    }
+
+    private int roadPanelY() {
+        return height - BAR - TOOL - 8 - ROAD_PANEL - 4;
     }
 
     private static UiButton topButton(int x, String label, UiButton.Face face, Runnable action) {
@@ -123,17 +170,121 @@ public class CityScreen extends Screen {
         speeds.forEach((speed, button) -> button.setSelected(speed == city.speed()));
         tools.forEach((tool, button) -> button.setSelected(tool == city.tool()));
         help.setSelected(city.showHelp());
+        RoadTool road = city.roadTool();
+        roads.forEach((type, button) -> {
+            button.visible = city.tool() == Tool.ROADS;
+            button.setSelected(type == road.type());
+        });
+        straight.visible = corner.visible = city.tool() == Tool.ROADS;
+        straight.setSelected(!road.corner());
+        corner.setSelected(road.corner());
+        boolean free = !overHud(mouseX, mouseY);
+        road.hover(free && (city.tool() == Tool.ROADS || city.tool() == Tool.BULLDOZE) ? pick(city) : null);
+        if (wrecking && city.tool() == Tool.BULLDOZE) {
+            road.demolish();
+        }
         bar(g, city);
         int count = Tool.values().length;
         int trayWidth = count * (TOOL + 3) + 5;
         Ui.panel(g, (width - trayWidth) / 2, height - BAR - TOOL - 8, trayWidth, TOOL + 9);
-        if (city.tool() != null) {
+        if (city.tool() == Tool.ROADS) {
+            roadPanel(g, road);
+        } else if (city.tool() != null) {
             toolPanel(g, city.tool());
         }
         if (city.showHelp()) {
             help(g);
         }
         super.render(g, mouseX, mouseY, partialTick);
+        if (free) {
+            label(g, city, mouseX, mouseY);
+        }
+    }
+
+    /** Con la posicion exacta del raton: la de la interfaz va a saltos de varios pixeles. */
+    private Vec3 pick(ClientCity city) {
+        return city.camera().pick(minecraft.mouseHandler.xpos() / minecraft.getWindow().getScreenWidth(),
+                minecraft.mouseHandler.ypos() / minecraft.getWindow().getScreenHeight(), aspect());
+    }
+
+    private void roadPanel(GuiGraphics g, RoadTool tool) {
+        int x = roadPanelX();
+        int y = roadPanelY();
+        int w = roadPanelWidth();
+        Ui.panel(g, x, y, w, ROAD_PANEL);
+        String key = "citycraft.road." + tool.type().id();
+        Ui.heading(g, Component.translatable(key), x + 8, y + 6);
+        g.drawString(font, Component.translatable(key + ".desc"), x + 8, y + 17, Ui.MUTED, false);
+        String cost = Ui.number(tool.type().cost);
+        money(g, cost, x + w - 8 - font.width(cost), y + 6, Ui.MONEY);
+    }
+
+    /** Una cantidad con su esmeralda delante. */
+    private void money(GuiGraphics g, String amount, int x, int y, int color) {
+        g.drawString(font, amount, x, y, color, false);
+        g.pose().pushPose();
+        g.pose().translate(x - 14, y - 2, 0);
+        g.pose().scale(0.75F, 0.75F, 1);
+        g.renderItem(EMERALD, 0, 0);
+        g.pose().popPose();
+    }
+
+    /** Junto al raton: lo que cuesta lo que se esta trazando, o lo que lo impide. */
+    private void label(GuiGraphics g, ClientCity city, int mouseX, int mouseY) {
+        String amount = null;
+        Component problem = null;
+        if (city.tool() == Tool.ROADS && city.roadTool().draft() != null) {
+            RoadDraft draft = city.roadTool().draft();
+            amount = draft.roads().isEmpty() ? null : Ui.number(draft.cost());
+            problem = draft.problem() == null ? null : Component.translatable("citycraft.problem." + draft.problem().id());
+        } else if (city.tool() == Tool.BULLDOZE && city.roadTool().target() != null) {
+            Road road = city.roadTool().target();
+            amount = road.type().buildable ? "+" + Ui.number(City.refund(road)) : null;
+            problem = road.type().buildable ? null : Component.translatable("citycraft.problem.keep_highway");
+        }
+        if (amount == null && problem == null) {
+            return;
+        }
+        int inner = Math.max(amount == null ? 0 : font.width(amount) + 14, problem == null ? 0 : font.width(problem));
+        int h = 8 + (amount == null ? 0 : 10) + (problem == null ? 0 : 10);
+        int x = Math.min(mouseX + 12, width - inner - 14);
+        int y = Math.clamp(mouseY - h - 4, 2, height - BAR - h);
+        Ui.panel(g, x, y, inner + 12, h);
+        int row = y + 5;
+        if (amount != null) {
+            money(g, amount, x + 20, row, problem == null ? Ui.MONEY : Ui.MUTED);
+            row += 10;
+        }
+        if (problem != null) {
+            g.drawString(font, problem, x + 6, row, Ui.BAD, false);
+        }
+    }
+
+    /** Un trozo de carretera visto desde arriba. */
+    private static void roadIcon(GuiGraphics g, RoadType type, int x, int centerY, int w) {
+        boolean avenue = type == RoadType.AVENUE;
+        int walk = avenue ? 8 : type == RoadType.ONE_WAY ? 5 : 6;
+        int lane = avenue ? 7 : type == RoadType.ONE_WAY ? 3 : 5;
+        g.fill(x, centerY - walk, x + w, centerY + walk, 0xFFA9AFB6);
+        g.fill(x, centerY - lane, x + w, centerY + lane, 0xFF3B4048);
+        if (avenue) {
+            g.fill(x, centerY - 1, x + w, centerY + 1, 0xFF6C9A48);
+        }
+        if (type.isOneWay()) {
+            for (int side = type == RoadType.ONE_WAY ? 0 : -3; side <= 3; side += 6) {
+                int tip = x + w / 2 + 5;
+                g.fill(x + w / 2 - 6, centerY + side, tip - 2, centerY + side + 1, Ui.TEXT);
+                g.fill(tip - 3, centerY + side - 1, tip - 2, centerY + side + 2, Ui.TEXT);
+                g.fill(tip - 2, centerY + side, tip, centerY + side + 1, Ui.TEXT);
+            }
+        }
+        if (type != RoadType.ONE_WAY) {
+            for (int dash = x + 1; dash < x + w - 2; dash += 6) {
+                for (int side = avenue ? -4 : 0; side <= 4; side += 8) {
+                    g.fill(dash, centerY + side, dash + 3, centerY + side + 1, 0xFFD9DADB);
+                }
+            }
+        }
     }
 
     private void bar(GuiGraphics g, ClientCity city) {
@@ -172,7 +323,7 @@ public class CityScreen extends Screen {
     }
 
     private void toolPanel(GuiGraphics g, Tool tool) {
-        Component text = Component.translatable("citycraft.tool.soon");
+        Component text = Component.translatable(tool == Tool.BULLDOZE ? "citycraft.tool.bulldoze.hint" : "citycraft.tool.soon");
         Component name = Component.translatable(tool.key());
         int w = Math.max(font.width(text), font.width(name)) + 16;
         int x = (width - w) / 2;
@@ -221,7 +372,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "bulldoze", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         int keys = 0;
@@ -282,6 +433,9 @@ public class CityScreen extends Screen {
         }
         switch (key) {
             case GLFW.GLFW_KEY_ESCAPE -> {
+                if (city.roadTool().cancel()) {
+                    return true;
+                }
                 if (city.tool() != null) {
                     city.dropTool();
                 } else {
@@ -292,6 +446,9 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_1 -> city.setSpeed(Speed.NORMAL);
             case GLFW.GLFW_KEY_2 -> city.setSpeed(Speed.FAST);
             case GLFW.GLFW_KEY_3 -> city.setSpeed(Speed.FASTEST);
+            case GLFW.GLFW_KEY_R -> city.toggleTool(Tool.ROADS);
+            case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
+            case GLFW.GLFW_KEY_C -> city.roadTool().setCorner(!city.roadTool().corner());
             case GLFW.GLFW_KEY_H -> city.toggleHelp();
             case GLFW.GLFW_KEY_N -> city.camera().faceNorth();
             default -> {
@@ -309,7 +466,10 @@ public class CityScreen extends Screen {
 
     /** Si el raton esta sobre algo del HUD, y no sobre la ciudad. */
     private boolean overHud(double mouseX, double mouseY) {
-        return mouseY >= height - BAR || getChildAt(mouseX, mouseY).isPresent();
+        ClientCity city = ClientCity.current();
+        boolean overPanel = city != null && city.tool() == Tool.ROADS && mouseX >= roadPanelX() && mouseX < roadPanelX() + roadPanelWidth()
+                && mouseY >= roadPanelY();
+        return mouseY >= height - BAR || overPanel || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }
 
     @Override
@@ -319,11 +479,26 @@ public class CityScreen extends Screen {
             return true;
         }
         dragging = !overHud(mouseX, mouseY);
+        moved = false;
+        ClientCity city = ClientCity.current();
+        if (city != null && dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            if (city.tool() == Tool.ROADS) {
+                city.roadTool().press();
+            }
+            wrecking = city.tool() == Tool.BULLDOZE;
+        }
         return true;
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        ClientCity city = ClientCity.current();
+        if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && city.tool() == Tool.ROADS && city.roadTool().isDrawing() && dragging) {
+            city.roadTool().release();
+        } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && dragging && !moved && !city.roadTool().cancel()) {
+            city.dropTool();
+        }
+        wrecking = false;
         dragging = false;
         return super.mouseReleased(mouseX, mouseY, button);
     }
@@ -339,6 +514,7 @@ public class CityScreen extends Screen {
             city.camera().tilt(dragY * DRAG_TURN);
         } else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             // El terreno sigue al raton
+            moved = true;
             Vec3 before = city.camera().groundAt((mouseX - dragX) / width, (mouseY - dragY) / height, aspect());
             Vec3 after = city.camera().groundAt(mouseX / width, mouseY / height, aspect());
             city.camera().pan(before.x - after.x, before.z - after.z);

@@ -3,6 +3,7 @@ package io.github.kikomola.citycraft.client;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Terrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -24,7 +25,7 @@ public final class CityCamera {
     /** Lo menos que se separa del suelo que tiene justo debajo. */
     private static final double CLEARANCE = 5;
 
-    private final Terrain terrain;
+    private Landscape landscape;
     private double x;
     private double y;
     private double z;
@@ -37,12 +38,17 @@ public final class CityCamera {
     private double targetYaw = yaw;
     private double targetPitch = pitch;
 
-    CityCamera(Terrain terrain) {
-        this.terrain = terrain;
-        int start = terrain.start();
+    CityCamera(Landscape landscape) {
+        this.landscape = landscape;
+        int start = landscape.terrain().start();
         targetX = x = Grid.center(Grid.cellX(start));
         targetZ = z = Grid.center(Grid.cellZ(start));
         y = groundLevel(x, z);
+    }
+
+    /** Cambia el suelo sobre el que se mueve, al terminar una obra. */
+    void setLandscape(Landscape landscape) {
+        this.landscape = landscape;
     }
 
     /** Vuelve a mirar lo que se miraba desde unos ojos, como al volver a una ciudad guardada. */
@@ -152,7 +158,7 @@ public final class CityCamera {
         double sum = 0;
         for (int dx = -12; dx <= 12; dx += 6) {
             for (int dz = -12; dz <= 12; dz += 6) {
-                sum += terrain.standY(atX + dx, atZ + dz);
+                sum += landscape.standY(atX + dx, atZ + dz);
             }
         }
         return sum / 25;
@@ -162,7 +168,7 @@ public final class CityCamera {
 
     public Vec3 position() {
         Vec3 eye = new Vec3(x, y, z).subtract(ray(0.5, 0.5, 1).scale(distance));
-        return new Vec3(eye.x, Math.max(eye.y, terrain.standY(eye.x, eye.z) + CLEARANCE), eye.z);
+        return new Vec3(eye.x, Math.max(eye.y, landscape.standY(eye.x, eye.z) + CLEARANCE), eye.z);
     }
 
     /** Direccion del rayo que pasa por un punto de la pantalla (0 a 1 en cada eje). */
@@ -203,7 +209,7 @@ public final class CityCamera {
         double from = Math.max(0, (Terrain.MAX_Y + 1 - eye.y) / Math.min(ray.y, -0.05));
         for (double far = from; far < from + 900; far += 0.4) {
             Vec3 at = eye.add(ray.scale(far));
-            if (at.y <= terrain.standY(at.x, at.z)) {
+            if (at.y <= landscape.standY(at.x, at.z)) {
                 return at.x >= 0 && at.z >= 0 && at.x < Grid.BLOCKS && at.z < Grid.BLOCKS ? at : null;
             }
         }

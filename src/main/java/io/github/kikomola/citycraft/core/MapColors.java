@@ -19,6 +19,18 @@ public final class MapColors {
         return of(BLOCKS, terrain, x, z);
     }
 
+    /** Lo mismo, con lo que se haya construido. */
+    public static int blocks(Landscape landscape, int x, int z) {
+        Landscape.Column column = landscape.column(x, z);
+        if (column.paving() == Landscape.Paving.ASPHALT) {
+            return 0x484849;
+        }
+        if (column.paving() == Landscape.Paving.SIDEWALK) {
+            return 0x9E9E9E;
+        }
+        return column.paving() != null || column.ground() != landscape.terrain().groundY(x, z) ? BLOCKS.grass : blocks(landscape.terrain(), x, z);
+    }
+
     private static int of(Palette palette, Terrain terrain, int x, int z) {
         int y = terrain.groundY(x, z);
         return switch (terrain.surface(x, z)) {

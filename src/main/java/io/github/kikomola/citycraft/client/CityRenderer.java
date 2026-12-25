@@ -3,7 +3,10 @@ package io.github.kikomola.citycraft.client;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import io.github.kikomola.citycraft.core.Grid;
-import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.RoadDraft;
+import io.github.kikomola.citycraft.core.RoadType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -24,7 +27,7 @@ final class CityRenderer {
     static void border(ClientCity city, Vec3 eye) {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
-        Terrain terrain = city.terrain();
+        Landscape terrain = city.landscape();
         for (int from = 0; from < Grid.BLOCKS; from += DASH_AND_GAP) {
             for (int along = from; along < from + DASH; along++) {
                 for (int side = 0; side <= Grid.BLOCKS; side += Grid.BLOCKS) {
@@ -36,11 +39,142 @@ final class CityRenderer {
         buffers.endBatch(RenderType.debugQuads());
     }
 
-    private static void quad(VertexConsumer out, Terrain terrain, Vec3 eye, double x0, double z0, double x1, double z1) {
+    private static void quad(VertexConsumer out, Landscape terrain, Vec3 eye, double x0, double z0, double x1, double z1) {
         double y = 0.12 + Math.max(terrain.standY(x0, z0), terrain.standY(x1 - 0.01, z1 - 0.01));
         out.addVertex((float) (x0 - eye.x), (float) (y - eye.y), (float) (z0 - eye.z)).setColor(BORDER);
         out.addVertex((float) (x0 - eye.x), (float) (y - eye.y), (float) (z1 - eye.z)).setColor(BORDER);
         out.addVertex((float) (x1 - eye.x), (float) (y - eye.y), (float) (z1 - eye.z)).setColor(BORDER);
         out.addVertex((float) (x1 - eye.x), (float) (y - eye.y), (float) (z0 - eye.z)).setColor(BORDER);
+    }
+
+    // --- Herramientas ---
+
+    private static final int GRID = 0x38FFFFFF;
+    private static final int GOOD = 0x46B4F0;
+    private static final int BAD = 0xF05A46;
+    /** Hasta donde se ve la cuadricula alrededor del raton, en celdas. */
+    private static final int GRID_REACH = 7;
+
+    static void tool(ClientCity city, Vec3 eye) {
+        if (city.tool() != Tool.ROADS && city.tool() != Tool.BULLDOZE) {
+            return;
+        }
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        Ribbon ribbon = new Ribbon(buffers.getBuffer(RenderType.debugQuads()), city.landscape(), eye);
+        RoadTool tool = city.roadTool();
+        if (city.tool() == Tool.BULLDOZE) {
+            Road road = tool.target();
+            if (road != null) {
+                int color = road.type().buildable ? 0xA0000000 | BAD : 0x60808080;
+                ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
+            }
+        } else if (tool.hover() >= 0) {
+            grid(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()));
+            RoadDraft draft = tool.draft();
+            if (draft != null) {
+                draft(ribbon, draft, tool.type());
+            }
+        }
+        buffers.endBatch(RenderType.debugQuads());
+    }
+
+    /** Las celdas de alrededor del raton, que se apagan al alejarse, y la elegida. */
+    private static void grid(Ribbon ribbon, int cellX, int cellZ) {
+        for (int i = -GRID_REACH; i <= GRID_REACH + 1; i++) {
+            for (int j = -GRID_REACH; j <= GRID_REACH; j++) {
+                int alpha = (int) (0x48 * (1 - Math.hypot(i - 0.5, j) / (GRID_REACH + 1.5)));
+                if (alpha > 4) {
+                    int color = alpha << 24 | GRID & 0xFFFFFF;
+                    double side = (cellX + i) * Grid.CELL;
+                    double from = (cellZ + j) * Grid.CELL;
+                    ribbon.line(side, from, side, from + Grid.CELL, 0.12, color);
+                    side = (cellZ + i) * Grid.CELL;
+                    from = (cellX + j) * Grid.CELL;
+                    ribbon.line(from, side, from + Grid.CELL, side, 0.12, color);
+                }
+            }
+        }
+        double x = cellX * Grid.CELL;
+        double z = cellZ * Grid.CELL;
+        int color = 0xE0FFFFFF;
+        ribbon.line(x, z, x + Grid.CELL, z, 0.3, color);
+        ribbon.line(x, z + Grid.CELL, x + Grid.CELL, z + Grid.CELL, 0.3, color);
+        ribbon.line(x, z, x, z + Grid.CELL, 0.3, color);
+        ribbon.line(x + Grid.CELL, z, x + Grid.CELL, z + Grid.CELL, 0.3, color);
+    }
+
+    private static void draft(Ribbon ribbon, RoadDraft draft, RoadType type) {
+        int color = 0x90000000 | (draft.problem() == null ? GOOD : BAD);
+        for (int i = 0; i + 1 < draft.path().size(); i++) {
+            int from = draft.path().get(i);
+            int to = draft.path().get(i + 1);
+            double x0 = Grid.center(Road.nodeX(from));
+            double z0 = Grid.center(Road.nodeZ(from));
+            double x1 = Grid.center(Road.nodeX(to));
+            double z1 = Grid.center(Road.nodeZ(to));
+            double y0 = draft.levels().get(from) + 1;
+            double y1 = draft.levels().get(to) + 1;
+            ribbon.slab(x0, z0, y0, x1, z1, y1, type.half, color);
+            if (type.isOneWay()) {
+                ribbon.arrow(x0, z0, x1, z1, Math.max(y0, y1), 0xF0FFFFFF);
+            }
+        }
+    }
+
+    /** Trazos anchos pegados al suelo, o a la altura que va a tener. */
+    private record Ribbon(VertexConsumer out, Landscape landscape, Vec3 eye) {
+        void line(double x0, double z0, double x1, double z1, double width, int color) {
+            band(x0, z0, 0, x1, z1, 0, width, color);
+        }
+
+        void road(Road road, int color, double from, double to) {
+            band(road.worldX(0), road.worldZ(0), from + 1, road.worldX(1), road.worldZ(1), to + 1, road.type().half, color);
+        }
+
+        void slab(double x0, double z0, double y0, double x1, double z1, double y1, double half, int color) {
+            band(x0, z0, y0, x1, z1, y1, half, color);
+        }
+
+        /** A trozos de dos bloques, y nunca por debajo de lo que hay. */
+        private void band(double x0, double z0, double y0, double x1, double z1, double y1, double half, int color) {
+            double length = Math.hypot(x1 - x0, z1 - z0);
+            double nx = -(z1 - z0) / length * half;
+            double nz = (x1 - x0) / length * half;
+            int parts = (int) Math.ceil(length / 2);
+            int lanes = Math.max(1, (int) Math.ceil(half / 2));
+            for (int lane = 0; lane < lanes; lane++) {
+                double a = -1 + 2.0 * lane / lanes;
+                double b = -1 + 2.0 * (lane + 1) / lanes;
+                for (int i = 0; i < parts; i++) {
+                    double t0 = (double) i / parts;
+                    double t1 = (double) (i + 1) / parts;
+                    vertex(x0 + (x1 - x0) * t0 + nx * a, z0 + (z1 - z0) * t0 + nz * a, y0 + (y1 - y0) * t0, color);
+                    vertex(x0 + (x1 - x0) * t0 + nx * b, z0 + (z1 - z0) * t0 + nz * b, y0 + (y1 - y0) * t0, color);
+                    vertex(x0 + (x1 - x0) * t1 + nx * b, z0 + (z1 - z0) * t1 + nz * b, y0 + (y1 - y0) * t1, color);
+                    vertex(x0 + (x1 - x0) * t1 + nx * a, z0 + (z1 - z0) * t1 + nz * a, y0 + (y1 - y0) * t1, color);
+                }
+            }
+        }
+
+        void arrow(double x0, double z0, double x1, double z1, double y, int color) {
+            double length = Math.hypot(x1 - x0, z1 - z0);
+            double dx = (x1 - x0) / length;
+            double dz = (z1 - z0) / length;
+            double x = (x0 + x1) / 2;
+            double z = (z0 + z1) / 2;
+            double top = Math.max(y, landscape.standY(x, z)) + 0.3;
+            corner(x - dx * 1.2 - dz * 1.4, top, z - dz * 1.2 + dx * 1.4, color);
+            corner(x - dx * 1.2 + dz * 1.4, top, z - dz * 1.2 - dx * 1.4, color);
+            corner(x + dx * 1.6, top, z + dz * 1.6, color);
+            corner(x + dx * 1.6, top, z + dz * 1.6, color);
+        }
+
+        private void vertex(double x, double z, double y, int color) {
+            corner(x, Math.max(y, landscape.standY(x, z)) + 0.15, z, color);
+        }
+
+        private void corner(double x, double y, double z, int color) {
+            out.addVertex((float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z)).setColor(color);
+        }
     }
 }

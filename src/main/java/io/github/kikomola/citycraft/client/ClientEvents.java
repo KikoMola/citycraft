@@ -9,8 +9,10 @@ import net.minecraft.Util;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -25,6 +27,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 
 /** Engancha la ciudad al bucle del cliente. */
 @EventBusSubscriber(modid = CityCraft.MOD_ID, value = Dist.CLIENT)
@@ -70,6 +73,21 @@ public final class ClientEvents {
         Minecraft mc = Minecraft.getInstance();
         if (ClientCity.current() != null && mc.player != null && mc.screen == null && mc.getOverlay() == null) {
             mc.setScreen(new CityScreen());
+        }
+    }
+
+    @SubscribeEvent
+    static void beforeTick(ClientTickEvent.Pre event) {
+        if (ClientCity.current() != null) {
+            ClientCity.current().works().tick();
+        }
+    }
+
+    @SubscribeEvent
+    static void onChunkLoad(ChunkEvent.Load event) {
+        ClientCity city = ClientCity.current();
+        if (city != null && event.getLevel() instanceof ClientLevel level && event.getChunk() instanceof LevelChunk chunk) {
+            city.works().dress(level, chunk);
         }
     }
 
@@ -142,11 +160,14 @@ public final class ClientEvents {
         Vec3 eye = event.getCamera().getPosition();
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
             city.farLand().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            city.marks().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
             RenderSystem.applyModelViewMatrix();
             CityRenderer.border(city, eye);
+            CityRenderer.tool(city, eye);
             RenderSystem.getModelViewStack().popMatrix();
             RenderSystem.applyModelViewMatrix();
         }

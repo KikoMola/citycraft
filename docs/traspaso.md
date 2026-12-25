@@ -8,10 +8,9 @@ En palabras de quien lo pide:
 > par de mapas sencillitos para probar (uno con poco relieve de terreno, unas plains, y otro algo mas complejo), sistema
 > de energia y agua sencillos y primeras carreteras. Obviamente el HUD y la vista desde arriba como Cities Skylines
 
-Es un mod para jugarse solo, sin dependencias. Se llama `CityCraft` de momento, y puede cambiar: que el nombre visible salga
-siempre de los textos. El dueño quiere pasar un logo pronto: hasta entonces, sin logo. La wiki irá en su propio
-repositorio, `citycraft-wiki`, como la de civicraft (Astro, en español e inglés), cuando haya algo jugable y el
-repositorio exista.
+Es un mod para jugarse solo, sin dependencias. Se llama `CityCraft` de momento, y puede cambiar: que el nombre visible
+salga siempre de los textos. El logo lo pasó el dueño (`src/main/resources/citycraft.png`). La wiki está en su propio
+repositorio, `KikoMola/citycraft-wiki`, como la de civicraft: Astro, en español e inglés.
 
 ## Primeras fases
 
@@ -46,6 +45,18 @@ Decisiones que conviene tomar pronto, porque lo condicionan todo. Elige una con 
 - **Lo lejano es una malla** (`client/FarLand`): se dibuja antes que los chunks y luego se borra la profundidad, así que
   cualquier bloque la tapa. Lo que se construya tendrá que salir también en ella.
 - **Un día son 40 pasos** de la simulación, y la velocidad solo dice cuántos se dan por tick (1, 3 u 8).
+
+## Decidido en la fase 2
+
+- **Clases de carretera** (`core/RoadType`): las pidió el dueño como primeras de prueba, y se irán añadiendo más. Todas
+  ocupan un número impar de celdas (1 o 3), así el eje va siempre por el centro de una y empalman entre sí.
+- **La red** (`core/RoadNetwork`) son tramos entre celdas vecinas, en ocho direcciones, y una altura por celda. Las obras
+  se calculan en `core/RoadDraft`, igual para la vista previa del cliente que para la orden en el servidor.
+- **`core/Landscape`** dice qué hay en cada columna: desmontes, terraplenes, puentes y calzada. De él salen los bloques,
+  la malla lejana y por dónde pasa el ratón. Lo que se construya después entra por ahí.
+- **Los bloques los pone cada cliente** (`client/CityWorks`): el mundo guardado solo lleva el terreno virgen.
+- **La pintura del asfalto** (`client/RoadMarks`) es una malla, no bloques: así las líneas salen finas y rectas.
+- La autopista solo se une por su final. Faltan los enlaces con rampas y los pasos elevados.
 
 ## Lo que vale del otro mod
 

@@ -1,11 +1,14 @@
 package io.github.kikomola.citycraft.world;
 
+import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Terrain;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** El terreno virgen en bloques: suelo, agua, hierba y arboles. */
+/** El mapa en bloques: suelo, agua, hierba, arboles y carreteras. */
 final class TerrainPainter {
     /** Por debajo no hay nada: no se ve nunca. */
     private static final int FLOOR_Y = Terrain.MIN_Y - 4;
@@ -13,10 +16,12 @@ final class TerrainPainter {
     private static final int CROWN = 3;
     private static final Block[] FLOWERS = {Blocks.DANDELION, Blocks.POPPY, Blocks.OXEYE_DAISY, Blocks.CORNFLOWER};
 
+    private final Landscape landscape;
     private final Terrain terrain;
 
-    TerrainPainter(Terrain terrain) {
-        this.terrain = terrain;
+    TerrainPainter(Landscape landscape) {
+        this.landscape = landscape;
+        this.terrain = landscape.terrain();
     }
 
     void paint(Canvas canvas) {
@@ -27,11 +32,14 @@ final class TerrainPainter {
         }
         for (int gx = grove(canvas.pos.getMinBlockX() - CROWN); gx <= grove(canvas.pos.getMaxBlockX() + CROWN); gx++) {
             for (int gz = grove(canvas.pos.getMinBlockZ() - CROWN); gz <= grove(canvas.pos.getMaxBlockZ() + CROWN); gz++) {
-                Terrain.Tree tree = terrain.tree(gx, gz);
+                Terrain.Tree tree = landscape.tree(gx, gz);
                 if (tree != null) {
                     tree(canvas, tree);
                 }
             }
+        }
+        for (Road road : landscape.roadsNear(canvas.pos.x, canvas.pos.z)) {
+            landscape.plantedBy(road).forEach(tree -> tree(canvas, tree));
         }
     }
 
@@ -40,8 +48,10 @@ final class TerrainPainter {
     }
 
     private void column(Canvas canvas, int x, int z) {
-        int top = terrain.groundY(x, z);
-        Terrain.Surface surface = terrain.surface(x, z);
+        Landscape.Column column = landscape.column(x, z);
+        int top = column.ground();
+        Terrain.Surface surface = column.paving() == null && top == terrain.groundY(x, z) || column.bridge() ? terrain.surface(x, z)
+                : top <= Terrain.WATER_Y ? Terrain.Surface.SAND : Terrain.Surface.GRASS;
         BlockState under = (switch (surface) {
             case GRASS -> Blocks.DIRT;
             case ROCK -> Blocks.STONE;
@@ -61,7 +71,9 @@ final class TerrainPainter {
         for (int y = top + 1; y <= Terrain.WATER_Y; y++) {
             canvas.set(x, y, z, Blocks.WATER.defaultBlockState());
         }
-        if (surface == Terrain.Surface.GRASS) {
+        if (column.paving() != null) {
+            pave(canvas, x, z, column);
+        } else if (surface == Terrain.Surface.GRASS) {
             // Las flores salen en corros: el mismo tipo en cada cuadro de 24 bloques.
             boolean meadow = terrain.scatter(x >> 3, z >> 3, 1) < 0.12;
             if (meadow && roll < 0.14) {
@@ -72,10 +84,52 @@ final class TerrainPainter {
         }
     }
 
+    // --- Carreteras ---
+
+    private void pave(Canvas canvas, int x, int z, Landscape.Column column) {
+        boolean green = !column.bridge() && (column.paving() == Landscape.Paving.MEDIAN || column.paving() == Landscape.Paving.VERGE);
+        boolean half = column.deck() % 2 != 0;
+        int top = (column.deck() - 1) / 2;
+        if (green) {
+            // La hierba no tiene losa: se queda en el escalon de abajo.
+            int y = half ? top - 1 : top;
+            canvas.set(x, top, z, Blocks.AIR.defaultBlockState());
+            canvas.set(x, y, z, Blocks.GRASS_BLOCK.defaultBlockState());
+            if (column.paving() == Landscape.Paving.MEDIAN && terrain.scatter(x, z, 4) < 0.3) {
+                canvas.leaf(x, y + 1, z, Blocks.AZALEA_LEAVES);
+            }
+            return;
+        }
+        boolean asphalt = column.paving() == Landscape.Paving.ASPHALT;
+        // Pizarra pulida, y no hormigon, porque tiene losa: asi las cuestas son del mismo color.
+        Block full = asphalt ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_STONE;
+        if (column.bridge()) {
+            canvas.set(x, top - 1, z, Blocks.STONE_BRICKS.defaultBlockState());
+            if (column.edge()) {
+                canvas.set(x, top, z, Blocks.STONE_BRICKS.defaultBlockState());
+                canvas.set(x, top + 1, z, Blocks.STONE_BRICK_SLAB.defaultBlockState());
+                return;
+            }
+            if (isPillar(x, z)) {
+                for (int y = column.ground() + 1; y < top - 1; y++) {
+                    canvas.set(x, y, z, Blocks.STONE_BRICKS.defaultBlockState());
+                }
+            }
+        }
+        canvas.set(x, top, z, half ? (asphalt ? Blocks.POLISHED_DEEPSLATE_SLAB : Blocks.SMOOTH_STONE_SLAB).defaultBlockState() : full.defaultBlockState());
+    }
+
+    /** Cuatro bloques en el centro de una celda si y otra no. */
+    private static boolean isPillar(int x, int z) {
+        int dx = Math.floorMod(x, Grid.CELL);
+        int dz = Math.floorMod(z, Grid.CELL);
+        return (dx == 3 || dx == 4) && (dz == 3 || dz == 4) && (Grid.cell(x) + Grid.cell(z)) % 2 == 0;
+    }
+
     // --- Arboles ---
 
     private void tree(Canvas canvas, Terrain.Tree tree) {
-        int y = terrain.groundY(tree.x(), tree.z()) + 1;
+        int y = landscape.column(tree.x(), tree.z()).ground() + 1;
         if (tree.species() == Terrain.Species.SPRUCE) {
             spruce(canvas, tree.x(), y, tree.z(), tree.size());
         } else {

@@ -8,6 +8,16 @@
 - Dos mapas: la llanura, casi lisa, con un río y una laguna; y la bahía, con colinas, un río que las parte y costa.
 - Cámara desde arriba: se desplaza, se acerca hacia el ratón, gira y se inclina. Lo que queda más allá de la distancia
   de renderizado se ve igualmente, en una versión sencilla.
-- HUD con las herramientas, la fecha, la población, el dinero y pausa con tres velocidades. Las herramientas aún no
-  construyen nada.
+- HUD con las herramientas, la fecha, la población, el dinero y pausa con tres velocidades. Las de electricidad y
+  agua aún no construyen nada.
 - La ciudad se guarda con el mundo, y al volver se empieza en pausa y mirando al mismo sitio.
+- Autopista de tres carriles por sentido ya construida al fundar la ciudad: viene de fuera del mapa y acaba cerca de
+  donde se empieza. Las carreteras se enganchan a su final.
+- Cuatro clases de carretera: calle de un carril por sentido, avenida de dos, y calles de sentido único de uno y de dos
+  carriles. Se trazan arrastrando o con dos clics, en línea recta (también en diagonal) o en ángulo, y se ve antes el
+  recorrido, el coste y lo que lo impide.
+- Los cruces se unen solos, con sus pasos de peatones. Las carreteras suben cuestas, abren desmontes y cruzan el agua
+  con puentes. Trazar encima otra clase igual o más ancha la cambia, y repetir una de sentido único al
+  revés le da la vuelta.
+- Demoler tramos, uno a uno o arrastrando. Se recupera la mitad de lo que cuesta el tramo en tierra firme.
+- Logo del mod.

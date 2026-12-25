@@ -1,0 +1,244 @@
+package io.github.kikomola.citycraft.client;
+
+import java.util.Collection;
+import java.util.List;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+
+import org.joml.Matrix4f;
+
+import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.RoadNetwork;
+import io.github.kikomola.citycraft.core.RoadType;
+import net.minecraft.world.phys.Vec3;
+
+/** La pintura del asfalto: lineas, flechas, pasos de peatones y lineas de detencion. No son bloques, asi salen finas y rectas. */
+final class RoadMarks implements AutoCloseable {
+    private static final int WHITE = 0xFFD9DADB;
+    /** Medio ancho de una linea. */
+    private static final double LINE = 0.18;
+    /** Lo que se levanta del suelo. */
+    private static final double LIFT = 0.04;
+    /** Lo que se acercan a la camara para que de lejos no se confundan con el asfalto. */
+    private static final float PULL = 0.9985F;
+    /** Paso de peatones y linea de detencion, desde donde acaba el cruce. */
+    private static final double ZEBRA_FROM = 0.4;
+    private static final double ZEBRA_TO = 2.2;
+    private static final double STOP_FROM = 2.7;
+    private static final double STOP_TO = 3.1;
+
+    private final ClientCity city;
+    private final TiledMesh mesh;
+
+    RoadMarks(ClientCity city) {
+        this.city = city;
+        this.mesh = new TiledMesh(this::paint);
+    }
+
+    void rebuild(Collection<Long> regions) {
+        mesh.rebuild(regions);
+    }
+
+    void draw(Vec3 eye, Matrix4f modelView, Matrix4f projection) {
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        RenderSystem.disableCull();
+        RenderSystem.disableBlend();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        mesh.draw(new Matrix4f(modelView).scale(PULL).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
+        RenderSystem.enableCull();
+    }
+
+    private void paint(BufferBuilder out, int tile) {
+        for (Road road : city.landscape().network().roads()) {
+            if (TiledMesh.tileAt(road.worldX(0), road.worldZ(0)) == tile) {
+                new Brush(out, city.landscape(), road).paint();
+            }
+        }
+    }
+
+    /**
+     * Un cruce visto desde un extremo de un tramo.
+     *
+     * @param clear  a cuantos bloques del extremo dejan de pintarse lineas; negativo si no hay cruce cerca
+     * @param zebra  si hay paso de peatones
+     */
+    private record Approach(double clear, boolean zebra) {
+    }
+
+    /** Pinta un tramo. Las posiciones son: a lo largo, desde su comienzo, y a la derecha de su eje. */
+    private static final class Brush {
+        private final BufferBuilder out;
+        private final Landscape landscape;
+        private final RoadNetwork network;
+        private final Road road;
+        private final RoadType type;
+        private final double length;
+        private final double dx;
+        private final double dz;
+        private final Approach start;
+        private final Approach end;
+
+        Brush(BufferBuilder out, Landscape landscape, Road road) {
+            this.out = out;
+            this.landscape = landscape;
+            this.network = landscape.network();
+            this.road = road;
+            this.type = road.type();
+            this.length = road.length();
+            this.dx = (road.worldX(1) - road.worldX(0)) / length;
+            this.dz = (road.worldZ(1) - road.worldZ(0)) / length;
+            Approach first = approach(road, road.start());
+            Approach last = approach(road, road.end());
+            // Entre dos cruces pegados no caben los pasos de peatones.
+            boolean cramped = first.zebra && last.zebra && length - first.clear - last.clear < 2 * STOP_TO + 1;
+            this.start = cramped ? new Approach(first.clear, false) : first;
+            this.end = cramped ? new Approach(last.clear, false) : last;
+        }
+
+        /** Busca el cruce que haya de frente saliendo por un extremo, aunque quede uno o dos tramos mas alla. */
+        private Approach approach(Road from, int node) {
+            Road current = from;
+            for (int hop = 0; hop < 3; hop++) {
+                List<Road> here = network.at(node);
+                Road last = current;
+                if (network.isJunction(node)) {
+                    double room = here.stream().filter(other -> other.direction() != last.direction())
+                            .mapToDouble(other -> other.type().asphalt).max().orElse(0.5);
+                    boolean acute = here.stream().anyMatch(other -> other.direction() != last.direction() && other.isDiagonal() != last.isDiagonal());
+                    return new Approach(room * (acute ? 1.5 : 1) - hop * length, here.size() > 2 && type != RoadType.HIGHWAY);
+                }
+                if (here.size() < 2) {
+                    return new Approach(-1, false);
+                }
+                Road next = here.get(0).equals(current) ? here.get(1) : here.get(0);
+                if (next.direction() != current.direction()) {
+                    // Una curva: las lineas que no van por el eje se cortan antes.
+                    return new Approach((type.median > 0 ? type.asphalt : 0) - hop * length, false);
+                }
+                node = next.start() == node ? next.end() : next.start();
+                current = next;
+            }
+            return new Approach(-1, false);
+        }
+
+        void paint() {
+            switch (type) {
+                case STREET -> dash(0);
+                case AVENUE -> {
+                    dash(-4);
+                    dash(4);
+                }
+                case ONE_WAY -> arrow(0);
+                case ONE_WAY_DOUBLE -> {
+                    dash(0);
+                    arrow(-1.5);
+                    arrow(1.5);
+                }
+                case HIGHWAY -> {
+                    for (int side = -1; side <= 1; side += 2) {
+                        solid(side * 2.5);
+                        dash(side * 5.5);
+                        dash(side * 8.5);
+                        solid(side * 11.5);
+                    }
+                }
+            }
+            crossing(start, false);
+            crossing(end, true);
+        }
+
+        private double from() {
+            return Math.max(0, start.clear + (start.zebra ? STOP_TO : 0));
+        }
+
+        private double to() {
+            return length - Math.max(0, end.clear + (end.zebra ? STOP_TO : 0));
+        }
+
+        private void dash(double side) {
+            strip(Math.max(from(), length * 0.25), Math.min(to(), length * 0.75), side - LINE, side + LINE);
+        }
+
+        private void solid(double side) {
+            strip(from(), to(), side - LINE, side + LINE);
+        }
+
+        /** Hacia donde se circula, en un tramo si y otro no. */
+        private void arrow(double side) {
+            double middle = length / 2;
+            if ((road.x() + road.z()) % 2 != 0 && road.direction() != 1 || road.direction() == 1 && road.x() % 2 != 0
+                    || middle - 1.8 < from() || middle + 1.8 > to()) {
+                return;
+            }
+            double way = road.reversed() ? -1 : 1;
+            strip(Math.min(middle - 1.6 * way, middle + 0.3 * way), Math.max(middle - 1.6 * way, middle + 0.3 * way), side - 0.16, side + 0.16);
+            double y = height(middle, side);
+            vertex(middle + 0.2 * way, side - 0.8, y);
+            vertex(middle + 0.2 * way, side + 0.8, y);
+            vertex(middle + 1.7 * way, side, y);
+            vertex(middle + 1.7 * way, side, y);
+        }
+
+        private void crossing(Approach approach, boolean atEnd) {
+            if (!approach.zebra) {
+                return;
+            }
+            for (double side = -type.asphalt + 0.3; side + 0.7 <= type.asphalt; side += 1.3) {
+                if (Math.abs(side + 0.35) >= type.median) {
+                    across(approach.clear + ZEBRA_FROM, approach.clear + ZEBRA_TO, side, side + 0.7, atEnd);
+                }
+            }
+            // Solo se detiene quien llega al cruce: por la derecha, o por toda la calzada si es de un sentido.
+            double gap = Math.max(type.median, 0.2);
+            if (!type.isOneWay()) {
+                across(approach.clear + STOP_FROM, approach.clear + STOP_TO, atEnd ? gap : -type.asphalt + 0.2, atEnd ? type.asphalt - 0.2 : -gap, atEnd);
+            } else if (atEnd != road.reversed()) {
+                across(approach.clear + STOP_FROM, approach.clear + STOP_TO, -type.asphalt + 0.2, type.asphalt - 0.2, atEnd);
+            }
+        }
+
+        /** Un trazo medido desde uno de los extremos. */
+        private void across(double near, double far, double left, double right, boolean atEnd) {
+            strip(atEnd ? length - far : near, atEnd ? length - near : far, left, right);
+        }
+
+        /** Un rectangulo, partido para seguir los escalones de las cuestas y recortado a lo que mide el tramo. */
+        private void strip(double from, double to, double left, double right) {
+            from = Math.max(0, from);
+            to = Math.min(length, to);
+            while (from < to - 0.01) {
+                double next = Math.min(to, network.level(road.start()) == network.level(road.end()) ? to : from + 0.5);
+                double y = height((from + next) / 2, (left + right) / 2);
+                vertex(from, left, y);
+                vertex(from, right, y);
+                vertex(next, right, y);
+                vertex(next, left, y);
+                from = next;
+            }
+        }
+
+        private double height(double along, double side) {
+            return landscape.standY(x(along, side), z(along, side)) + LIFT;
+        }
+
+        private double x(double along, double side) {
+            return road.worldX(0) + dx * along - dz * side;
+        }
+
+        private double z(double along, double side) {
+            return road.worldZ(0) + dz * along + dx * side;
+        }
+
+        private void vertex(double along, double side, double y) {
+            out.addVertex((float) x(along, side), (float) y, (float) z(along, side)).setColor(WHITE);
+        }
+    }
+
+    @Override
+    public void close() {
+        mesh.close();
+    }
+}

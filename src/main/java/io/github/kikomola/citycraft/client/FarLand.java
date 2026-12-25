@@ -1,20 +1,19 @@
 package io.github.kikomola.citycraft.client;
 
+import java.util.Collection;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.MapColors;
+import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Terrain;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -22,7 +21,8 @@ import net.minecraft.world.phys.Vec3;
  * despues se borra la profundidad, asi que cualquier bloque lo tapa.
  */
 final class FarLand implements AutoCloseable {
-    /** Lado de cada cuadro dentro del mapa y fuera de el, en bloques. */
+    /** Lado de cada cuadro donde hay carreteras, en el resto del mapa y lejos de el, en bloques. */
+    private static final int FINEST = 2;
     private static final int FINE = 4;
     private static final int COARSE = 32;
     /** Hasta donde sigue el paisaje fuera del mapa. */
@@ -30,32 +30,57 @@ final class FarLand implements AutoCloseable {
     /** Y hasta donde hay arboles. */
     private static final int WOODS = 256;
 
-    private final VertexBuffer mesh = new VertexBuffer(VertexBuffer.Usage.STATIC);
+    private final ClientCity city;
+    private final TiledMesh mesh;
 
-    FarLand(Terrain terrain) {
-        BufferBuilder out = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        patch(out, terrain, 0, 0, Grid.BLOCKS, FINE);
+    FarLand(ClientCity city) {
+        this.city = city;
+        this.mesh = new TiledMesh(this::paint);
+    }
+
+    void rebuild(Collection<Long> regions) {
+        mesh.rebuild(regions);
+    }
+
+    private void paint(BufferBuilder out, int tile) {
+        Landscape landscape = city.landscape();
+        if (tile != TiledMesh.OUTER) {
+            int x = TiledMesh.tileX(tile);
+            int z = TiledMesh.tileZ(tile);
+            patch(out, landscape, x, z, TiledMesh.SIDE, touched(landscape, x, z, TiledMesh.SIDE) ? FINEST : FINE);
+            trees(out, landscape, x, z, x + TiledMesh.SIDE, z + TiledMesh.SIDE, false);
+            return;
+        }
         for (int x = -BEYOND; x < Grid.BLOCKS + BEYOND; x += COARSE) {
             for (int z = -BEYOND; z < Grid.BLOCKS + BEYOND; z += COARSE) {
                 if (x < 0 || z < 0 || x >= Grid.BLOCKS || z >= Grid.BLOCKS) {
                     // Junto al mapa, igual de fino que el, para que no quede una grieta.
                     boolean near = x >= -COARSE * 4 && z >= -COARSE * 4 && x < Grid.BLOCKS + COARSE * 4 && z < Grid.BLOCKS + COARSE * 4;
-                    patch(out, terrain, x, z, COARSE, near ? FINE : COARSE);
+                    patch(out, landscape, x, z, COARSE, touched(landscape, x, z, COARSE) ? FINEST : near ? FINE : COARSE);
                 }
             }
         }
-        trees(out, terrain);
-        mesh.bind();
-        mesh.upload(out.buildOrThrow());
-        VertexBuffer.unbind();
+        trees(out, landscape, -WOODS, -WOODS, Grid.BLOCKS + WOODS, Grid.BLOCKS + WOODS, true);
     }
 
-    private static void patch(BufferBuilder out, Terrain terrain, int fromX, int fromZ, int side, int step) {
+    /** Si hay carreteras en un cuadro. */
+    private static boolean touched(Landscape landscape, int x, int z, int side) {
+        for (int cx = x >> 4; cx < x + side >> 4; cx++) {
+            for (int cz = z >> 4; cz < z + side >> 4; cz++) {
+                if (landscape.touches(cx, cz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void patch(BufferBuilder out, Landscape landscape, int fromX, int fromZ, int side, int step) {
         int row = side / step + 1;
         float[] heights = new float[row * row];
         for (int i = 0; i < row; i++) {
             for (int j = 0; j < row; j++) {
-                heights[i * row + j] = Math.max(terrain.groundY(fromX + i * step, fromZ + j * step) + 1, Terrain.WATER_Y + 0.9F);
+                heights[i * row + j] = (float) landscape.column(fromX + i * step, fromZ + j * step).standY();
             }
         }
         for (int i = 0; i + 1 < row; i++) {
@@ -63,7 +88,7 @@ final class FarLand implements AutoCloseable {
                 int x = fromX + i * step;
                 int z = fromZ + j * step;
                 float slope = (heights[(i + 1) * row + j] + heights[i * row + j + 1] - 2 * heights[i * row + j]) / step;
-                int color = 0xFF000000 | MapColors.scale(MapColors.blocks(terrain, x + step / 2, z + step / 2), Math.clamp(1 - slope * 0.25, 0.75, 1.1));
+                int color = 0xFF000000 | MapColors.scale(MapColors.blocks(landscape, x + step / 2, z + step / 2), Math.clamp(1 - slope * 0.25, 0.75, 1.1));
                 for (int corner : new int[] {i * row + j, i * row + j + 1, (i + 1) * row + j + 1, (i + 1) * row + j}) {
                     out.addVertex(fromX + corner / row * step, heights[corner], fromZ + corner % row * step).setColor(color);
                 }
@@ -71,26 +96,33 @@ final class FarLand implements AutoCloseable {
         }
     }
 
-    /** Cada arbol, como una caja del tamano de su copa. */
-    private static void trees(BufferBuilder out, Terrain terrain) {
-        int from = Math.floorDiv(-WOODS, Terrain.GROVE);
-        int to = (Grid.BLOCKS + WOODS) / Terrain.GROVE;
-        for (int gx = from; gx < to; gx++) {
-            for (int gz = from; gz < to; gz++) {
-                Terrain.Tree tree = terrain.tree(gx, gz);
-                if (tree != null) {
-                    boolean spruce = tree.species() == Terrain.Species.SPRUCE;
-                    float ground = terrain.groundY(tree.x(), tree.z()) + 1;
-                    int color = switch (tree.species()) {
-                        case OAK -> 0x2C4A1C;
-                        case BIRCH -> 0x3E5530;
-                        case SPRUCE -> 0x26402A;
-                    };
-                    box(out, tree.x() - 1.5F, ground + (spruce ? 2 : 1 + tree.size()), tree.z() - 1.5F, 4,
-                            ground + (spruce ? 5 : 4) + tree.size(), color);
+    /** Cada arbol, como una caja del tamano de su copa. @param outside si solo valen los de fuera del mapa */
+    private static void trees(BufferBuilder out, Landscape landscape, int fromX, int fromZ, int toX, int toZ, boolean outside) {
+        for (int gx = Math.floorDiv(fromX, Terrain.GROVE); gx * Terrain.GROVE < toX; gx++) {
+            for (int gz = Math.floorDiv(fromZ, Terrain.GROVE); gz * Terrain.GROVE < toZ; gz++) {
+                Terrain.Tree tree = landscape.tree(gx, gz);
+                if (tree != null && tree.x() >= fromX && tree.x() < toX && tree.z() >= fromZ && tree.z() < toZ
+                        && (!outside || TiledMesh.tileAt(tree.x(), tree.z()) == TiledMesh.OUTER)) {
+                    tree(out, landscape, tree);
                 }
             }
         }
+        for (Road road : landscape.network().roads()) {
+            if (!outside && road.worldX(0) >= fromX && road.worldX(0) < toX && road.worldZ(0) >= fromZ && road.worldZ(0) < toZ) {
+                landscape.plantedBy(road).forEach(tree -> tree(out, landscape, tree));
+            }
+        }
+    }
+
+    private static void tree(BufferBuilder out, Landscape landscape, Terrain.Tree tree) {
+        boolean spruce = tree.species() == Terrain.Species.SPRUCE;
+        float ground = landscape.column(tree.x(), tree.z()).ground() + 1;
+        int color = switch (tree.species()) {
+            case OAK -> 0x2C4A1C;
+            case BIRCH -> 0x3E5530;
+            case SPRUCE -> 0x26402A;
+        };
+        box(out, tree.x() - 1.5F, ground + (spruce ? 2 : 1 + tree.size()), tree.z() - 1.5F, 4, ground + (spruce ? 5 : 4) + tree.size(), color);
     }
 
     /** Las caras que se ven desde arriba. */
@@ -118,10 +150,7 @@ final class FarLand implements AutoCloseable {
         RenderSystem.disableCull();
         RenderSystem.disableBlend();
         RenderSystem.setShaderColor(1, 1, 1, 1);
-        mesh.bind();
-        mesh.drawWithShader(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection,
-                GameRenderer.getPositionColorShader());
-        VertexBuffer.unbind();
+        mesh.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
         RenderSystem.enableCull();
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
     }

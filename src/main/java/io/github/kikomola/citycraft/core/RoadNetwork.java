@@ -1,0 +1,180 @@
+package io.github.kikomola.citycraft.core;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import javax.annotation.Nullable;
+
+/** Todas las carreteras y la altura a la que pasan por cada celda. Inmutable: cada obra da una red nueva. */
+public final class RoadNetwork {
+    public static final RoadNetwork EMPTY = new RoadNetwork(Map.of(), Map.of());
+
+    private final Map<Integer, Road> roads;
+    /** El bloque de calzada mas alto en el centro de cada celda con carretera. */
+    private final Map<Integer, Integer> levels;
+    private final Map<Integer, List<Road>> byNode = new HashMap<>();
+
+    private RoadNetwork(Map<Integer, Road> roads, Map<Integer, Integer> levels) {
+        this.roads = roads;
+        this.levels = levels;
+        for (Road road : roads.values()) {
+            byNode.computeIfAbsent(road.start(), node -> new ArrayList<>(4)).add(road);
+            byNode.computeIfAbsent(road.end(), node -> new ArrayList<>(4)).add(road);
+        }
+        levels.keySet().retainAll(byNode.keySet());
+        if (!levels.keySet().equals(byNode.keySet())) {
+            throw new IllegalArgumentException("Hay carreteras sin altura");
+        }
+    }
+
+    /** Lo que cambia de una red a otra: tramos que se quitan, por su clave, y tramos y alturas que se ponen. */
+    public record Patch(List<Integer> removed, List<Integer> roads, List<Integer> levels) {
+    }
+
+    public RoadNetwork with(Collection<Road> added, Map<Integer, Integer> newLevels) {
+        Map<Integer, Road> all = new HashMap<>(roads);
+        added.forEach(road -> all.put(road.key(), road));
+        Map<Integer, Integer> heights = new HashMap<>(levels);
+        newLevels.forEach(heights::putIfAbsent); // lo ya construido no cambia de altura
+        return new RoadNetwork(all, heights);
+    }
+
+    public RoadNetwork without(Collection<Integer> keys) {
+        Map<Integer, Road> all = new HashMap<>(roads);
+        keys.forEach(all::remove);
+        return new RoadNetwork(all, new HashMap<>(levels));
+    }
+
+    public Collection<Road> roads() {
+        return roads.values();
+    }
+
+    @Nullable
+    public Road road(int key) {
+        return roads.get(key);
+    }
+
+    /** Los tramos que salen de una celda. */
+    public List<Road> at(int node) {
+        return byNode.getOrDefault(node, List.of());
+    }
+
+    public boolean hasNode(int node) {
+        return byNode.containsKey(node);
+    }
+
+    public int level(int node) {
+        return levels.get(node);
+    }
+
+    /** Altura de la calzada en un punto de un tramo, sin redondear. */
+    public double height(Road road, double t) {
+        return Noise.lerp(t, level(road.start()), level(road.end()));
+    }
+
+    /** Si en una celda se cruzan carreteras, o cambia la clase: ahi se interrumpen medianas y lineas. */
+    public boolean isJunction(int node) {
+        List<Road> here = at(node);
+        return here.size() > 2 || here.size() == 2 && here.get(0).type() != here.get(1).type();
+    }
+
+    /** Si por una celda la carretera sigue recta y sin cambiar de clase. */
+    boolean isThrough(int node) {
+        List<Road> here = at(node);
+        return here.size() == 2 && here.get(0).type() == here.get(1).type() && here.get(0).direction() == here.get(1).direction();
+    }
+
+    /** El tramo que pasa por un punto, o {@code null} si no hay ninguno. */
+    @Nullable
+    public Road roadAt(double worldX, double worldZ) {
+        Road best = null;
+        double bestDistance = Double.MAX_VALUE;
+        int cx = Grid.cell(worldX);
+        int cz = Grid.cell(worldZ);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (Road road : at(Road.node(cx + dx, cz + dz))) {
+                    double distance = road.distance(worldX, worldZ);
+                    if (distance <= road.type().half && distance < bestDistance) {
+                        best = road;
+                        bestDistance = distance;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /** La celda a la que engancha un trazado: el eje de la carretera sobre la que esta el raton, o la propia celda. */
+    public int snap(double worldX, double worldZ) {
+        int cell = Road.node(Grid.cell(worldX), Grid.cell(worldZ));
+        Road road = hasNode(cell) ? null : roadAt(worldX, worldZ);
+        return road == null ? cell : road.nearest(worldX, worldZ) < 0.5 ? road.start() : road.end();
+    }
+
+    // --- Guardar y mandar ---
+
+    public List<Integer> packRoads() {
+        return roads.values().stream().map(Road::pack).sorted().toList();
+    }
+
+    public List<Integer> packLevels() {
+        return levels.entrySet().stream().map(RoadNetwork::packLevel).sorted().toList();
+    }
+
+    private static int packLevel(Map.Entry<Integer, Integer> entry) {
+        return entry.getKey() << 8 | entry.getValue();
+    }
+
+    public static RoadNetwork unpack(List<Integer> roads, List<Integer> levels) {
+        return EMPTY.apply(new Patch(List.of(), roads, levels));
+    }
+
+    public Patch patchTo(RoadNetwork next) {
+        List<Integer> added = new ArrayList<>();
+        next.roads.forEach((key, road) -> {
+            if (!road.equals(roads.get(key))) {
+                added.add(road.pack());
+            }
+        });
+        List<Integer> heights = new ArrayList<>();
+        next.levels.entrySet().forEach(entry -> {
+            if (!entry.getValue().equals(levels.get(entry.getKey()))) {
+                heights.add(packLevel(entry));
+            }
+        });
+        return new Patch(roads.keySet().stream().filter(key -> !next.roads.containsKey(key)).toList(), added, heights);
+    }
+
+    public RoadNetwork apply(Patch patch) {
+        Map<Integer, Road> all = new HashMap<>(roads);
+        patch.removed().forEach(all::remove);
+        patch.roads().stream().map(Road::unpack).forEach(road -> all.put(road.key(), road));
+        Map<Integer, Integer> heights = new HashMap<>(levels);
+        patch.levels().forEach(packed -> heights.put(packed >>> 8, packed & 0xFF));
+        return new RoadNetwork(all, heights);
+    }
+
+    /** Los tramos que no son iguales en las dos redes, con lo que habia y con lo que hay. */
+    public Set<Road> changed(RoadNetwork next) {
+        Set<Road> changed = new HashSet<>();
+        roads.values().stream().filter(road -> !road.equals(next.road(road.key()))).forEach(changed::add);
+        next.roads.values().stream().filter(road -> !road.equals(road(road.key()))).forEach(changed::add);
+        return changed;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof RoadNetwork network && roads.equals(network.roads) && levels.equals(network.levels);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * roads.hashCode() + levels.hashCode();
+    }
+}
