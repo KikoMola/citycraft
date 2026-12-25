@@ -5,7 +5,7 @@
 Mod para Minecraft 1.21.1 con NeoForge. Sin dependencias de otros mods. En español y en inglés.
 
 Un constructor de ciudades en tiempo real, visto desde arriba. En desarrollo: ya se puede fundar una ciudad en uno de
-sus dos mapas, unirla a la autopista y trazar sus calles. Lo siguiente es la electricidad y el agua.
+sus dos mapas, unirla a la autopista, trazar sus calles y llevarles la luz. Lo siguiente es el agua.
 
 ## Controles
 
@@ -16,6 +16,7 @@ sus dos mapas, unirla a la autopista y trazar sus calles. Lo siguiente es la ele
 | Girar e inclinar | Arrastrar con el botón central; Q y E solo giran |
 | Mirar al norte | N o la brújula |
 | Trazar carreteras | R, y arrastrar o hacer dos clics; C cambia entre recta y ángulo |
+| Electricidad | P, y clic para las centrales; el tendido se traza como las carreteras |
 | Demoler | B, y clic o arrastrar |
 | Pausar | Espacio |
 | Velocidad | 1, 2 y 3 |

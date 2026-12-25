@@ -8,11 +8,13 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
+import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.world.WorksPainter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
@@ -107,9 +109,31 @@ final class FarLand implements AutoCloseable {
                 }
             }
         }
+        for (Building building : landscape.utilities().buildings()) {
+            if (!outside && building.centerX() >= fromX && building.centerX() < toX && building.centerZ() >= fromZ && building.centerZ() < toZ) {
+                building(out, building);
+            }
+        }
         for (Road road : landscape.network().roads()) {
             if (!outside && road.worldX(0) >= fromX && road.worldX(0) < toX && road.worldZ(0) >= fromZ && road.worldZ(0) < toZ) {
                 landscape.plantedBy(road).forEach(tree -> tree(out, landscape, tree));
+            }
+        }
+    }
+
+    /** Un edificio a grandes rasgos. Los postes no se ven desde tan lejos; sus cables, si. */
+    private static void building(BufferBuilder out, Building building) {
+        int x = building.x() * Grid.CELL;
+        int y = building.level() + 1;
+        int z = building.z() * Grid.CELL;
+        switch (building.kind()) {
+            case WIND -> box(out, x + 3, y, z + 3, 2, 2, y + WorksPainter.HUB, 0xCFD5D6);
+            case COAL -> {
+                box(out, x + 2, y, z + 3, 15, 11, y + 9, 0x96614F);
+                box(out, x + 2, y, z + 15, 11, 7, y + 13, 0xDCDCDC);
+                box(out, x + 15, y, z + 18, 3, 3, y + WorksPainter.CHIMNEY, 0x96614F);
+                box(out, x + 20, y, z + 18, 3, 3, y + WorksPainter.CHIMNEY, 0x96614F);
+                box(out, x + 20, y, z + 3, 9, 9, y + 16, 0x7D7D73);
             }
         }
     }
@@ -122,13 +146,13 @@ final class FarLand implements AutoCloseable {
             case BIRCH -> 0x3E5530;
             case SPRUCE -> 0x26402A;
         };
-        box(out, tree.x() - 1.5F, ground + (spruce ? 2 : 1 + tree.size()), tree.z() - 1.5F, 4, ground + (spruce ? 5 : 4) + tree.size(), color);
+        box(out, tree.x() - 1.5F, ground + (spruce ? 2 : 1 + tree.size()), tree.z() - 1.5F, 4, 4, ground + (spruce ? 5 : 4) + tree.size(), color);
     }
 
     /** Las caras que se ven desde arriba. */
-    private static void box(BufferBuilder out, float x, float bottom, float z, float side, float top, int color) {
-        float east = x + side;
-        float south = z + side;
+    private static void box(BufferBuilder out, float x, float bottom, float z, float width, float depth, float top, int color) {
+        float east = x + width;
+        float south = z + depth;
         int lit = 0xFF000000 | color;
         int alongZ = 0xFF000000 | MapColors.scale(color, 0.8);
         int alongX = 0xFF000000 | MapColors.scale(color, 0.6);

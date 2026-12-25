@@ -10,13 +10,14 @@ import java.util.List;
  * @param money      dinero en caja
  * @param population vecinos
  * @param roads      las carreteras
+ * @param utilities  las centrales y el tendido
  */
-public record City(long step, long money, int population, RoadNetwork roads) {
+public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities) {
     public static final long STARTING_MONEY = 70_000;
 
     /** Una ciudad recien fundada, solo con la autopista que la une con el resto del mundo. */
     public static City found(Terrain terrain) {
-        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain));
+        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY);
     }
 
     public Calendar date() {
@@ -25,7 +26,7 @@ public record City(long step, long money, int population, RoadNetwork roads) {
 
     /** Un paso de la simulacion. */
     public City advance() {
-        return new City(step + 1, money, population, roads);
+        return new City(step + 1, money, population, roads, utilities);
     }
 
     public City advance(int steps) {
@@ -41,8 +42,8 @@ public record City(long step, long money, int population, RoadNetwork roads) {
         if (!order.type().buildable) {
             return this;
         }
-        RoadDraft draft = RoadDraft.of(terrain, roads, money, order);
-        return draft.isValid() ? new City(step, money - draft.cost(), population, roads.with(draft.roads(), draft.levels())) : this;
+        RoadDraft draft = RoadDraft.of(terrain, this, order);
+        return draft.isValid() ? new City(step, money - draft.cost(), population, roads.with(draft.roads(), draft.levels()), utilities) : this;
     }
 
     /** Lo que se recupera al demoler un tramo: la mitad de lo que cuesta en tierra firme. */
@@ -54,6 +55,33 @@ public record City(long step, long money, int population, RoadNetwork roads) {
     public City demolish(int key) {
         Road road = roads.road(key);
         return road == null || !road.type().buildable ? this
-                : new City(step, money + refund(road), population, roads.without(List.of(key)));
+                : new City(step, money + refund(road), population, roads.without(List.of(key)), utilities);
+    }
+
+    /** Coloca un edificio con su esquina en una celda. Devuelve la misma ciudad si no se puede. */
+    public City place(Terrain terrain, BuildingKind kind, int x, int z) {
+        BuildingDraft draft = BuildingDraft.of(terrain, this, kind, x, z);
+        return draft.problem() != null ? this : new City(step, money - kind.cost, population, roads, utilities.with(draft.building()));
+    }
+
+    /** Tiende un cable entre dos celdas. Devuelve la misma ciudad si no se puede. */
+    public City wire(Terrain terrain, int from, int to) {
+        LineDraft draft = LineDraft.of(terrain, this, from, to);
+        return draft.isValid() ? new City(step, money - draft.cost(), population, roads, utilities.with(draft.spans())) : this;
+    }
+
+    /** Quita el edificio o el poste de una celda, con sus cables. Devuelve la misma ciudad si no hay ninguno. */
+    public City clear(int cell) {
+        Building building = utilities.at(cell);
+        if (building == null && !utilities.pylons().contains(cell)) {
+            return this;
+        }
+        return new City(step, money + clearRefund(cell), population, roads, utilities.without(building == null ? cell : building.key()));
+    }
+
+    /** Lo que se recupera al quitar lo que hay en una celda. */
+    public long clearRefund(int cell) {
+        Building building = utilities.at(cell);
+        return building != null ? building.refund() : utilities.pylons().contains(cell) ? LineDraft.PYLON_COST / 2 : 0;
     }
 }

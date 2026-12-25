@@ -80,6 +80,9 @@ public final class ClientEvents {
     static void beforeTick(ClientTickEvent.Pre event) {
         if (ClientCity.current() != null) {
             ClientCity.current().works().tick();
+            if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) {
+                ClientCity.current().power().tick(Minecraft.getInstance().level);
+            }
         }
     }
 
@@ -162,7 +165,11 @@ public final class ClientEvents {
             city.farLand().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             city.marks().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            city.power().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            if (city.tool() == Tool.POWER) {
+                city.power().drawLayer(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
             RenderSystem.applyModelViewMatrix();

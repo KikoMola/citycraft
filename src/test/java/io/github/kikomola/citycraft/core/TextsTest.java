@@ -63,6 +63,15 @@ class TextsTest {
         for (RoadDraft.Problem problem : RoadDraft.Problem.values()) {
             keys.add("problem." + problem.id());
         }
+        for (BuildingDraft.Problem problem : BuildingDraft.Problem.values()) {
+            keys.add("problem." + problem.id());
+        }
+        for (LineDraft.Problem problem : LineDraft.Problem.values()) {
+            keys.add("problem." + problem.id());
+        }
+        for (BuildingKind kind : BuildingKind.values()) {
+            keys.addAll(List.of("power." + kind.id(), "power." + kind.id() + ".desc"));
+        }
         for (int month = 1; month <= Calendar.MONTHS_PER_YEAR; month++) {
             keys.add("month." + month);
         }

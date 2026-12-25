@@ -23,7 +23,7 @@ class RoadTest {
     private static final int Z = Grid.cellZ(PLAINS.start());
 
     private static City empty() {
-        return new City(0, City.STARTING_MONEY, 0, RoadNetwork.EMPTY);
+        return new City(0, City.STARTING_MONEY, 0, RoadNetwork.EMPTY, Utilities.EMPTY);
     }
 
     private static RoadOrder order(RoadType type, int fromX, int fromZ, int toX, int toZ) {
@@ -31,7 +31,7 @@ class RoadTest {
     }
 
     private static RoadDraft draft(City city, RoadOrder order) {
-        return RoadDraft.of(PLAINS, city.roads(), city.money(), order);
+        return RoadDraft.of(PLAINS, city, order);
     }
 
     @Test
@@ -53,7 +53,7 @@ class RoadTest {
         assertEquals(5, city.roads().roads().size());
         assertEquals(City.STARTING_MONEY - 5 * RoadType.STREET.cost, city.money());
         assertSame(city, city.build(PLAINS, order(RoadType.STREET, 5, 0, 0, 0)));
-        City poor = new City(0, 100, 0, RoadNetwork.EMPTY);
+        City poor = new City(0, 100, 0, RoadNetwork.EMPTY, Utilities.EMPTY);
         assertSame(poor, poor.build(PLAINS, order(RoadType.STREET, 0, 0, 5, 0)));
         assertEquals(RoadDraft.Problem.MONEY, draft(poor, order(RoadType.STREET, 0, 0, 5, 0)).problem());
     }
@@ -133,11 +133,11 @@ class RoadTest {
             int awayX = 2 * Road.nodeX(inside) - (one.start() == inside ? one.endX() : one.x());
             int awayZ = 2 * Road.nodeZ(inside) - (one.start() == inside ? one.endZ() : one.z());
             RoadOrder on = new RoadOrder(RoadType.AVENUE, Road.nodeX(inside), Road.nodeZ(inside), awayX, awayZ, false);
-            assertNull(RoadDraft.of(terrain, network, city.money(), on).problem(), kind + " " + seed);
+            assertNull(RoadDraft.of(terrain, city, on).problem(), kind + " " + seed);
             int before = one.start() == inside ? one.end() : one.start();
             RoadOrder halfway = new RoadOrder(RoadType.STREET, Road.nodeX(before), Road.nodeZ(before),
                     Road.nodeX(before) + (one.direction() == 0 ? 0 : 3), Road.nodeZ(before) + (one.direction() == 0 ? 3 : 0), false);
-            assertEquals(RoadDraft.Problem.HIGHWAY, RoadDraft.of(terrain, network, city.money(), halfway).problem());
+            assertEquals(RoadDraft.Problem.HIGHWAY, RoadDraft.of(terrain, city, halfway).problem());
         }
     }
 
@@ -156,12 +156,12 @@ class RoadTest {
         for (int seed = 0; seed < 6; seed++) {
             Terrain terrain = new Terrain(MapKind.BAY, seed);
             Random random = new Random(seed);
-            City city = new City(0, 10_000_000, 0, City.found(terrain).roads());
+            City city = new City(0, 10_000_000, 0, City.found(terrain).roads(), Utilities.EMPTY);
             for (int i = 0; i < 80; i++) {
                 int x = random.nextInt(Grid.SIZE);
                 int z = random.nextInt(Grid.SIZE);
                 RoadOrder order = new RoadOrder(types[random.nextInt(4)], x, z, x + random.nextInt(31) - 15, z + random.nextInt(31) - 15, random.nextBoolean());
-                RoadDraft draft = RoadDraft.of(terrain, city.roads(), city.money(), order);
+                RoadDraft draft = RoadDraft.of(terrain, city, order);
                 City next = city.build(terrain, order);
                 assertEquals(draft.isValid(), next != city);
                 built += draft.isValid() ? 1 : 0;
@@ -190,7 +190,7 @@ class RoadTest {
     @Test
     void columnsFollowTheCrossSection() {
         City city = empty().build(PLAINS, order(RoadType.AVENUE, -6, 0, 6, 0));
-        Landscape landscape = new Landscape(PLAINS, city.roads());
+        Landscape landscape = new Landscape(PLAINS, city);
         int x = (int) Grid.center(X);
         int z = (int) Grid.center(Z);
         assertEquals(Landscape.Paving.MEDIAN, landscape.column(x, z).paving());
@@ -205,11 +205,11 @@ class RoadTest {
     @Test
     void slopesAreSmooth() {
         Terrain terrain = new Terrain(MapKind.BAY, 3);
-        City city = new City(0, 1_000_000, 0, RoadNetwork.EMPTY);
+        City city = new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY);
         int checked = 0;
         for (int row = 8; row < 90; row += 9) {
             City next = city.build(terrain, new RoadOrder(RoadType.STREET, 5, row, 90, row, false));
-            Landscape landscape = new Landscape(terrain, next.roads());
+            Landscape landscape = new Landscape(terrain, next);
             if (next == city) {
                 continue;
             }
@@ -228,7 +228,7 @@ class RoadTest {
     @Test
     void onlyNearbyChunksChange() {
         City city = empty().build(PLAINS, order(RoadType.AVENUE, 0, 0, 1, 0));
-        Landscape after = new Landscape(PLAINS, city.roads());
+        Landscape after = new Landscape(PLAINS, city);
         Set<Long> touched = city.roads().roads().stream().flatMap(road -> Landscape.regions(road).stream()).collect(Collectors.toSet());
         int cx = (int) Grid.center(X);
         int cz = (int) Grid.center(Z);

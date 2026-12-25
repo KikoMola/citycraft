@@ -58,6 +58,16 @@ Decisiones que conviene tomar pronto, porque lo condicionan todo. Elige una con 
 - **La pintura del asfalto** (`client/RoadMarks`) es una malla, no bloques: así las líneas salen finas y rectas.
 - La autopista solo se une por su final. Faltan los enlaces con rampas y los pasos elevados.
 
+## Decidido en la fase 3
+
+- **Los edificios** (`core/Building`) ocupan celdas enteras y allanan su solar. Sus clases están en `core/BuildingKind`.
+- **El tendido** (`core/Utilities`) guarda solo los cables: donde acaba uno hay un poste. Un cable mide 5 celdas como
+  mucho, y un poste o una central dan luz a 4 celdas a la redonda.
+- **`core/PowerStatus`** calcula a dónde llega la corriente. No se guarda: sale de lo construido, igual en los dos lados.
+- **Lo único que consume son las farolas**, hasta que haya edificios. Las centrales no tienen gasto mensual, porque aún
+  no hay ingresos: hay que ponérselo cuando llegue el presupuesto.
+- Los edificios y el tendido se mandan enteros con cada cambio; las carreteras, solo lo que cambia.
+
 ## Lo que vale del otro mod
 
 `KikoMola/civicraft` se añade a la sesión con la herramienta de repositorios (`add_repo`), **solo para leer**. Todo está

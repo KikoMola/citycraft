@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadOrder;
@@ -29,6 +30,7 @@ public final class RoadTool {
     private boolean clicking;
     @Nullable
     private Road target;
+    private int obstacle = NONE;
 
     // El ultimo trazado calculado y de que salio.
     @Nullable
@@ -61,7 +63,9 @@ public final class RoadTool {
     /** Dice donde esta el raton. @param point el punto del terreno, o {@code null} si no esta sobre el mapa */
     public void hover(@Nullable Vec3 point) {
         hover = point == null ? NONE : city.city().roads().snap(point.x, point.z);
-        target = point == null ? null : city.city().roads().roadAt(point.x, point.z);
+        int cell = point == null ? NONE : Road.node(Grid.cell(point.x), Grid.cell(point.z));
+        obstacle = point == null || city.city().utilities().isFree(cell) ? NONE : cell;
+        target = point == null || obstacle != NONE ? null : city.city().roads().roadAt(point.x, point.z);
     }
 
     int hover() {
@@ -72,6 +76,11 @@ public final class RoadTool {
     @Nullable
     public Road target() {
         return target;
+    }
+
+    /** La celda bajo el raton si hay en ella un edificio o un poste que demoler, o -1. */
+    public int obstacle() {
+        return obstacle;
     }
 
     public boolean isDrawing() {
@@ -85,10 +94,10 @@ public final class RoadTool {
             return null;
         }
         RoadOrder order = order();
-        if (!order.equals(draftOrder) || draftCity == null || draftCity.roads() != city.city().roads() || draftCity.money() != city.city().money()) {
+        if (!order.equals(draftOrder) || draftCity == null || draftCity.roads() != city.city().roads() || draftCity.utilities() != city.city().utilities() || draftCity.money() != city.city().money()) {
             draftOrder = order;
             draftCity = city.city();
-            draft = RoadDraft.of(city.terrain(), draftCity.roads(), draftCity.money(), order);
+            draft = RoadDraft.of(city.terrain(), draftCity, order);
         }
         return draft;
     }
@@ -132,8 +141,12 @@ public final class RoadTool {
         return drawing;
     }
 
-    /** Demuele el tramo que hay bajo el raton. */
+    /** Demuele lo que hay bajo el raton. */
     public void demolish() {
+        if (obstacle != NONE) {
+            PacketDistributor.sendToServer(new Payloads.Clear(obstacle));
+            obstacle = NONE;
+        }
         if (target != null && target.type().buildable) {
             PacketDistributor.sendToServer(new Payloads.Demolish(target.key()));
             target = null;

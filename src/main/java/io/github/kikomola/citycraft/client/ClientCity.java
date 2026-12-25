@@ -1,5 +1,6 @@
 package io.github.kikomola.citycraft.client;
 
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -9,8 +10,10 @@ import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.RoadNetwork;
+import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.network.Payloads;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -29,7 +32,9 @@ public final class ClientCity {
     private final CityCamera camera;
     private final FarLand farLand;
     private final RoadMarks marks;
+    private final PowerScenery power;
     private final CityWorks works;
+    private final PowerTool powerTool;
     private final RoadTool roadTool;
     private City city;
     private Landscape landscape;
@@ -46,7 +51,7 @@ public final class ClientCity {
         city = welcome.city();
         speed = welcome.speed();
         showHelp = city.step() == 0;
-        landscape = new Landscape(terrain, city.roads());
+        landscape = new Landscape(terrain, city);
         camera = new CityCamera(landscape);
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
@@ -54,10 +59,14 @@ public final class ClientCity {
         }
         farLand = new FarLand(this);
         marks = new RoadMarks(this);
+        power = new PowerScenery(this);
         works = new CityWorks(this);
+        powerTool = new PowerTool(this);
         roadTool = new RoadTool(this);
         // Los chunks que ya hubieran llegado estan sin vestir.
         city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
+        city.utilities().buildings().forEach(building -> works.rebuild(Landscape.regions(building)));
+        city.utilities().pylons().forEach(node -> works.rebuild(Landscape.regions(node)));
     }
 
     @Nullable
@@ -70,10 +79,14 @@ public final class ClientCity {
             clear();
             current = new ClientCity(welcome);
         } else if (message instanceof Payloads.Pulse pulse && current != null) {
-            current.city = new City(pulse.step(), pulse.money(), pulse.population(), current.city.roads());
+            current.city = new City(pulse.step(), pulse.money(), pulse.population(), current.city.roads(), current.city.utilities());
             current.speed = pulse.speed();
         } else if (message instanceof Payloads.RoadChange change && current != null) {
-            current.change(change.patch());
+            current.change(current.city.roads().apply(change.patch()), current.city.utilities(), !change.patch().removed().isEmpty());
+        } else if (message instanceof Payloads.UtilityChange change && current != null) {
+            Utilities before = current.city.utilities();
+            Utilities now = change.utilities();
+            current.change(current.city.roads(), now, now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size());
         }
     }
 
@@ -81,25 +94,44 @@ public final class ClientCity {
         if (current != null) {
             current.farLand.close();
             current.marks.close();
+            current.power.close();
             current = null;
         }
     }
 
-    /** Pone al dia todo lo que se dibuja alrededor de los tramos que cambian. */
-    private void change(RoadNetwork.Patch patch) {
-        RoadNetwork before = city.roads();
-        RoadNetwork now = before.apply(patch);
-        city = new City(city.step(), city.money(), city.population(), now);
-        landscape = new Landscape(terrain, now);
+    /** Cambia lo construido y pone al dia todo lo que se dibuja alrededor. */
+    private void change(RoadNetwork roads, Utilities utilities, boolean demolished) {
+        Landscape before = landscape;
+        city = new City(city.step(), city.money(), city.population(), roads, utilities);
+        landscape = new Landscape(terrain, city);
         camera.setLandscape(landscape);
         Set<Long> regions = new HashSet<>();
-        before.changed(now).forEach(road -> regions.addAll(Landscape.regions(road)));
+        before.network().changed(roads).forEach(road -> regions.addAll(Landscape.regions(road)));
+        different(before.utilities().buildings(), utilities.buildings()).forEach(building -> regions.addAll(Landscape.regions(building)));
+        for (Span span : different(before.utilities().spans(), utilities.spans())) {
+            regions.addAll(Landscape.regions(span.from()));
+            regions.addAll(Landscape.regions(span.to()));
+        }
+        // Las farolas que se encienden o se apagan.
+        for (int cell : different(before.power().served(), landscape.power().served())) {
+            roads.at(cell).forEach(road -> regions.addAll(Landscape.regions(road)));
+        }
         works.rebuild(regions);
         farLand.rebuild(regions);
         marks.rebuild(regions);
-        boolean demolished = !patch.removed().isEmpty();
+        power.rebuild(regions);
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
                 demolished ? SoundEvents.DEEPSLATE_TILES_BREAK : SoundEvents.DEEPSLATE_TILES_PLACE, 0.8F, 0.6F));
+    }
+
+    /** Lo que esta en una de las dos colecciones y no en la otra. */
+    private static <T> Set<T> different(Collection<T> before, Collection<T> now) {
+        Set<T> all = new HashSet<>(before);
+        Set<T> common = new HashSet<>(now);
+        common.retainAll(all);
+        all.addAll(now);
+        all.removeAll(common);
+        return all;
     }
 
     public CitySetup setup() {
@@ -125,6 +157,14 @@ public final class ClientCity {
 
     RoadMarks marks() {
         return marks;
+    }
+
+    PowerScenery power() {
+        return power;
+    }
+
+    public PowerTool powerTool() {
+        return powerTool;
     }
 
     CityWorks works() {
@@ -162,11 +202,14 @@ public final class ClientCity {
     /** Coge una herramienta, o la suelta si ya se tenia. */
     public void toggleTool(Tool wanted) {
         roadTool.cancel();
+        powerTool.cancel();
         tool = tool == wanted ? null : wanted;
+        showHelp &= tool == null; // se pisaria con el panel de la herramienta
     }
 
     public void dropTool() {
         roadTool.cancel();
+        powerTool.cancel();
         tool = null;
     }
 

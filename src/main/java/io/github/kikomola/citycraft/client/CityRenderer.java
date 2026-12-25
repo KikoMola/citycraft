@@ -2,8 +2,13 @@ package io.github.kikomola.citycraft.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
+import io.github.kikomola.citycraft.core.Building;
+import io.github.kikomola.citycraft.core.BuildingDraft;
+import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.LineDraft;
+import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -56,18 +61,24 @@ final class CityRenderer {
     private static final int GRID_REACH = 7;
 
     static void tool(ClientCity city, Vec3 eye) {
-        if (city.tool() != Tool.ROADS && city.tool() != Tool.BULLDOZE) {
+        if (city.tool() == null || city.tool() == Tool.WATER) {
             return;
         }
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         Ribbon ribbon = new Ribbon(buffers.getBuffer(RenderType.debugQuads()), city.landscape(), eye);
         RoadTool tool = city.roadTool();
         if (city.tool() == Tool.BULLDOZE) {
+            if (tool.obstacle() >= 0) {
+                Building building = city.city().utilities().at(tool.obstacle());
+                ribbon.lot(building != null ? building : new Building(BuildingKind.WIND, Road.nodeX(tool.obstacle()), Road.nodeZ(tool.obstacle()), 0), 0xA0000000 | BAD);
+            }
             Road road = tool.target();
             if (road != null) {
                 int color = road.type().buildable ? 0xA0000000 | BAD : 0x60808080;
                 ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
             }
+        } else if (city.tool() == Tool.POWER) {
+            power(ribbon, city);
         } else if (tool.hover() >= 0) {
             grid(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()));
             RoadDraft draft = tool.draft();
@@ -103,6 +114,41 @@ final class CityRenderer {
         ribbon.line(x + Grid.CELL, z, x + Grid.CELL, z + Grid.CELL, 0.3, color);
     }
 
+    private static void power(Ribbon ribbon, ClientCity city) {
+        PowerTool tool = city.powerTool();
+        if (tool.hover() < 0) {
+            return;
+        }
+        grid(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()));
+        BuildingDraft site = tool.building();
+        if (site != null) {
+            int color = site.problem() == null ? GOOD : BAD;
+            reach(ribbon, site.building().x(), site.building().z(), site.building().kind().width, site.building().kind().depth);
+            ribbon.lot(site.building(), 0xA0000000 | color);
+        } else if (tool.mode().building == null) {
+            reach(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), 1, 1);
+            LineDraft line = tool.line();
+            if (line != null) {
+                int color = 0xE0000000 | (line.problem() == null ? GOOD : BAD);
+                for (int i = 0; i < line.nodes().size(); i++) {
+                    double x = Grid.center(Road.nodeX(line.nodes().get(i)));
+                    double z = Grid.center(Road.nodeZ(line.nodes().get(i)));
+                    ribbon.line(x - 1.5, z, x + 1.5, z, 1.5, color);
+                    if (i > 0) {
+                        ribbon.line(Grid.center(Road.nodeX(line.nodes().get(i - 1))), Grid.center(Road.nodeZ(line.nodes().get(i - 1))), x, z, 0.35, color);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Las celdas a las que daria luz algo colocado ahi. */
+    private static void reach(Ribbon ribbon, int x, int z, int width, int depth) {
+        for (int cell : PowerStatus.around(x, z, width, depth)) {
+            ribbon.cell(Road.nodeX(cell), Road.nodeZ(cell), 0x40FFE27A);
+        }
+    }
+
     private static void draft(Ribbon ribbon, RoadDraft draft, RoadType type) {
         int color = 0x90000000 | (draft.problem() == null ? GOOD : BAD);
         for (int i = 0; i + 1 < draft.path().size(); i++) {
@@ -125,6 +171,23 @@ final class CityRenderer {
     private record Ribbon(VertexConsumer out, Landscape landscape, Vec3 eye) {
         void line(double x0, double z0, double x1, double z1, double width, int color) {
             band(x0, z0, 0, x1, z1, 0, width, color);
+        }
+
+        /** El solar de un edificio. */
+        void lot(Building building, int color) {
+            double x = building.x() * Grid.CELL;
+            double z = building.centerZ();
+            double y = building.level() + 1;
+            band(x, z, y, x + building.kind().width * Grid.CELL, z, y, building.kind().depth * Grid.CELL / 2.0, color);
+        }
+
+        void cell(int cellX, int cellZ, int color) {
+            double x = cellX * Grid.CELL;
+            double z = cellZ * Grid.CELL;
+            vertex(x, z, 0, color);
+            vertex(x, z + Grid.CELL, 0, color);
+            vertex(x + Grid.CELL, z + Grid.CELL, 0, color);
+            vertex(x + Grid.CELL, z, 0, color);
         }
 
         void road(Road road, int color, double from, double to) {

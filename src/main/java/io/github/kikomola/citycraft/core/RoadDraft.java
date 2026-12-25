@@ -30,14 +30,16 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     private static final int MAX_LENGTH = 2 * Grid.SIZE;
 
     public enum Problem {
-        OUTSIDE, HIGHWAY, CROSSING, TOO_CLOSE, STEEP, MONEY;
+        OUTSIDE, HIGHWAY, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
         }
     }
 
-    public static RoadDraft of(Terrain terrain, RoadNetwork network, long money, RoadOrder order) {
+    public static RoadDraft of(Terrain terrain, City city, RoadOrder order) {
+        RoadNetwork network = city.roads();
+        long money = city.money();
         if (!Grid.contains(order.fromX(), order.fromZ()) || !Grid.contains(order.toX(), order.toZ())) {
             return new RoadDraft(List.of(), List.of(), Map.of(), 0, 0, Problem.OUTSIDE);
         }
@@ -80,7 +82,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         }
         if (problem == null) {
             problem = !roads.isEmpty() && meetsHighway(network, path) ? Problem.HIGHWAY
-                    : tooClose(network, path, roads, order.type()) ? Problem.TOO_CLOSE : cost > money ? Problem.MONEY : null;
+                    : blocked(city.utilities(), roads) ? Problem.BLOCKED : tooClose(network, path, roads, order.type()) ? Problem.TOO_CLOSE : cost > money ? Problem.MONEY : null;
         }
         return new RoadDraft(path, roads, levels, cost, bridges, problem);
     }
@@ -98,6 +100,18 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     /** A una autopista solo se entra por donde acaba. */
     private static boolean meetsHighway(RoadNetwork network, List<Integer> path) {
         return path.stream().anyMatch(node -> network.at(node).stream().filter(road -> !road.type().buildable).count() > 1);
+    }
+
+    /** Si pasa por encima de un edificio o de un poste. */
+    private static boolean blocked(Utilities utilities, List<Road> added) {
+        for (Road road : added) {
+            int half = road.type().half;
+            if (utilities.buildings().stream().anyMatch(building -> BuildingDraft.gap(building, road) < half - 0.5)
+                    || utilities.pylons().stream().anyMatch(node -> road.distance(Grid.center(Road.nodeX(node)), Grid.center(Road.nodeZ(node))) < half + 1)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Si se mete en el sitio de otra carretera sin cruzarse con ella. */
