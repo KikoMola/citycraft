@@ -3,8 +3,8 @@ package io.github.kikomola.citycraft.game;
 import java.util.function.Predicate;
 
 import io.github.kikomola.citycraft.CityCraft;
+import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
-import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.network.Payloads;
 import io.github.kikomola.citycraft.world.CityChunkGenerator;
@@ -92,12 +92,29 @@ public final class GameEvents {
         change(context, game -> game.demolish(message.road()));
     }
 
+    public static void handlePlace(Payloads.Place message, IPayloadContext context) {
+        change(context, game -> game.place(message.kind(), message.x(), message.z()));
+    }
+
+    public static void handleWire(Payloads.Wire message, IPayloadContext context) {
+        change(context, game -> game.wire(message.from(), message.to()));
+    }
+
+    public static void handleClear(Payloads.Clear message, IPayloadContext context) {
+        change(context, game -> game.clear(message.cell()));
+    }
+
     /** Hace una obra y, si se ha podido, manda solo lo que ha cambiado. */
     private static void change(IPayloadContext context, Predicate<CityGame> work) {
         if (context.player() instanceof ServerPlayer player && CityGame.get(player.server) instanceof CityGame game) {
-            RoadNetwork before = game.city().roads();
+            City before = game.city();
             if (work.test(game)) {
-                PacketDistributor.sendToAllPlayers(new Payloads.RoadChange(before.patchTo(game.city().roads())));
+                if (before.roads() != game.city().roads()) {
+                    PacketDistributor.sendToAllPlayers(new Payloads.RoadChange(before.roads().patchTo(game.city().roads())));
+                }
+                if (before.utilities() != game.city().utilities()) {
+                    PacketDistributor.sendToAllPlayers(new Payloads.UtilityChange(game.city().utilities()));
+                }
                 pulse(game);
             }
         }

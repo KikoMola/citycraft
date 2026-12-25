@@ -11,10 +11,14 @@ import com.mojang.math.Axis;
 
 import io.github.kikomola.citycraft.client.CityCamera;
 import io.github.kikomola.citycraft.client.ClientCity;
+import io.github.kikomola.citycraft.client.PowerTool;
 import io.github.kikomola.citycraft.client.RoadTool;
 import io.github.kikomola.citycraft.client.Tool;
+import io.github.kikomola.citycraft.core.BuildingDraft;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.LineDraft;
+import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -25,6 +29,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -37,10 +42,14 @@ public class CityScreen extends Screen {
     private static final int ROAD = 34;
     private static final int ROAD_HEIGHT = 22;
     private static final int ROAD_PANEL = 56;
+    private static final int POWER = 34;
+    private static final int POWER_PANEL = 70;
+    private static final int POWER_PANEL_WIDTH = 236;
     private static final int DATE_WIDTH = 82;
     /** Grados por punto de pantalla al girar con el raton, y por segundo con las teclas. */
     private static final double DRAG_TURN = 0.5;
     private static final double KEY_TURN = 100;
+    private static final ItemStack COAL = new ItemStack(Items.COAL);
     private static final ItemStack EMERALD = new ItemStack(Items.EMERALD);
     private static final Map<Tool, ItemStack> ICONS = new EnumMap<>(Map.of(
             Tool.WATER, new ItemStack(Items.WATER_BUCKET),
@@ -49,6 +58,7 @@ public class CityScreen extends Screen {
     private final Map<Speed, UiButton> speeds = new EnumMap<>(Speed.class);
     private final Map<Tool, UiButton> tools = new EnumMap<>(Tool.class);
     private final Map<RoadType, UiButton> roads = new EnumMap<>(RoadType.class);
+    private final Map<PowerTool.Mode, UiButton> powers = new EnumMap<>(PowerTool.Mode.class);
     private UiButton straight;
     private UiButton corner;
     private UiButton help;
@@ -91,6 +101,7 @@ public class CityScreen extends Screen {
             tools.put(tool, addRenderableWidget(button));
         }
         roadButtons(city.roadTool());
+        powerButtons(city.powerTool());
         int right = width - 4 - TOP_BUTTON;
         addRenderableWidget(topButton(right, "citycraft.city.menu", UiButton.glyph(Ui.MENU), this::openMenu));
         help = addRenderableWidget(topButton(right - 21, "citycraft.city.help", UiButton.glyph(Ui.HELP), city::toggleHelp));
@@ -114,6 +125,25 @@ public class CityScreen extends Screen {
                 UiButton.glyph(Ui.CORNER), () -> tool.setCorner(true)));
         straight.setTooltip(Tooltip.create(straight.getMessage()));
         corner.setTooltip(Tooltip.create(corner.getMessage()));
+    }
+
+    private void powerButtons(PowerTool tool) {
+        int x = powerPanelX() + 6;
+        for (PowerTool.Mode mode : PowerTool.Mode.values()) {
+            UiButton button = UiButton.icon(x, powerPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
+                    (g, fx, fy, w, h, color) -> powerIcon(g, mode, fx + (w - 16) / 2, fy + (h - 16) / 2), () -> tool.setMode(mode));
+            button.setTooltip(Tooltip.create(button.getMessage()));
+            powers.put(mode, addRenderableWidget(button));
+            x += POWER + 3;
+        }
+    }
+
+    private int powerPanelX() {
+        return (width - POWER_PANEL_WIDTH) / 2;
+    }
+
+    private int powerPanelY() {
+        return height - BAR - TOOL - 8 - POWER_PANEL - 4;
     }
 
     private static int roadPanelWidth() {
@@ -178,7 +208,13 @@ public class CityScreen extends Screen {
         straight.visible = corner.visible = city.tool() == Tool.ROADS;
         straight.setSelected(!road.corner());
         corner.setSelected(road.corner());
+        PowerTool power = city.powerTool();
+        powers.forEach((mode, button) -> {
+            button.visible = city.tool() == Tool.POWER;
+            button.setSelected(mode == power.mode());
+        });
         boolean free = !overHud(mouseX, mouseY);
+        power.hover(free && city.tool() == Tool.POWER ? pick(city) : null);
         road.hover(free && (city.tool() == Tool.ROADS || city.tool() == Tool.BULLDOZE) ? pick(city) : null);
         if (wrecking && city.tool() == Tool.BULLDOZE) {
             road.demolish();
@@ -189,6 +225,8 @@ public class CityScreen extends Screen {
         Ui.panel(g, (width - trayWidth) / 2, height - BAR - TOOL - 8, trayWidth, TOOL + 9);
         if (city.tool() == Tool.ROADS) {
             roadPanel(g, road);
+        } else if (city.tool() == Tool.POWER) {
+            powerPanel(g, city);
         } else if (city.tool() != null) {
             toolPanel(g, city.tool());
         }
@@ -219,6 +257,38 @@ public class CityScreen extends Screen {
         money(g, cost, x + w - 8 - font.width(cost), y + 6, Ui.MONEY);
     }
 
+    private void powerPanel(GuiGraphics g, ClientCity city) {
+        int x = powerPanelX();
+        int y = powerPanelY();
+        Ui.panel(g, x, y, POWER_PANEL_WIDTH, POWER_PANEL);
+        PowerTool.Mode mode = city.powerTool().mode();
+        Ui.heading(g, Component.translatable(mode.key()), x + 8, y + 6);
+        g.drawString(font, Component.translatable(mode.key() + ".desc"), x + 8, y + 17, Ui.MUTED, false);
+        String cost = Ui.number(mode.cost());
+        money(g, cost, x + POWER_PANEL_WIDTH - 8 - font.width(cost), y + 6, Ui.MONEY);
+        PowerStatus power = city.landscape().power();
+        int dark = power.demand() / PowerStatus.STREET - power.served().size();
+        g.drawString(font, Component.translatable("citycraft.power.supply", Ui.number(power.supply())), x + 8, y + 56, Ui.TEXT, false);
+        Component demand = Component.translatable("citycraft.power.demand", Ui.number(power.demand()));
+        g.drawString(font, demand, x + POWER_PANEL_WIDTH - 8 - font.width(demand), y + 56, power.demand() > power.supply() ? Ui.BAD : Ui.TEXT, false);
+        // Al lado de los botones, cuanto queda a oscuras.
+        Component state = dark == 0 ? Component.translatable("citycraft.power.all") : Component.translatable("citycraft.power.dark", dark);
+        int left = x + 12 + powers.size() * (POWER + 3);
+        int row = y + 30;
+        for (FormattedCharSequence line : font.split(state, x + POWER_PANEL_WIDTH - 8 - left)) {
+            g.drawString(font, line, left, row, dark == 0 ? Ui.MUTED : Ui.BAD, false);
+            row += 10;
+        }
+    }
+
+    private static void powerIcon(GuiGraphics g, PowerTool.Mode mode, int x, int y) {
+        switch (mode) {
+            case WIND -> Ui.icon(g, Ui.TURBINE, x + 1, y + 1, Ui.TEXT);
+            case COAL -> g.renderItem(COAL, x, y);
+            case LINE -> Ui.icon(g, Ui.PYLON, x + 2, y + 1, Ui.TEXT);
+        }
+    }
+
     /** Una cantidad con su esmeralda delante. */
     private void money(GuiGraphics g, String amount, int x, int y, int color) {
         g.drawString(font, amount, x, y, color, false);
@@ -233,10 +303,22 @@ public class CityScreen extends Screen {
     private void label(GuiGraphics g, ClientCity city, int mouseX, int mouseY) {
         String amount = null;
         Component problem = null;
+        Component note = null;
         if (city.tool() == Tool.ROADS && city.roadTool().draft() != null) {
             RoadDraft draft = city.roadTool().draft();
             amount = draft.roads().isEmpty() ? null : Ui.number(draft.cost());
             problem = draft.problem() == null ? null : Component.translatable("citycraft.problem." + draft.problem().id());
+        } else if (city.tool() == Tool.POWER && city.powerTool().building() != null) {
+            BuildingDraft site = city.powerTool().building();
+            amount = Ui.number(site.building().kind().cost);
+            problem = site.problem() == null ? null : Component.translatable("citycraft.problem." + site.problem().id());
+            note = Component.translatable("citycraft.power.output", Ui.number(site.building().power()));
+        } else if (city.tool() == Tool.POWER && city.powerTool().line() != null) {
+            LineDraft line = city.powerTool().line();
+            amount = line.problem() == LineDraft.Problem.LINE_BLOCKED ? null : Ui.number(line.cost());
+            problem = line.problem() == null ? null : Component.translatable("citycraft.problem." + line.problem().id());
+        } else if (city.tool() == Tool.BULLDOZE && city.roadTool().obstacle() >= 0) {
+            amount = "+" + Ui.number(city.city().clearRefund(city.roadTool().obstacle()));
         } else if (city.tool() == Tool.BULLDOZE && city.roadTool().target() != null) {
             Road road = city.roadTool().target();
             amount = road.type().buildable ? "+" + Ui.number(City.refund(road)) : null;
@@ -245,14 +327,18 @@ public class CityScreen extends Screen {
         if (amount == null && problem == null) {
             return;
         }
-        int inner = Math.max(amount == null ? 0 : font.width(amount) + 14, problem == null ? 0 : font.width(problem));
-        int h = 8 + (amount == null ? 0 : 10) + (problem == null ? 0 : 10);
+        int inner = Math.max(note == null ? 0 : font.width(note), Math.max(amount == null ? 0 : font.width(amount) + 14, problem == null ? 0 : font.width(problem)));
+        int h = 8 + (amount == null ? 0 : 10) + (note == null ? 0 : 10) + (problem == null ? 0 : 10);
         int x = Math.min(mouseX + 12, width - inner - 14);
         int y = Math.clamp(mouseY - h - 4, 2, height - BAR - h);
         Ui.panel(g, x, y, inner + 12, h);
         int row = y + 5;
         if (amount != null) {
             money(g, amount, x + 20, row, problem == null ? Ui.MONEY : Ui.MUTED);
+            row += 10;
+        }
+        if (note != null) {
+            g.drawString(font, note, x + 6, row, Ui.TEXT, false);
             row += 10;
         }
         if (problem != null) {
@@ -372,7 +458,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "bulldoze", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "power", "bulldoze", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         int keys = 0;
@@ -433,7 +519,7 @@ public class CityScreen extends Screen {
         }
         switch (key) {
             case GLFW.GLFW_KEY_ESCAPE -> {
-                if (city.roadTool().cancel()) {
+                if (city.roadTool().cancel() || city.powerTool().cancel()) {
                     return true;
                 }
                 if (city.tool() != null) {
@@ -447,6 +533,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_2 -> city.setSpeed(Speed.FAST);
             case GLFW.GLFW_KEY_3 -> city.setSpeed(Speed.FASTEST);
             case GLFW.GLFW_KEY_R -> city.toggleTool(Tool.ROADS);
+            case GLFW.GLFW_KEY_P -> city.toggleTool(Tool.POWER);
             case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
             case GLFW.GLFW_KEY_C -> city.roadTool().setCorner(!city.roadTool().corner());
             case GLFW.GLFW_KEY_H -> city.toggleHelp();
@@ -468,7 +555,8 @@ public class CityScreen extends Screen {
     private boolean overHud(double mouseX, double mouseY) {
         ClientCity city = ClientCity.current();
         boolean overPanel = city != null && city.tool() == Tool.ROADS && mouseX >= roadPanelX() && mouseX < roadPanelX() + roadPanelWidth()
-                && mouseY >= roadPanelY();
+                && mouseY >= roadPanelY() || city != null && city.tool() == Tool.POWER && mouseX >= powerPanelX()
+                && mouseX < powerPanelX() + POWER_PANEL_WIDTH && mouseY >= powerPanelY();
         return mouseY >= height - BAR || overPanel || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }
 
@@ -484,8 +572,13 @@ public class CityScreen extends Screen {
         if (city != null && dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             if (city.tool() == Tool.ROADS) {
                 city.roadTool().press();
+            } else if (city.tool() == Tool.POWER) {
+                city.powerTool().press();
             }
             wrecking = city.tool() == Tool.BULLDOZE;
+            if (wrecking) {
+                city.roadTool().demolish(); // ya, que un clic rapido puede acabar antes del siguiente fotograma
+            }
         }
         return true;
     }
@@ -495,7 +588,10 @@ public class CityScreen extends Screen {
         ClientCity city = ClientCity.current();
         if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && city.tool() == Tool.ROADS && city.roadTool().isDrawing() && dragging) {
             city.roadTool().release();
-        } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && dragging && !moved && !city.roadTool().cancel()) {
+        } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && city.tool() == Tool.POWER && dragging) {
+            city.powerTool().release();
+        } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && dragging && !moved && !city.roadTool().cancel()
+                && !city.powerTool().cancel()) {
             city.dropTool();
         }
         wrecking = false;

@@ -28,6 +28,9 @@ public final class MapColors {
         if (column.paving() == Landscape.Paving.SIDEWALK) {
             return 0x9E9E9E;
         }
+        if (column.paving() == Landscape.Paving.LOT) {
+            return 0x807D7A;
+        }
         return column.paving() != null || column.ground() != landscape.terrain().groundY(x, z) ? BLOCKS.grass : blocks(landscape.terrain(), x, z);
     }
 

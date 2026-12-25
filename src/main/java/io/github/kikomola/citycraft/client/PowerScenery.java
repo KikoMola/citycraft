@@ -1,0 +1,222 @@
+package io.github.kikomola.citycraft.client;
+
+import java.util.Collection;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
+import org.joml.Matrix4f;
+
+import io.github.kikomola.citycraft.core.Building;
+import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.PowerStatus;
+import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.Span;
+import io.github.kikomola.citycraft.world.WorksPainter;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.phys.Vec3;
+
+/** Lo electrico que no son bloques: los cables, las aspas, el humo y la capa que ensena a donde llega la corriente. */
+final class PowerScenery implements AutoCloseable {
+    private static final int WIRE = 0xFF1B1E22;
+    private static final double WIRE_WIDTH = 0.09;
+    /** Lo que cuelga un cable, por bloque de largo. */
+    private static final double SAG = 0.045;
+    private static final int WIRE_PARTS = 8;
+    private static final int BLADE = 0xFFF2F4F5;
+    private static final int BLADE_SHADE = 0xFFC9CED3;
+    private static final double BLADE_LENGTH = 11;
+
+    private static final int COVERED = 0x40FFD75E;
+    private static final int SERVED = 0xA0FFC928;
+    private static final int DARK = 0xB0E2452F;
+
+    private final ClientCity city;
+    private final TiledMesh wires;
+    /** La capa de cobertura. Se rehace al ir a verla, no con cada obra. */
+    private TiledMesh layer;
+
+    PowerScenery(ClientCity city) {
+        this.city = city;
+        this.wires = new TiledMesh(this::wires);
+    }
+
+    void rebuild(Collection<Long> regions) {
+        wires.rebuild(regions);
+        closeLayer();
+    }
+
+    private void closeLayer() {
+        if (layer != null) {
+            layer.close();
+            layer = null;
+        }
+    }
+
+    // --- Cables ---
+
+    private void wires(BufferBuilder out, int tile) {
+        for (Span span : city.landscape().utilities().spans()) {
+            if (TiledMesh.tileAt(Grid.center(Road.nodeX(span.from())), Grid.center(Road.nodeZ(span.from()))) == tile) {
+                Vec3[] from = tips(city.landscape(), span.from());
+                Vec3[] to = tips(city.landscape(), span.to());
+                boolean crossed = from[0].distanceTo(to[0]) + from[1].distanceTo(to[1]) > from[0].distanceTo(to[1]) + from[1].distanceTo(to[0]);
+                for (int i = 0; i < 2; i++) {
+                    wire(out, from[i], to[crossed ? 1 - i : i]);
+                }
+            }
+        }
+    }
+
+    /** De donde cuelgan los dos cables que llegan a un poste o a una central. */
+    private static Vec3[] tips(Landscape landscape, int node) {
+        Building building = landscape.utilities().building(node);
+        if (building != null) {
+            double y = building.level() + (building.kind() == BuildingKind.WIND ? 8 : 9.5);
+            double x = building.kind() == BuildingKind.WIND ? building.centerX() : building.x() * Grid.CELL + 9.5;
+            double z = building.kind() == BuildingKind.WIND ? building.centerZ() : building.z() * Grid.CELL + 8.5;
+            return new Vec3[] {new Vec3(x - 1, y, z), new Vec3(x + 1, y, z)};
+        }
+        double x = Grid.center(Road.nodeX(node)) + 0.5;
+        double z = Grid.center(Road.nodeZ(node)) + 0.5;
+        double y = landscape.column((int) x, (int) z).ground() + 1 + WorksPainter.ARM;
+        boolean alongX = landscape.isArmAlongX(node);
+        return new Vec3[] {new Vec3(x - (alongX ? 2 : 0), y, z - (alongX ? 0 : 2)), new Vec3(x + (alongX ? 2 : 0), y, z + (alongX ? 0 : 2))};
+    }
+
+    private static void wire(VertexConsumer out, Vec3 from, Vec3 to) {
+        double length = from.distanceTo(to);
+        double nx = -(to.z - from.z) / length * WIRE_WIDTH;
+        double nz = (to.x - from.x) / length * WIRE_WIDTH;
+        Vec3 last = from;
+        for (int i = 1; i <= WIRE_PARTS; i++) {
+            double t = (double) i / WIRE_PARTS;
+            Vec3 next = from.lerp(to, t).add(0, -4 * t * (1 - t) * length * SAG, 0);
+            // Dos cintas en cruz, para que se vea desde cualquier lado.
+            quad(out, last.add(-nx, 0, -nz), last.add(nx, 0, nz), next.add(nx, 0, nz), next.add(-nx, 0, -nz), WIRE);
+            quad(out, last.add(0, -WIRE_WIDTH, 0), last.add(0, WIRE_WIDTH, 0), next.add(0, WIRE_WIDTH, 0), next.add(0, -WIRE_WIDTH, 0), WIRE);
+            last = next;
+        }
+    }
+
+    private static void quad(VertexConsumer out, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color) {
+        for (Vec3 corner : new Vec3[] {a, b, c, d}) {
+            out.addVertex((float) corner.x, (float) corner.y, (float) corner.z).setColor(color);
+        }
+    }
+
+    // --- Aspas y humo ---
+
+    void draw(Vec3 eye, Matrix4f modelView, Matrix4f projection) {
+        RenderSystem.enableDepthTest();
+        RenderSystem.disableCull();
+        RenderSystem.disableBlend();
+        wires.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
+        RenderSystem.enableCull();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        double turn = Util.getMillis() % 3_600_000L / 1000.0 * 1.3;
+        for (Building building : city.city().utilities().buildings()) {
+            if (building.kind() == BuildingKind.WIND) {
+                Vec3 hub = new Vec3(building.centerX(), building.level() + 1 + WorksPainter.HUB, building.centerZ() + 2.4).subtract(eye);
+                for (int blade = 0; blade < 3; blade++) {
+                    blade(out, hub, turn + building.x() * 0.7 + blade * Math.PI * 2 / 3);
+                }
+            }
+        }
+        buffers.endBatch(RenderType.debugQuads());
+    }
+
+    private static void blade(VertexConsumer out, Vec3 hub, double angle) {
+        Vec3 along = new Vec3(Math.cos(angle), Math.sin(angle), 0);
+        Vec3 across = new Vec3(-Math.sin(angle), Math.cos(angle), 0);
+        Vec3 depth = new Vec3(0, 0, 0.35);
+        Vec3 rootA = hub.add(across.scale(-0.5));
+        Vec3 rootB = hub.add(across.scale(0.8));
+        Vec3 tipA = hub.add(along.scale(BLADE_LENGTH)).add(across.scale(-0.2));
+        Vec3 tipB = hub.add(along.scale(BLADE_LENGTH)).add(across.scale(0.2));
+        quad(out, rootA.add(depth), rootB.add(depth), tipB.add(depth), tipA.add(depth), BLADE);
+        quad(out, rootA, rootA.add(depth), tipA.add(depth), tipA, BLADE_SHADE);
+        quad(out, rootB, rootB.add(depth), tipB.add(depth), tipB, BLADE_SHADE);
+        quad(out, rootA, rootB, tipB, tipA, BLADE_SHADE);
+    }
+
+    /** El humo de las chimeneas y el vapor de la torre. */
+    void tick(ClientLevel level) {
+        for (Building building : city.city().utilities().buildings()) {
+            if (building.kind() == BuildingKind.COAL && level.random.nextInt(4) == 0) {
+                int x = building.x() * Grid.CELL;
+                int y = building.level() + 1;
+                int z = building.z() * Grid.CELL;
+                for (int chimney : new int[] {16, 21}) {
+                    level.addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, x + chimney + 0.5, y + WorksPainter.CHIMNEY + 0.5, z + 19.5, 0.01, 0.07, 0);
+                }
+                level.addAlwaysVisibleParticle(ParticleTypes.CLOUD, true, x + 25 + level.random.nextGaussian() * 2, y + 16.5, z + 8 + level.random.nextGaussian() * 2,
+                        0.01, 0.12, 0);
+            }
+        }
+    }
+
+    // --- Capa ---
+
+    void drawLayer(Vec3 eye, Matrix4f modelView, Matrix4f projection) {
+        if (layer == null) {
+            layer = new TiledMesh(this::cells);
+        }
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        layer.draw(new Matrix4f(modelView).scale(0.998F).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
+        RenderSystem.disableBlend();
+        RenderSystem.enableCull();
+        RenderSystem.depthMask(true);
+    }
+
+    private void cells(BufferBuilder out, int tile) {
+        Landscape landscape = city.landscape();
+        PowerStatus power = landscape.power();
+        if (tile == TiledMesh.OUTER) {
+            return;
+        }
+        for (int dx = 0; dx < TiledMesh.SIDE / Grid.CELL; dx++) {
+            for (int dz = 0; dz < TiledMesh.SIDE / Grid.CELL; dz++) {
+                int x = TiledMesh.tileX(tile) / Grid.CELL + dx;
+                int z = TiledMesh.tileZ(tile) / Grid.CELL + dz;
+                int cell = Road.node(x, z);
+                boolean consumes = landscape.network().at(cell).stream().anyMatch(road -> road.type().buildable);
+                int color = consumes ? power.served().contains(cell) ? SERVED : DARK : power.covered().contains(cell) ? COVERED : 0;
+                if (color != 0) {
+                    cell(out, landscape, x, z, color);
+                }
+            }
+        }
+    }
+
+    /** Una celda pegada al suelo, en cuadros de dos bloques. */
+    private static void cell(VertexConsumer out, Landscape landscape, int cellX, int cellZ, int color) {
+        for (int i = 0; i < Grid.CELL; i += 2) {
+            for (int j = 0; j < Grid.CELL; j += 2) {
+                double x = cellX * Grid.CELL + i;
+                double z = cellZ * Grid.CELL + j;
+                double y = 0.15 + Math.max(landscape.standY(x, z), landscape.standY(x + 1, z + 1));
+                quad(out, new Vec3(x, y, z), new Vec3(x, y, z + 2), new Vec3(x + 2, y, z + 2), new Vec3(x + 2, y, z), color);
+            }
+        }
+    }
+
+    @Override
+    public void close() {
+        wires.close();
+        closeLayer();
+    }
+}

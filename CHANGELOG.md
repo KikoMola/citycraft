@@ -8,8 +8,8 @@
 - Dos mapas: la llanura, casi lisa, con un río y una laguna; y la bahía, con colinas, un río que las parte y costa.
 - Cámara desde arriba: se desplaza, se acerca hacia el ratón, gira y se inclina. Lo que queda más allá de la distancia
   de renderizado se ve igualmente, en una versión sencilla.
-- HUD con las herramientas, la fecha, la población, el dinero y pausa con tres velocidades. Las de electricidad y
-  agua aún no construyen nada.
+- HUD con las herramientas, la fecha, la población, el dinero y pausa con tres velocidades. La de agua aún no
+  construye nada.
 - La ciudad se guarda con el mundo, y al volver se empieza en pausa y mirando al mismo sitio.
 - Autopista de tres carriles por sentido ya construida al fundar la ciudad: viene de fuera del mapa y acaba cerca de
   donde se empieza. Las carreteras se enganchan a su final.
@@ -20,4 +20,8 @@
   con puentes. Trazar encima otra clase igual o más ancha la cambia, y repetir una de sentido único al
   revés le da la vuelta.
 - Demoler tramos, uno a uno o arrastrando. Se recupera la mitad de lo que cuesta el tramo en tierra firme.
+- Electricidad: aerogeneradores, que dan más cuanto más alto se ponen, y centrales de carbón, que tienen que dar a una
+  calle. El tendido lleva la corriente lejos y salta calles y ríos.
+- Farolas en las calles, que se encienden donde llega la corriente. Si no hay para todas, se apagan las más lejanas.
+- Una capa enseña hasta dónde llega la red, qué calles tienen luz y cuáles no.
 - Logo del mod.

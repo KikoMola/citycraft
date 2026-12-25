@@ -18,10 +18,12 @@ final class TerrainPainter {
 
     private final Landscape landscape;
     private final Terrain terrain;
+    private final WorksPainter works;
 
     TerrainPainter(Landscape landscape) {
         this.landscape = landscape;
         this.terrain = landscape.terrain();
+        this.works = new WorksPainter(landscape);
     }
 
     void paint(Canvas canvas) {
@@ -40,7 +42,13 @@ final class TerrainPainter {
         }
         for (Road road : landscape.roadsNear(canvas.pos.x, canvas.pos.z)) {
             landscape.plantedBy(road).forEach(tree -> tree(canvas, tree));
+            Landscape.Lamp lamp = landscape.lamp(road);
+            if (lamp != null) {
+                works.lamp(canvas, lamp);
+            }
         }
+        landscape.buildingsNear(canvas.pos.x, canvas.pos.z).forEach(building -> works.building(canvas, building));
+        landscape.pylonsNear(canvas.pos.x, canvas.pos.z).forEach(node -> works.pylon(canvas, node));
     }
 
     private static int grove(int block) {
@@ -87,6 +95,10 @@ final class TerrainPainter {
     // --- Carreteras ---
 
     private void pave(Canvas canvas, int x, int z, Landscape.Column column) {
+        if (column.paving() == Landscape.Paving.LOT) {
+            canvas.set(x, column.ground(), z, (terrain.scatter(x, z, 5) < 0.25 ? Blocks.ANDESITE : Blocks.GRAVEL).defaultBlockState());
+            return;
+        }
         boolean green = !column.bridge() && (column.paving() == Landscape.Paving.MEDIAN || column.paving() == Landscape.Paving.VERGE);
         boolean half = column.deck() % 2 != 0;
         int top = (column.deck() - 1) / 2;

@@ -23,9 +23,13 @@ public final class Landscape {
     /** Hasta donde se abre la mediana en un cruce. */
     private static final double OPENING = 9;
     private static final int REGION = 16;
+    /** Lo que se despeja alrededor de un poste. */
+    private static final int PYLON_ROOM = 4;
 
     public enum Paving {
-        ASPHALT, SIDEWALK, MEDIAN, VERGE
+        ASPHALT, SIDEWALK, MEDIAN, VERGE,
+        /** El solar de un edificio. */
+        LOT
     }
 
     /**
@@ -46,11 +50,32 @@ public final class Landscape {
 
     private final Terrain terrain;
     private final RoadNetwork network;
+    private final Utilities utilities;
+    private final PowerStatus power;
     private final Map<Long, List<Road>> regions = new HashMap<>();
+    private final Map<Long, List<Building>> lots = new HashMap<>();
+    private final Map<Long, List<Integer>> pylons = new HashMap<>();
 
-    public Landscape(Terrain terrain, RoadNetwork network) {
+    /** El terreno sin nada construido. */
+    public Landscape(Terrain terrain) {
+        this(terrain, RoadNetwork.EMPTY, Utilities.EMPTY);
+    }
+
+    public Landscape(Terrain terrain, City city) {
+        this(terrain, city.roads(), city.utilities());
+    }
+
+    private Landscape(Terrain terrain, RoadNetwork network, Utilities utilities) {
         this.terrain = terrain;
         this.network = network;
+        this.utilities = utilities;
+        this.power = PowerStatus.of(network, utilities);
+        for (Building building : utilities.buildings()) {
+            regions(building).forEach(region -> lots.computeIfAbsent(region, key -> new ArrayList<>()).add(building));
+        }
+        for (int node : utilities.pylons()) {
+            regions(node).forEach(region -> pylons.computeIfAbsent(region, key -> new ArrayList<>()).add(node));
+        }
         for (Road road : network.roads()) {
             for (long region : regions(road)) {
                 regions.computeIfAbsent(region, key -> new ArrayList<>()).add(road);
@@ -66,19 +91,44 @@ public final class Landscape {
         return network;
     }
 
+    public Utilities utilities() {
+        return utilities;
+    }
+
+    public PowerStatus power() {
+        return power;
+    }
+
     private static long region(int x, int z) {
         return (long) x << 32 | z & 0xFFFFFFFFL;
     }
 
     /** Los cuadros de 16 bloques, que son los chunks, en los que un tramo puede cambiar algo. */
     public static Set<Long> regions(Road road) {
+        return regions(Math.min(road.worldX(0), road.worldX(1)), Math.min(road.worldZ(0), road.worldZ(1)),
+                Math.max(road.worldX(0), road.worldX(1)), Math.max(road.worldZ(0), road.worldZ(1)), REACH);
+    }
+
+    public static Set<Long> regions(Building building) {
+        return regions(building.x() * Grid.CELL, building.z() * Grid.CELL, (building.x() + building.kind().width) * Grid.CELL,
+                (building.z() + building.kind().depth) * Grid.CELL, BANK + 1);
+    }
+
+    /** Los que toca un poste, con los arboles que quita. */
+    public static Set<Long> regions(int pylon) {
+        double x = Grid.center(Road.nodeX(pylon));
+        double z = Grid.center(Road.nodeZ(pylon));
+        return regions(x, z, x, z, PYLON_ROOM + 4);
+    }
+
+    private static Set<Long> regions(double west, double north, double east, double south, double margin) {
         Set<Long> all = new HashSet<>();
-        double fromX = Math.min(road.worldX(0), road.worldX(1)) - REACH;
-        double toX = Math.max(road.worldX(0), road.worldX(1)) + REACH;
-        double fromZ = Math.min(road.worldZ(0), road.worldZ(1)) - REACH;
-        double toZ = Math.max(road.worldZ(0), road.worldZ(1)) + REACH;
-        for (int x = Math.floorDiv((int) fromX, REGION); x <= Math.floorDiv((int) toX, REGION); x++) {
-            for (int z = Math.floorDiv((int) fromZ, REGION); z <= Math.floorDiv((int) toZ, REGION); z++) {
+        double fromX = west - margin;
+        double toX = east + margin;
+        double fromZ = north - margin;
+        double toZ = south + margin;
+        for (int x = Math.floorDiv((int) Math.floor(fromX), REGION); x <= Math.floorDiv((int) Math.floor(toX), REGION); x++) {
+            for (int z = Math.floorDiv((int) Math.floor(fromZ), REGION); z <= Math.floorDiv((int) Math.floor(toZ), REGION); z++) {
                 all.add(region(x, z));
             }
         }
@@ -100,7 +150,8 @@ public final class Landscape {
 
     /** Si en un chunk hay algo que no sea el terreno virgen. */
     public boolean touches(int chunkX, int chunkZ) {
-        return regions.containsKey(region(chunkX, chunkZ));
+        long region = region(chunkX, chunkZ);
+        return regions.containsKey(region) || lots.containsKey(region) || pylons.containsKey(region);
     }
 
     public double standY(double x, double z) {
@@ -110,11 +161,17 @@ public final class Landscape {
     public Column column(int x, int z) {
         int virgin = terrain.groundY(x, z);
         List<Road> roads = near(x, z);
-        if (roads.isEmpty()) {
+        List<Building> sites = lotsNear(x, z);
+        if (roads.isEmpty() && sites.isEmpty()) {
             return new Column(virgin, null, 0, false, false);
         }
         double px = x + 0.5;
         double pz = z + 0.5;
+        for (Building site : sites) {
+            if (site.distance(px, pz) == 0) {
+                return new Column(site.level(), Paving.LOT, (site.level() + 1) * 2, false, false);
+            }
+        }
         Paving paving = null;
         double outside = Double.MAX_VALUE;
         double sum = 0;
@@ -134,6 +191,18 @@ public final class Landscape {
             Paving here = beyond(road, t, px, pz) ? null : paving(road, distance, px, pz);
             if (here != null && (paving == null || here.compareTo(paving) < 0)) {
                 paving = here;
+            }
+        }
+        if (paving == null) {
+            // El campo se adapta tambien a los solares; la calzada, no, para que no tenga bultos.
+            for (Building site : sites) {
+                double distance = site.distance(px, pz);
+                if (distance <= BANK) {
+                    outside = Math.min(outside, distance);
+                    double weight = 1 / (distance * distance * distance + 0.02);
+                    sum += weight * site.level();
+                    weights += weight;
+                }
             }
         }
         if (weights == 0) {
@@ -188,12 +257,19 @@ public final class Landscape {
     /** El arbol de un cuadro del terreno, si no lo han quitado las obras. */
     @Nullable
     public Terrain.Tree tree(int groveX, int groveZ) {
-        int x = groveX * Terrain.GROVE + 2;
-        int z = groveZ * Terrain.GROVE + 2;
-        List<Road> roads = near(x, z);
         Terrain.Tree tree = terrain.tree(groveX, groveZ);
-        if (tree == null || roads.isEmpty() && near(tree.x(), tree.z()).isEmpty()) {
+        if (tree == null || !touches(Math.floorDiv(tree.x(), REGION), Math.floorDiv(tree.z(), REGION))) {
             return tree;
+        }
+        for (Building site : lotsNear(tree.x(), tree.z())) {
+            if (site.distance(tree.x() + 0.5, tree.z() + 0.5) < TREE_ROOM) {
+                return null;
+            }
+        }
+        for (int node : pylonsNear(Math.floorDiv(tree.x(), REGION), Math.floorDiv(tree.z(), REGION))) {
+            if (Math.hypot(tree.x() + 0.5 - Grid.center(Road.nodeX(node)), tree.z() + 0.5 - Grid.center(Road.nodeZ(node))) < PYLON_ROOM) {
+                return null;
+            }
         }
         for (Road road : near(tree.x(), tree.z())) {
             if (road.distance(tree.x() + 0.5, tree.z() + 0.5) < road.type().half + TREE_ROOM) {
@@ -225,5 +301,48 @@ public final class Landscape {
     /** Las carreteras cercanas a un chunk, con el margen de una copa de arbol. */
     public Set<Road> roadsNear(int chunkX, int chunkZ) {
         return new HashSet<>(regions.getOrDefault(region(chunkX, chunkZ), List.of()));
+    }
+
+    private List<Building> lotsNear(int x, int z) {
+        return lots.isEmpty() ? List.of() : buildingsNear(Math.floorDiv(x, REGION), Math.floorDiv(z, REGION));
+    }
+
+    /** Los edificios que pueden caer en un chunk. */
+    public List<Building> buildingsNear(int chunkX, int chunkZ) {
+        return lots.getOrDefault(region(chunkX, chunkZ), List.of());
+    }
+
+    public List<Integer> pylonsNear(int chunkX, int chunkZ) {
+        return pylons.getOrDefault(region(chunkX, chunkZ), List.of());
+    }
+
+    /** Hacia donde se abre el brazo de un poste: atravesado a su primer cable. */
+    public boolean isArmAlongX(int node) {
+        return utilities.spans().stream().filter(span -> span.touches(node)).mapToInt(span -> span.other(node)).min().stream()
+                .anyMatch(other -> Math.abs(Road.nodeX(other) - Road.nodeX(node)) < Math.abs(Road.nodeZ(other) - Road.nodeZ(node)));
+    }
+
+    /**
+     * La farola de un tramo.
+     *
+     * @param lit si le llega la corriente
+     */
+    public record Lamp(int x, int z, boolean lit) {
+    }
+
+    /** La farola de un tramo, en la acera de un lado y de otro, o {@code null} si no lleva. */
+    @Nullable
+    public Lamp lamp(Road road) {
+        int turn = road.isDiagonal() ? road.x() : road.x() + road.z();
+        if (!road.type().buildable || turn % 2 != 0) {
+            return null;
+        }
+        double dx = (road.worldX(1) - road.worldX(0)) / road.length();
+        double dz = (road.worldZ(1) - road.worldZ(0)) / road.length();
+        double side = (road.type().sidewalk - 0.5) * (Math.floorDiv(turn, 2) % 2 == 0 ? 1 : -1);
+        int x = (int) Math.floor(road.worldX(0.5) - dz * side);
+        int z = (int) Math.floor(road.worldZ(0.5) + dx * side);
+        Column column = column(x, z);
+        return column.paving() != Paving.SIDEWALK || column.edge() ? null : new Lamp(x, z, power.served().contains(road.start()));
     }
 }

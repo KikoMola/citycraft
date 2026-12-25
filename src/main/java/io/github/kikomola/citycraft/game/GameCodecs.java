@@ -1,19 +1,26 @@
 package io.github.kikomola.citycraft.game;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import io.github.kikomola.citycraft.core.Building;
+import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.MapKind;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Utilities;
 
 /** Como se guardan y se mandan los datos de la simulacion. */
 public final class GameCodecs {
@@ -37,11 +44,28 @@ public final class GameCodecs {
             NUMBERS.fieldOf("levels").forGetter(RoadNetwork::packLevels)
     ).apply(i, RoadNetwork::unpack));
 
+    public static final Codec<BuildingKind> BUILDING_KIND = byId(BuildingKind.values(), BuildingKind::id);
+    private static final Codec<Building> BUILDING = RecordCodecBuilder.create(i -> i.group(
+            BUILDING_KIND.fieldOf("kind").forGetter(Building::kind),
+            Codec.INT.fieldOf("x").forGetter(Building::x),
+            Codec.INT.fieldOf("z").forGetter(Building::z),
+            Codec.INT.fieldOf("level").forGetter(Building::level)
+    ).apply(i, Building::new));
+    /** Cada cable son dos numeros seguidos. */
+    private static final Codec<Collection<Span>> SPANS = NUMBERS.xmap(
+            numbers -> IntStream.range(0, numbers.size() / 2).mapToObj(i -> Span.between(numbers.get(2 * i), numbers.get(2 * i + 1))).toList(),
+            spans -> spans.stream().flatMap(span -> Stream.of(span.from(), span.to())).toList());
+    public static final Codec<Utilities> UTILITIES = RecordCodecBuilder.create(i -> i.group(
+            BUILDING.listOf().fieldOf("buildings").forGetter(utilities -> List.copyOf(utilities.buildings())),
+            SPANS.fieldOf("spans").forGetter(Utilities::spans)
+    ).apply(i, Utilities::new));
+
     public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.fieldOf("step").forGetter(City::step),
             Codec.LONG.fieldOf("money").forGetter(City::money),
             Codec.INT.fieldOf("population").forGetter(City::population),
-            ROADS.optionalFieldOf("network", RoadNetwork.EMPTY).forGetter(City::roads)
+            ROADS.optionalFieldOf("network", RoadNetwork.EMPTY).forGetter(City::roads),
+            UTILITIES.optionalFieldOf("utilities", Utilities.EMPTY).forGetter(City::utilities)
     ).apply(i, City::new));
 
     private GameCodecs() {

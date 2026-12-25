@@ -3,12 +3,14 @@ package io.github.kikomola.citycraft.network;
 import java.util.List;
 
 import io.github.kikomola.citycraft.CityCraft;
+import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -104,6 +106,57 @@ public final class Payloads {
 
         @Override
         public Type<Demolish> type() {
+            return TYPE;
+        }
+    }
+
+    /** Servidor a cliente: los edificios y el tendido, enteros. Son pocos y cambian poco. */
+    public record UtilityChange(Utilities utilities) implements CustomPacketPayload {
+        public static final Type<UtilityChange> TYPE = new Type<>(CityCraft.id("utility_change"));
+        public static final StreamCodec<ByteBuf, UtilityChange> CODEC = ByteBufCodecs.fromCodec(GameCodecs.UTILITIES).map(UtilityChange::new, UtilityChange::utilities);
+
+        @Override
+        public Type<UtilityChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: colocar un edificio. */
+    public record Place(BuildingKind kind, int x, int z) implements CustomPacketPayload {
+        public static final Type<Place> TYPE = new Type<>(CityCraft.id("place"));
+        public static final StreamCodec<ByteBuf, Place> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.BUILDING_KIND), Place::kind,
+                ByteBufCodecs.VAR_INT, Place::x,
+                ByteBufCodecs.VAR_INT, Place::z,
+                Place::new);
+
+        @Override
+        public Type<Place> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: tender un cable entre dos celdas. */
+    public record Wire(int from, int to) implements CustomPacketPayload {
+        public static final Type<Wire> TYPE = new Type<>(CityCraft.id("wire"));
+        public static final StreamCodec<ByteBuf, Wire> CODEC = StreamCodec.composite(
+                ByteBufCodecs.INT, Wire::from,
+                ByteBufCodecs.INT, Wire::to,
+                Wire::new);
+
+        @Override
+        public Type<Wire> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: quitar el edificio o el poste de una celda. */
+    public record Clear(int cell) implements CustomPacketPayload {
+        public static final Type<Clear> TYPE = new Type<>(CityCraft.id("clear"));
+        public static final StreamCodec<ByteBuf, Clear> CODEC = ByteBufCodecs.INT.map(Clear::new, Clear::cell);
+
+        @Override
+        public Type<Clear> type() {
             return TYPE;
         }
     }

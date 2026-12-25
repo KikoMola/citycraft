@@ -2,12 +2,14 @@ package io.github.kikomola.citycraft.game;
 
 import javax.annotation.Nullable;
 
+import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.world.CityChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -57,7 +59,7 @@ public final class CityGame extends SavedData {
         City city = GameCodecs.CITY.parse(NbtOps.INSTANCE, tag.get("city")).getOrThrow();
         if (!tag.getCompound("city").contains("network")) {
             // Las ciudades de antes de las carreteras no tenian autopista.
-            city = new City(city.step(), city.money(), city.population(), City.found(terrain).roads());
+            city = new City(city.step(), city.money(), city.population(), City.found(terrain).roads(), Utilities.EMPTY);
         }
         return new CityGame(setup, terrain, city);
     }
@@ -99,6 +101,18 @@ public final class CityGame extends SavedData {
     /** @return si se ha podido demoler */
     boolean demolish(int road) {
         return change(city.demolish(road));
+    }
+
+    boolean place(BuildingKind kind, int x, int z) {
+        return change(city.place(terrain, kind, x, z));
+    }
+
+    boolean wire(int from, int to) {
+        return change(city.wire(terrain, from, to));
+    }
+
+    boolean clear(int cell) {
+        return change(city.clear(cell));
     }
 
     private boolean change(City next) {
