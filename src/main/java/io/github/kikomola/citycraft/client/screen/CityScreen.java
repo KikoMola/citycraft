@@ -576,6 +576,9 @@ public class CityScreen extends Screen {
                 city.powerTool().press();
             }
             wrecking = city.tool() == Tool.BULLDOZE;
+            if (wrecking) {
+                city.roadTool().demolish(); // ya, que un clic rapido puede acabar antes del siguiente fotograma
+            }
         }
         return true;
     }
