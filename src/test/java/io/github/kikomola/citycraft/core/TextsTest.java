@@ -1,0 +1,65 @@
+package io.github.kikomola.citycraft.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.Test;
+
+/** Todo lo que se ve esta escrito, y en los dos idiomas. */
+class TextsTest {
+    private static final Map<String, String> SPANISH = texts("es_es");
+    private static final Map<String, String> ENGLISH = texts("en_us");
+
+    /** Los archivos llevan un texto por linea, asi que basta con leerlas. */
+    private static Map<String, String> texts(String language) {
+        try (InputStream file = TextsTest.class.getResourceAsStream("/assets/citycraft/lang/" + language + ".json")) {
+            Map<String, String> all = new HashMap<>();
+            Matcher line = Pattern.compile("(?m)^ *\"([^\"]+)\": \"(.*)\",?$").matcher(new String(file.readAllBytes(), StandardCharsets.UTF_8));
+            while (line.find()) {
+                all.put(line.group(1), line.group(2));
+            }
+            return all;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Test
+    void bothLanguagesSayTheSame() {
+        assertEquals(new TreeSet<>(SPANISH.keySet()), new TreeSet<>(ENGLISH.keySet()));
+        for (String key : SPANISH.keySet()) {
+            assertEquals(blanks(SPANISH.get(key)), blanks(ENGLISH.get(key)), key);
+        }
+    }
+
+    /** Los huecos de un texto, en cualquier orden. */
+    private static List<String> blanks(String text) {
+        return Pattern.compile("%(\\d\\$)?s").matcher(text).results().map(result -> result.group()).sorted().toList();
+    }
+
+    @Test
+    void everyValueHasItsText() {
+        List<String> keys = new ArrayList<>();
+        for (MapKind kind : MapKind.values()) {
+            keys.addAll(List.of("map." + kind.id(), "map." + kind.id() + ".desc"));
+        }
+        for (Speed speed : Speed.values()) {
+            keys.add("speed." + speed.id());
+        }
+        for (int month = 1; month <= Calendar.MONTHS_PER_YEAR; month++) {
+            keys.add("month." + month);
+        }
+        assertEquals(List.of(), keys.stream().filter(key -> !SPANISH.containsKey("citycraft." + key)).toList());
+    }
+}

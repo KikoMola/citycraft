@@ -38,6 +38,15 @@ Decisiones que conviene tomar pronto, porque lo condicionan todo. Elige una con 
 - **El estado manda y los bloques lo siguen.** Una sola fuente de verdad en `core`; los bloques se calculan a partir de
   ella.
 
+## Decidido en la fase 1
+
+- **Cuadrícula de celdas de 8 bloques** (`core/Grid`), media chunk: una celda es una calle de dos carriles con aceras o
+  el solar de una casa pequeña. El mapa tiene 96 por 96 celdas (768 bloques) y empieza en el bloque 0, 0.
+- **El terreno es una función de la semilla** (`core/Terrain`), que calculan igual el servidor y el cliente. No viaja.
+- **Lo lejano es una malla** (`client/FarLand`): se dibuja antes que los chunks y luego se borra la profundidad, así que
+  cualquier bloque la tapa. Lo que se construya tendrá que salir también en ella.
+- **Un día son 40 pasos** de la simulación, y la velocidad solo dice cuántos se dan por tick (1, 3 u 8).
+
 ## Lo que vale del otro mod
 
 `KikoMola/civicraft` se añade a la sesión con la herramienta de repositorios (`add_repo`), **solo para leer**. Todo está

@@ -1,13 +1,20 @@
 package io.github.kikomola.citycraft;
 
+import java.util.function.Consumer;
+
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
+import io.github.kikomola.citycraft.game.GameEvents;
+import io.github.kikomola.citycraft.network.Payloads;
+import io.github.kikomola.citycraft.world.CityWorld;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 // Punto de entrada comun: se carga tanto en cliente como en servidor dedicado.
 // No importar aqui nada de net.minecraft.client: haria crashear el servidor.
@@ -17,10 +24,23 @@ public class CityCraft {
     public static final String MOD_ID = "citycraft";
     public static final Logger LOGGER = LogUtils.getLogger();
 
+    /** Quien recibe en el cliente lo que cuenta el servidor. Lo pone el propio cliente al cargarse. */
+    public static Consumer<CustomPacketPayload> clientReceiver = message -> {
+    };
+
     public CityCraft(IEventBus modEventBus, ModContainer container) {
+        CityWorld.register(modEventBus);
+        modEventBus.addListener(this::registerPayloads);
     }
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    private void registerPayloads(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1");
+        registrar.playToClient(Payloads.Welcome.TYPE, Payloads.Welcome.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToClient(Payloads.Pulse.TYPE, Payloads.Pulse.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToServer(Payloads.SetSpeed.TYPE, Payloads.SetSpeed.CODEC, GameEvents::handleSpeed);
     }
 }

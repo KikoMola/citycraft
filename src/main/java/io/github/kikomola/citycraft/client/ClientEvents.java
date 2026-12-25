@@ -1,0 +1,154 @@
+package io.github.kikomola.citycraft.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+
+import io.github.kikomola.citycraft.CityCraft;
+import io.github.kikomola.citycraft.client.screen.CityScreen;
+import io.github.kikomola.citycraft.client.screen.TitleButtons;
+import net.minecraft.Util;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+
+/** Engancha la ciudad al bucle del cliente. */
+@EventBusSubscriber(modid = CityCraft.MOD_ID, value = Dist.CLIENT)
+public final class ClientEvents {
+    private static long lastFrame;
+
+    private ClientEvents() {
+    }
+
+    public static void register(IEventBus modEventBus) {
+        CityCraft.clientReceiver = ClientCity::receive;
+        modEventBus.addListener((RegisterDimensionSpecialEffectsEvent event) -> event.register(CityCraft.id("city"), new CityEffects()));
+    }
+
+    /** Sin nubes ni cielo, que taparian la ciudad vista desde arriba. */
+    private static final class CityEffects extends DimensionSpecialEffects {
+        private static final Vec3 HAZE = new Vec3(0.60, 0.73, 0.84);
+
+        CityEffects() {
+            super(Float.NaN, true, SkyType.NONE, false, false);
+        }
+
+        @Override
+        public Vec3 getBrightnessDependentFogColor(Vec3 color, float brightness) {
+            return HAZE;
+        }
+
+        @Override
+        public boolean isFoggyAt(int x, int y) {
+            return false;
+        }
+    }
+
+    @SubscribeEvent
+    static void onTitleScreen(ScreenEvent.Init.Post event) {
+        if (event.getScreen() instanceof TitleScreen title) {
+            TitleButtons.add(event, title);
+        }
+    }
+
+    @SubscribeEvent
+    static void onTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (ClientCity.current() != null && mc.player != null && mc.screen == null && mc.getOverlay() == null) {
+            mc.setScreen(new CityScreen());
+        }
+    }
+
+    /** Un espectador ve a los demas jugadores, y aqui no pintan nada. */
+    @SubscribeEvent
+    static void onRenderPlayer(RenderPlayerEvent.Pre event) {
+        if (ClientCity.current() != null) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientCity.clear();
+    }
+
+    /** La posicion se fija en cada fotograma, no en cada tick, para que el desplazamiento sea fluido. */
+    @SubscribeEvent
+    static void onFrame(RenderFrameEvent.Pre event) {
+        long now = Util.getMillis();
+        double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
+        lastFrame = now;
+        ClientCity city = ClientCity.current();
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (city == null || player == null) {
+            return;
+        }
+        if (!mc.isPaused()) {
+            city.camera().update(seconds);
+        }
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        Vec3 eye = city.camera().position();
+        player.setDeltaMovement(Vec3.ZERO);
+        player.moveTo(eye.x, eye.y - player.getEyeHeight(), eye.z, city.camera().yaw(), city.camera().pitch());
+        player.setOldPosAndRot();
+        player.yHeadRot = player.yHeadRotO = city.camera().yaw();
+    }
+
+    @SubscribeEvent
+    static void onFov(ViewportEvent.ComputeFov event) {
+        if (ClientCity.current() != null) {
+            event.setFOV(CityCamera.FOV);
+        }
+    }
+
+    /** La niebla de vanilla difumina el borde de lo cargado, pero aqui detras sigue el paisaje. */
+    @SubscribeEvent
+    static void onFog(ViewportEvent.RenderFog event) {
+        if (ClientCity.current() != null) {
+            event.setNearPlaneDistance(4000);
+            event.setFarPlaneDistance(5000);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    static void onHud(RenderGuiEvent.Pre event) {
+        if (ClientCity.current() != null) {
+            event.setCanceled(true); // sin mira, barra de objetos ni corazones
+        }
+    }
+
+    @SubscribeEvent
+    static void onRenderLevel(RenderLevelStageEvent event) {
+        ClientCity city = ClientCity.current();
+        if (city == null) {
+            return;
+        }
+        Vec3 eye = event.getCamera().getPosition();
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            city.farLand().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            // Con la escena completa, agua incluida en cualquier calidad de graficos.
+            RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
+            RenderSystem.applyModelViewMatrix();
+            CityRenderer.border(city, eye);
+            RenderSystem.getModelViewStack().popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+}

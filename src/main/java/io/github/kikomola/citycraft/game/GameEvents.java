@@ -1,0 +1,87 @@
+package io.github.kikomola.citycraft.game;
+
+import io.github.kikomola.citycraft.CityCraft;
+import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.network.Payloads;
+import io.github.kikomola.citycraft.world.CityChunkGenerator;
+import io.github.kikomola.citycraft.world.CityWorld;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.PrimaryLevelData;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+/** Conecta la ciudad con el ciclo de vida del servidor y con las ordenes de quien la gobierna. */
+@EventBusSubscriber(modid = CityCraft.MOD_ID)
+public final class GameEvents {
+    private GameEvents() {
+    }
+
+    /** Aparecer donde empieza la camara, sin la busqueda de spawn de vanilla. */
+    @SubscribeEvent
+    static void onCreateSpawn(LevelEvent.CreateSpawnPosition event) {
+        if (event.getLevel() instanceof ServerLevel level
+                && level.getChunkSource().getGenerator() instanceof CityChunkGenerator generator) {
+            Terrain terrain = generator.terrain();
+            int start = terrain.start();
+            double x = Grid.center(Grid.cellX(start));
+            double z = Grid.center(Grid.cellZ(start));
+            event.getSettings().setSpawn(BlockPos.containing(x, terrain.standY(x, z), z), 0);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    static void onServerStarted(ServerStartedEvent event) {
+        MinecraftServer server = event.getServer();
+        CityGame game = CityGame.get(server);
+        if (game == null) {
+            return;
+        }
+        // Evita que vanilla avise de "ajustes experimentales" cada vez que se carga la partida.
+        if (server.getWorldData() instanceof PrimaryLevelData data) {
+            data.withConfirmedWarning(true);
+        }
+        if (game.isFresh()) {
+            server.getGameRules().assignFrom(CityWorld.gameRules(), server);
+        }
+    }
+
+    @SubscribeEvent
+    static void onJoin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && CityGame.get(player.server) instanceof CityGame game) {
+            player.setGameMode(GameType.SPECTATOR);
+            PacketDistributor.sendToPlayer(player, new Payloads.Welcome(game.setup(), game.city(), game.speed()));
+        }
+    }
+
+    /** Con el menu de pausa de Minecraft abierto el servidor no da ticks, asi que la ciudad tambien espera. */
+    @SubscribeEvent
+    static void onTick(ServerTickEvent.Post event) {
+        CityGame game = CityGame.get(event.getServer());
+        if (game != null && game.tick()) {
+            pulse(game);
+        }
+    }
+
+    public static void handleSpeed(Payloads.SetSpeed message, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player && CityGame.get(player.server) instanceof CityGame game
+                && game.setSpeed(message.speed())) {
+            pulse(game);
+        }
+    }
+
+    private static void pulse(CityGame game) {
+        PacketDistributor.sendToAllPlayers(new Payloads.Pulse(game.city().step(), game.city().money(), game.city().population(), game.speed()));
+    }
+}

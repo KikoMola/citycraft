@@ -1,5 +1,6 @@
 # Abre el juego sin monitor, lo maneja y saca capturas. Uso: . herramientas/cliente.sh; abre; pon; cl 960 485; fo menu; cierra
 # Una vez por contenedor: apt-get update; apt-get install -y -qq xvfb xdotool mesa-utils libgl1-mesa-dri libglx-mesa0 imagemagick x11-utils
+# Y otra vez por contenedor, con red: ./gradlew prepareClientRun, que baja los recursos del juego (800 MB, un par de minutos)
 R=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel); T=${T:-/tmp/cliente}; mkdir -p $T; PANT=:${PANT_N:-8}
 espera(){ for i in $(seq ${3:-50}); do grep -qE "$2" $1 2>/dev/null && return 0; sleep 1; done; echo "no aparece: $2"; return 1; }
 abre(){ # idioma (es_es, en_us). Tarda alrededor de minuto y medio: lanzarlo en su propia llamada
