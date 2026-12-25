@@ -1,0 +1,50 @@
+# Publica una version: git tag v1.0.0 && git push origin v1.0.0, o crear la etiqueta con una Release desde la web de GitHub
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # La etiqueta, la version del mod y el registro de cambios tienen que decir lo mismo.
+      - name: Read the release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -qx "mod_version=$version" gradle.properties
+          awk -v title="## $version" '$0 == title {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+
+      - name: Build with Gradle
+        run: ./gradlew build
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          jar="build/libs/citycraft-1.21.1-$version.jar"
+          # Quien crea la etiqueta desde la web ya ha creado la Release: solo hay que completarla.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$jar" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "CityCraft $version" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" "$jar" --verify-tag --title "CityCraft $version" --notes-file notes.md
+          fi

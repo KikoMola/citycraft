@@ -1,0 +1,84 @@
+# Traspaso
+
+## El encargo
+
+En palabras de quien lo pide:
+
+> Quiero hacer Cities Skylines. Misma base, neoforge LTS (como se diga) y version 1.21.1. Empezaria por creacion de un
+> par de mapas sencillitos para probar (uno con poco relieve de terreno, unas plains, y otro algo mas complejo), sistema
+> de energia y agua sencillos y primeras carreteras. Obviamente el HUD y la vista desde arriba como Cities Skylines
+
+Es un mod para jugarse solo, sin dependencias. Se llama `CityCraft` de momento, y puede cambiar: que el nombre visible salga
+siempre de los textos. El dueño quiere pasar un logo pronto: hasta entonces, sin logo. La wiki irá en su propio
+repositorio, `citycraft-wiki`, como la de civicraft (Astro, en español e inglés), cuando haya algo jugable y el
+repositorio exista.
+
+## Primeras fases
+
+Ya están pedidas: se hacen seguidas, cada una en su rama y con su PR, y con capturas al terminar.
+
+1. **Mapas, cámara y HUD.** Botón en el menú principal, pantalla para crear la ciudad (nombre, mapa, semilla) con vista
+   previa, y dos mapas: una llanura con poco relieve y otro con colinas, río y costa. Vista desde arriba con
+   desplazamiento, zoom y giro. HUD con la barra de herramientas abajo, el dinero, la población, la fecha y pausa con
+   tres velocidades. Guardar y continuar.
+2. **Primeras carreteras.** Trazar arrastrando, con vista previa del recorrido, el coste y lo que lo impide. Cruces que
+   se unen solos, cuestas, puentes sencillos y demoler.
+3. **Energía.** Una o dos centrales, tendido eléctrico y una capa que enseña qué está conectado.
+4. **Agua.** Bomba en la orilla, tuberías bajo las carreteras o trazadas aparte, desagüe y su capa.
+
+Después toca **una propuesta para planear juntos** lo siguiente: zonas residencial, comercial e industrial con su
+demanda, edificios que crecen, vecinos y tráfico, servicios, impuestos y presupuesto.
+
+Decisiones que conviene tomar pronto, porque lo condicionan todo. Elige una con criterio y cuéntala al enseñar la fase:
+
+- **Cuadrícula o trazado libre.** Con bloques, lo más limpio es una cuadrícula propia (por ejemplo, celdas de 4 o 5
+  bloques) y carreteras a 0, 45 y 90 grados. Las curvas libres quedan dentadas.
+- **Escala.** Cuánto ocupa una casa y un carril, para que la ciudad se lea desde lejos y quepa en la distancia de
+  renderizado.
+- **El estado manda y los bloques lo siguen.** Una sola fuente de verdad en `core`; los bloques se calculan a partir de
+  ella.
+
+## Lo que vale del otro mod
+
+`KikoMola/civicraft` se añade a la sesión con la herramienta de repositorios (`add_repo`), **solo para leer**. Todo está
+en `src/main/java/io/github/kikomola/civicraft/`:
+
+| Para | Mirar |
+| --- | --- |
+| Cámara desde arriba y pasar de ratón a mundo y al revés | `client/BoardCamera.java`, `client/SurfaceCache.java` |
+| Enganchar la cámara, quitar el HUD de Minecraft, dibujar encima del mundo | `client/ClientEvents.java`, `client/BoardRenderer.java` |
+| Generar un mapa propio sin cuevas ni estructuras | `world/BoardChunkGenerator.java`, `world/BoardBiomeSource.java`, `world/BoardWorld.java`, `data/…/dimension_type` |
+| Bloques que cambian según el estado, sin tocar el mundo guardado | `client/CityWorks.java`, `world/Canvas.java`, `world/Blueprint.java` |
+| Crear la partida con vista previa del mapa | `client/screen/SetupScreen.java`, `client/MapTexture.java`, `client/screen/GameDraft.java` |
+| Botones, paneles, pestañas y ayudas con estilo propio | `client/screen/Ui.java`, `UiButton.java`, `TipPanel.java`, `Tabs.java` |
+| Guardado y mensajes | `game/BoardGame.java`, `game/GameCodecs.java`, `network/Payloads.java` |
+| Zona de pruebas para animaciones | `client/Playground.java`, `client/screen/PlaygroundScreen.java` |
+
+La diferencia grande: aquel va por turnos y este en **tiempo real**. La simulación tiene que avanzar en el servidor con
+un paso fijo, poder pausarse e ir más deprisa sin cambiar de resultado, y mandar al cliente solo lo que ha cambiado.
+
+## Lo aprendido
+
+- La cámara es el propio jugador en modo espectador. Su posición se fija en cada fotograma (`RenderFrameEvent.Pre`), no
+  en cada tick, y así va fluida. No hacen falta mixins.
+- En `ViewportEvent.ComputeFov` se fija el campo de visión (40 grados), y cancelar `RenderGuiEvent.Pre` quita mira y
+  corazones.
+- La pantalla de juego es un `Screen` siempre abierto y sin fondo: así se tiene el ratón libre.
+- Lo que se aleja la cámara depende de la distancia de renderizado: si se pasa, se ven los bordes sin cargar.
+- En un servidor dedicado, mover la cámara deprisa da «moved too quickly»: hay que avisar antes al servidor.
+- Mediodía fijo, sin lluvia, sin mobs y con `randomTickSpeed` a 0, o el mapa cambia solo.
+- Minecraft solo cae al inglés si falta un idioma. Las variantes del español se copian en `build.gradle`.
+- `gradle.properties` se lee en Latin-1: los acentos van como `\u00ed`.
+- Los selectores y botones por defecto se ven genéricos. Los propios, con la flecha separada del borde, gustaron más.
+- El rato de prueba en el juego encuentra lo que no ven las pruebas: textos cortados en inglés, paneles que se pisan,
+  clics que caen fuera. Cada fase se mira en los dos idiomas y a 1920 por 1080.
+
+## Trabajar desde la nube
+
+- Primera compilación: varios minutos descargando. Después, `--offline` y segundos.
+- El juego tarda en abrirse entre 15 segundos y minuto y medio, porque dibuja por software. Se lanza en su propia
+  llamada, y no se compila ni se cambia de rama mientras arranca.
+- Llamar a `pon` antes de hacer clics. Cerrar el juego con `cierra` al terminar.
+- Subir etiquetas desde aquí da 403: es cosa del dueño.
+- En la API de GitHub solo funciona REST (`gh api`), no `gh pr`.
+- Avisos del registro que no significan nada: ALSA, goat_horn, Sampler2, UnknownHost y `Picked up JAVA_TOOL_OPTIONS`.
