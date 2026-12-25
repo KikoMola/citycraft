@@ -1,0 +1,106 @@
+package io.github.kikomola.citycraft.core;
+
+/**
+ * Un tramo de carretera: une el centro de una celda con el de una de sus ocho vecinas. Siempre se cuenta desde el mismo
+ * extremo; hacia donde se circula lo dice {@code reversed}.
+ *
+ * @param direction de 0 a 3: este, sureste, sur y suroeste
+ * @param reversed  si se trazo desde el otro extremo
+ */
+public record Road(int x, int z, int direction, RoadType type, boolean reversed) {
+    private static final int[] DX = {1, 1, 0, -1};
+    private static final int[] DZ = {0, 1, 1, 1};
+    /** Las celdas se guardan en 10 bits: caben de -512 a 511. */
+    private static final int OFFSET = 512;
+    private static final int MASK = 1023;
+
+    /** El tramo que va de una celda a otra vecina. */
+    static Road between(int fromX, int fromZ, int toX, int toZ, RoadType type) {
+        for (int direction = 0; direction < 4; direction++) {
+            if (toX - fromX == DX[direction] && toZ - fromZ == DZ[direction]) {
+                return new Road(fromX, fromZ, direction, type, false);
+            }
+            if (fromX - toX == DX[direction] && fromZ - toZ == DZ[direction]) {
+                return new Road(toX, toZ, direction, type, true);
+            }
+        }
+        throw new IllegalArgumentException("No son vecinas");
+    }
+
+    public int endX() {
+        return x + DX[direction];
+    }
+
+    public int endZ() {
+        return z + DZ[direction];
+    }
+
+    public int start() {
+        return node(x, z);
+    }
+
+    public int end() {
+        return node(endX(), endZ());
+    }
+
+    public boolean isDiagonal() {
+        return direction % 2 == 1;
+    }
+
+    /** Largo en bloques. */
+    public double length() {
+        return isDiagonal() ? Grid.CELL * Math.sqrt(2) : Grid.CELL;
+    }
+
+    /** Lo que lo distingue de los demas tramos, sea de la clase que sea. */
+    public int key() {
+        return start() << 2 | direction;
+    }
+
+    /** En que punto del tramo, de 0 a 1, queda mas cerca una posicion del mundo. */
+    double nearest(double worldX, double worldZ) {
+        double ax = Grid.center(x);
+        double az = Grid.center(z);
+        double dx = DX[direction] * Grid.CELL;
+        double dz = DZ[direction] * Grid.CELL;
+        return Math.clamp(((worldX - ax) * dx + (worldZ - az) * dz) / (dx * dx + dz * dz), 0, 1);
+    }
+
+    public double worldX(double t) {
+        return Grid.center(x) + DX[direction] * Grid.CELL * t;
+    }
+
+    public double worldZ(double t) {
+        return Grid.center(z) + DZ[direction] * Grid.CELL * t;
+    }
+
+    public double distance(double worldX, double worldZ) {
+        double t = nearest(worldX, worldZ);
+        return Math.hypot(worldX - worldX(t), worldZ - worldZ(t));
+    }
+
+    // --- Para guardarlo ---
+
+    /** Una celda en un solo numero, tambien fuera del mapa. */
+    public static int node(int x, int z) {
+        return (x + OFFSET & MASK) << 10 | z + OFFSET & MASK;
+    }
+
+    public static int nodeX(int node) {
+        return (node >> 10 & MASK) - OFFSET;
+    }
+
+    public static int nodeZ(int node) {
+        return (node & MASK) - OFFSET;
+    }
+
+    int pack() {
+        return key() << 4 | type.ordinal() << 1 | (reversed ? 1 : 0);
+    }
+
+    static Road unpack(int packed) {
+        int key = packed >>> 4;
+        RoadType[] types = RoadType.values();
+        return new Road(nodeX(key >> 2), nodeZ(key >> 2), key & 3, types[Math.min(packed >> 1 & 7, types.length - 1)], (packed & 1) != 0);
+    }
+}

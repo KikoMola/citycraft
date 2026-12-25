@@ -1,7 +1,10 @@
 package io.github.kikomola.citycraft.game;
 
+import java.util.function.Predicate;
+
 import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.network.Payloads;
 import io.github.kikomola.citycraft.world.CityChunkGenerator;
@@ -78,6 +81,25 @@ public final class GameEvents {
         if (context.player() instanceof ServerPlayer player && CityGame.get(player.server) instanceof CityGame game
                 && game.setSpeed(message.speed())) {
             pulse(game);
+        }
+    }
+
+    public static void handleBuild(Payloads.Build message, IPayloadContext context) {
+        change(context, game -> game.build(message.order()));
+    }
+
+    public static void handleDemolish(Payloads.Demolish message, IPayloadContext context) {
+        change(context, game -> game.demolish(message.road()));
+    }
+
+    /** Hace una obra y, si se ha podido, manda solo lo que ha cambiado. */
+    private static void change(IPayloadContext context, Predicate<CityGame> work) {
+        if (context.player() instanceof ServerPlayer player && CityGame.get(player.server) instanceof CityGame game) {
+            RoadNetwork before = game.city().roads();
+            if (work.test(game)) {
+                PacketDistributor.sendToAllPlayers(new Payloads.RoadChange(before.patchTo(game.city().roads())));
+                pulse(game);
+            }
         }
     }
 

@@ -1,0 +1,142 @@
+package io.github.kikomola.citycraft.client;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+import javax.annotation.Nullable;
+
+import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.RoadDraft;
+import io.github.kikomola.citycraft.core.RoadOrder;
+import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.network.Payloads;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** Lo que se tiene entre manos al trazar o demoler carreteras. Se puede trazar arrastrando o con dos clics. */
+public final class RoadTool {
+    public static final List<RoadType> TYPES = Stream.of(RoadType.values()).filter(type -> type.buildable).toList();
+    private static final int NONE = -1;
+
+    private final ClientCity city;
+    private RoadType type = RoadType.STREET;
+    private boolean corner;
+    /** La celda bajo el raton y aquella en la que se empezo a trazar. */
+    private int hover = NONE;
+    private int anchor = NONE;
+    /** Si el boton se ha soltado donde se pulso: entonces se acaba con otro clic y se sigue desde ahi. */
+    private boolean clicking;
+    @Nullable
+    private Road target;
+
+    // El ultimo trazado calculado y de que salio.
+    @Nullable
+    private RoadDraft draft;
+    @Nullable
+    private RoadOrder draftOrder;
+    @Nullable
+    private City draftCity;
+
+    RoadTool(ClientCity city) {
+        this.city = city;
+    }
+
+    public RoadType type() {
+        return type;
+    }
+
+    public void setType(RoadType type) {
+        this.type = type;
+    }
+
+    public boolean corner() {
+        return corner;
+    }
+
+    public void setCorner(boolean corner) {
+        this.corner = corner;
+    }
+
+    /** Dice donde esta el raton. @param point el punto del terreno, o {@code null} si no esta sobre el mapa */
+    public void hover(@Nullable Vec3 point) {
+        hover = point == null ? NONE : city.city().roads().snap(point.x, point.z);
+        target = point == null ? null : city.city().roads().roadAt(point.x, point.z);
+    }
+
+    int hover() {
+        return hover;
+    }
+
+    /** El tramo bajo el raton, que es el que se demoleria. */
+    @Nullable
+    public Road target() {
+        return target;
+    }
+
+    public boolean isDrawing() {
+        return anchor != NONE;
+    }
+
+    /** Lo que se construiria ahora mismo, o {@code null} si no se esta trazando nada. */
+    @Nullable
+    public RoadDraft draft() {
+        if (anchor == NONE || hover == NONE) {
+            return null;
+        }
+        RoadOrder order = order();
+        if (!order.equals(draftOrder) || draftCity == null || draftCity.roads() != city.city().roads() || draftCity.money() != city.city().money()) {
+            draftOrder = order;
+            draftCity = city.city();
+            draft = RoadDraft.of(city.terrain(), draftCity.roads(), draftCity.money(), order);
+        }
+        return draft;
+    }
+
+    private RoadOrder order() {
+        return new RoadOrder(type, Road.nodeX(anchor), Road.nodeZ(anchor), Road.nodeX(hover), Road.nodeZ(hover), corner);
+    }
+
+    public void press() {
+        if (anchor == NONE) {
+            anchor = hover;
+            clicking = false;
+        }
+    }
+
+    public void release() {
+        if (anchor == NONE || hover == NONE) {
+            cancel();
+            return;
+        }
+        if (anchor == hover) {
+            clicking = true;
+            return;
+        }
+        RoadDraft wanted = draft();
+        if (wanted == null || !wanted.isValid()) {
+            if (!clicking) {
+                cancel();
+            }
+            return;
+        }
+        PacketDistributor.sendToServer(new Payloads.Build(order()));
+        anchor = clicking ? wanted.path().getLast() : NONE;
+    }
+
+    /** Deja de trazar. @return si se estaba trazando */
+    public boolean cancel() {
+        boolean drawing = anchor != NONE;
+        anchor = NONE;
+        clicking = false;
+        return drawing;
+    }
+
+    /** Demuele el tramo que hay bajo el raton. */
+    public void demolish() {
+        if (target != null && target.type().buildable) {
+            PacketDistributor.sendToServer(new Payloads.Demolish(target.key()));
+            target = null;
+        }
+    }
+}

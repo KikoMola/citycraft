@@ -57,6 +57,12 @@ class TextsTest {
         for (Speed speed : Speed.values()) {
             keys.add("speed." + speed.id());
         }
+        for (RoadType type : RoadType.values()) {
+            keys.addAll(List.of("road." + type.id(), "road." + type.id() + ".desc"));
+        }
+        for (RoadDraft.Problem problem : RoadDraft.Problem.values()) {
+            keys.add("problem." + problem.id());
+        }
         for (int month = 1; month <= Calendar.MONTHS_PER_YEAR; month++) {
             keys.add("month." + month);
         }

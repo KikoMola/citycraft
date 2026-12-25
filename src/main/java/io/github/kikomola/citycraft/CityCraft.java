@@ -38,9 +38,12 @@ public class CityCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("2");
         registrar.playToClient(Payloads.Welcome.TYPE, Payloads.Welcome.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.Pulse.TYPE, Payloads.Pulse.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToClient(Payloads.RoadChange.TYPE, Payloads.RoadChange.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToServer(Payloads.Build.TYPE, Payloads.Build.CODEC, GameEvents::handleBuild);
+        registrar.playToServer(Payloads.Demolish.TYPE, Payloads.Demolish.CODEC, GameEvents::handleDemolish);
         registrar.playToServer(Payloads.SetSpeed.TYPE, Payloads.SetSpeed.CODEC, GameEvents::handleSpeed);
     }
 }

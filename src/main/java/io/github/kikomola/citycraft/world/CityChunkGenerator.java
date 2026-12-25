@@ -9,6 +9,8 @@ import com.mojang.serialization.MapCodec;
 
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Terrain;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -43,7 +45,7 @@ public final class CityChunkGenerator extends ChunkGenerator {
     public CityChunkGenerator(CityBiomeSource source) {
         super(source);
         this.source = source;
-        this.painter = new TerrainPainter(source.terrain());
+        this.painter = new TerrainPainter(new Landscape(source.terrain(), RoadNetwork.EMPTY)); // las obras las pone cada cliente
     }
 
     public CitySetup setup() {

@@ -1,0 +1,244 @@
+package io.github.kikomola.citycraft.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class RoadTest {
+    private static final Terrain PLAINS = new Terrain(MapKind.PLAINS, 1);
+    private static final int X = Grid.cellX(PLAINS.start());
+    private static final int Z = Grid.cellZ(PLAINS.start());
+
+    private static City empty() {
+        return new City(0, City.STARTING_MONEY, 0, RoadNetwork.EMPTY);
+    }
+
+    private static RoadOrder order(RoadType type, int fromX, int fromZ, int toX, int toZ) {
+        return new RoadOrder(type, X + fromX, Z + fromZ, X + toX, Z + toZ, false);
+    }
+
+    private static RoadDraft draft(City city, RoadOrder order) {
+        return RoadDraft.of(PLAINS, city.roads(), city.money(), order);
+    }
+
+    @Test
+    void pathsAreStraightOrCornered() {
+        assertEquals(6, new RoadOrder(RoadType.STREET, 0, 0, 5, 1, false).path().size());
+        List<Integer> diagonal = new RoadOrder(RoadType.STREET, 10, 10, 6, 14, false).path();
+        assertEquals(Road.node(6, 14), diagonal.getLast());
+        assertEquals(5, diagonal.size());
+        List<Integer> corner = new RoadOrder(RoadType.STREET, 10, 10, 6, 13, true).path();
+        assertEquals(8, corner.size());
+        assertEquals(Road.node(6, 10), corner.get(4));
+        assertEquals(Road.node(6, 13), corner.getLast());
+        assertEquals(1, new RoadOrder(RoadType.STREET, 3, 3, 3, 3, true).path().size());
+    }
+
+    @Test
+    void buildingCostsMoneyAndRepeatingIsFree() {
+        City city = empty().build(PLAINS, order(RoadType.STREET, 0, 0, 5, 0));
+        assertEquals(5, city.roads().roads().size());
+        assertEquals(City.STARTING_MONEY - 5 * RoadType.STREET.cost, city.money());
+        assertSame(city, city.build(PLAINS, order(RoadType.STREET, 5, 0, 0, 0)));
+        City poor = new City(0, 100, 0, RoadNetwork.EMPTY);
+        assertSame(poor, poor.build(PLAINS, order(RoadType.STREET, 0, 0, 5, 0)));
+        assertEquals(RoadDraft.Problem.MONEY, draft(poor, order(RoadType.STREET, 0, 0, 5, 0)).problem());
+    }
+
+    @Test
+    void oneWayRoadsTurnAround() {
+        City city = empty().build(PLAINS, order(RoadType.ONE_WAY, 0, 0, 3, 0));
+        assertTrue(city.roads().roads().stream().noneMatch(Road::reversed));
+        City turned = city.build(PLAINS, order(RoadType.ONE_WAY, 3, 0, 0, 0));
+        assertEquals(3, turned.roads().roads().size());
+        assertTrue(turned.roads().roads().stream().allMatch(Road::reversed));
+    }
+
+    @Test
+    void upgradingKeepsHeights() {
+        City city = empty().build(PLAINS, order(RoadType.STREET, 0, 0, 6, 0));
+        City wide = city.build(PLAINS, order(RoadType.AVENUE, 0, 0, 6, 0));
+        assertTrue(wide.roads().roads().stream().allMatch(road -> road.type() == RoadType.AVENUE));
+        assertEquals(city.roads().packLevels(), wide.roads().packLevels());
+        // Una calle que empieza por encima de la avenida la alarga, pero no la estrecha.
+        City longer = wide.build(PLAINS, order(RoadType.STREET, 3, 0, 9, 0));
+        assertEquals(wide.money() - 3 * RoadType.STREET.cost, longer.money());
+        assertEquals(6, longer.roads().roads().stream().filter(road -> road.type() == RoadType.AVENUE).count());
+    }
+
+    @Test
+    void crossingsJoinAndBrushesDoNot() {
+        City city = empty().build(PLAINS, order(RoadType.AVENUE, -6, 0, 6, 0));
+        assertNull(draft(city, order(RoadType.STREET, 0, -5, 0, 5)).problem());
+        assertNull(draft(city, order(RoadType.AVENUE, 0, -5, 0, 5)).problem());
+        assertNull(draft(city, order(RoadType.STREET, 0, 0, 5, 5)).problem());
+        assertNull(draft(city, order(RoadType.STREET, -6, 2, 6, 2)).problem());
+        assertEquals(RoadDraft.Problem.TOO_CLOSE, draft(city, order(RoadType.STREET, -6, 1, 6, 1)).problem());
+        assertEquals(RoadDraft.Problem.TOO_CLOSE, draft(city, order(RoadType.AVENUE, -6, 2, 6, 2)).problem());
+        assertEquals(RoadDraft.Problem.TOO_CLOSE, draft(city, order(RoadType.STREET, 0, 5, 0, 1)).problem());
+        City joined = city.build(PLAINS, order(RoadType.STREET, 0, -5, 0, 5));
+        assertTrue(joined.roads().isJunction(Road.node(X, Z)));
+        // Una calle pegada a otra si cabe: se tocan las aceras.
+        City street = empty().build(PLAINS, order(RoadType.STREET, 0, 0, 5, 0));
+        assertNull(draft(street, order(RoadType.STREET, 0, 1, 5, 1)).problem());
+    }
+
+    @Test
+    void diagonalsCannotCrossBetweenCells() {
+        City city = empty().build(PLAINS, order(RoadType.STREET, 0, 0, 5, 5));
+        assertEquals(RoadDraft.Problem.CROSSING, draft(city, order(RoadType.STREET, 5, 0, 0, 5)).problem());
+        assertNull(draft(city, order(RoadType.STREET, 4, 0, 0, 4)).problem());
+    }
+
+    @Test
+    void demolishingGivesHalfBack() {
+        City city = empty().build(PLAINS, order(RoadType.STREET, 0, 0, 2, 0));
+        int key = Road.node(X, Z) << 2;
+        City less = city.demolish(key);
+        assertEquals(1, less.roads().roads().size());
+        assertEquals(city.money() + RoadType.STREET.cost / 2, less.money());
+        assertFalse(less.roads().hasNode(Road.node(X, Z)));
+        assertSame(less, less.demolish(key));
+    }
+
+    @ParameterizedTest
+    @EnumSource(MapKind.class)
+    void highwayReachesTheCity(MapKind kind) {
+        for (long seed = 0; seed < 25; seed++) {
+            Terrain terrain = new Terrain(kind, seed);
+            City city = City.found(terrain);
+            RoadNetwork network = city.roads();
+            List<Integer> ends = network.roads().stream().flatMap(road -> java.util.stream.Stream.of(road.start(), road.end()))
+                    .distinct().filter(node -> network.at(node).size() == 1).toList();
+            assertEquals(2, ends.size());
+            int inside = ends.stream().filter(node -> Grid.contains(Road.nodeX(node), Road.nodeZ(node))).findFirst().orElseThrow();
+            assertTrue(terrain.isBuildable(Road.nodeX(inside), Road.nodeZ(inside)), kind + " " + seed);
+            assertSlopes(network, seed);
+            Road one = network.at(inside).getFirst();
+            assertSame(city, city.demolish(one.key()));
+            // Se puede seguir desde el final, y no desde la mitad.
+            int awayX = 2 * Road.nodeX(inside) - (one.start() == inside ? one.endX() : one.x());
+            int awayZ = 2 * Road.nodeZ(inside) - (one.start() == inside ? one.endZ() : one.z());
+            RoadOrder on = new RoadOrder(RoadType.AVENUE, Road.nodeX(inside), Road.nodeZ(inside), awayX, awayZ, false);
+            assertNull(RoadDraft.of(terrain, network, city.money(), on).problem(), kind + " " + seed);
+            int before = one.start() == inside ? one.end() : one.start();
+            RoadOrder halfway = new RoadOrder(RoadType.STREET, Road.nodeX(before), Road.nodeZ(before),
+                    Road.nodeX(before) + (one.direction() == 0 ? 0 : 3), Road.nodeZ(before) + (one.direction() == 0 ? 3 : 0), false);
+            assertEquals(RoadDraft.Problem.HIGHWAY, RoadDraft.of(terrain, network, city.money(), halfway).problem());
+        }
+    }
+
+    private static void assertSlopes(RoadNetwork network, long seed) {
+        for (Road road : network.roads()) {
+            assertTrue(Math.abs(network.level(road.start()) - network.level(road.end())) <= road.type().maxRise, "semilla " + seed);
+        }
+    }
+
+    /** Muchas obras al azar en el mapa dificil: nada se sale de las cuestas, y guardar y mandar los cambios da lo mismo. */
+    @Test
+    void randomCitiesStayConsistent() {
+        RoadType[] types = {RoadType.STREET, RoadType.AVENUE, RoadType.ONE_WAY, RoadType.ONE_WAY_DOUBLE};
+        int built = 0;
+        int bridges = 0;
+        for (int seed = 0; seed < 6; seed++) {
+            Terrain terrain = new Terrain(MapKind.BAY, seed);
+            Random random = new Random(seed);
+            City city = new City(0, 10_000_000, 0, City.found(terrain).roads());
+            for (int i = 0; i < 80; i++) {
+                int x = random.nextInt(Grid.SIZE);
+                int z = random.nextInt(Grid.SIZE);
+                RoadOrder order = new RoadOrder(types[random.nextInt(4)], x, z, x + random.nextInt(31) - 15, z + random.nextInt(31) - 15, random.nextBoolean());
+                RoadDraft draft = RoadDraft.of(terrain, city.roads(), city.money(), order);
+                City next = city.build(terrain, order);
+                assertEquals(draft.isValid(), next != city);
+                built += draft.isValid() ? 1 : 0;
+                bridges += draft.isValid() ? draft.bridges() : 0;
+                if (i % 7 == 6 && !next.roads().roads().isEmpty()) {
+                    next = next.demolish(next.roads().roads().iterator().next().key());
+                }
+                assertEquals(next.roads(), city.roads().apply(city.roads().patchTo(next.roads())));
+                city = next;
+            }
+            assertSlopes(city.roads(), seed);
+            assertEquals(city.roads(), RoadNetwork.unpack(city.roads().packRoads(), city.roads().packLevels()));
+        }
+        assertTrue(built > 60, "construidas " + built);
+        assertTrue(bridges > 20, "puentes " + bridges);
+    }
+
+    @Test
+    void unknownPlacesAreRefused() {
+        City city = empty();
+        assertSame(city, city.build(PLAINS, new RoadOrder(RoadType.STREET, 0, 0, -3, 0, false)));
+        assertSame(city, city.build(PLAINS, new RoadOrder(RoadType.STREET, 0, 0, Integer.MAX_VALUE, Integer.MIN_VALUE, true)));
+        assertSame(city, city.build(PLAINS, order(RoadType.HIGHWAY, 0, 0, 5, 0)));
+    }
+
+    @Test
+    void columnsFollowTheCrossSection() {
+        City city = empty().build(PLAINS, order(RoadType.AVENUE, -6, 0, 6, 0));
+        Landscape landscape = new Landscape(PLAINS, city.roads());
+        int x = (int) Grid.center(X);
+        int z = (int) Grid.center(Z);
+        assertEquals(Landscape.Paving.MEDIAN, landscape.column(x, z).paving());
+        assertEquals(Landscape.Paving.ASPHALT, landscape.column(x, z + 4).paving());
+        assertEquals(Landscape.Paving.SIDEWALK, landscape.column(x, z + 8).paving());
+        assertEquals(Landscape.Paving.VERGE, landscape.column(x, z + 11).paving());
+        assertNull(landscape.column(x, z + 13).paving());
+        assertEquals(PLAINS.groundY(x, z + 40), landscape.column(x, z + 40).ground());
+    }
+
+    /** Por el eje de una carretera nunca hay un escalon de mas de medio bloque. */
+    @Test
+    void slopesAreSmooth() {
+        Terrain terrain = new Terrain(MapKind.BAY, 3);
+        City city = new City(0, 1_000_000, 0, RoadNetwork.EMPTY);
+        int checked = 0;
+        for (int row = 8; row < 90; row += 9) {
+            City next = city.build(terrain, new RoadOrder(RoadType.STREET, 5, row, 90, row, false));
+            Landscape landscape = new Landscape(terrain, next.roads());
+            if (next == city) {
+                continue;
+            }
+            int z = (int) Grid.center(row);
+            for (int x = 5 * 8 + 5; x < 90 * 8; x++) {
+                Landscape.Column one = landscape.column(x, z);
+                Landscape.Column two = landscape.column(x + 1, z);
+                assertNotNull(one.paving());
+                assertTrue(Math.abs(one.deck() - two.deck()) <= 1, "fila " + row + " x " + x);
+                checked++;
+            }
+        }
+        assertTrue(checked > 3000);
+    }
+
+    @Test
+    void onlyNearbyChunksChange() {
+        City city = empty().build(PLAINS, order(RoadType.AVENUE, 0, 0, 1, 0));
+        Landscape after = new Landscape(PLAINS, city.roads());
+        Set<Long> touched = city.roads().roads().stream().flatMap(road -> Landscape.regions(road).stream()).collect(Collectors.toSet());
+        int cx = (int) Grid.center(X);
+        int cz = (int) Grid.center(Z);
+        for (int x = cx - 60; x < cx + 60; x++) {
+            for (int z = cz - 60; z < cz + 60; z++) {
+                if (after.column(x, z).paving() != null || after.column(x, z).ground() != PLAINS.groundY(x, z)) {
+                    assertTrue(touched.contains((long) Math.floorDiv(x, 16) << 32 | Math.floorDiv(z, 16) & 0xFFFFFFFFL));
+                }
+            }
+        }
+        assertEquals(Map.of().size(), RoadNetwork.EMPTY.roads().size());
+    }
+}

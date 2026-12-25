@@ -1,0 +1,42 @@
+package io.github.kikomola.citycraft.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Lo que se pide al trazar una carretera: de que celda a que celda.
+ *
+ * @param corner si se hace un angulo recto en lugar de ir en linea recta
+ */
+public record RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, boolean corner) {
+    /** Las celdas por las que pasa, en orden. En linea recta acaba donde mas cerca queda del final, en una de ocho direcciones. */
+    public List<Integer> path() {
+        List<Integer> path = new ArrayList<>();
+        path.add(Road.node(fromX, fromZ));
+        int dx = toX - fromX;
+        int dz = toZ - fromZ;
+        if (corner) {
+            boolean alongX = Math.abs(dx) >= Math.abs(dz);
+            walk(path, alongX ? Integer.signum(dx) : 0, alongX ? 0 : Integer.signum(dz), Math.max(Math.abs(dx), Math.abs(dz)));
+            walk(path, alongX ? 0 : Integer.signum(dx), alongX ? Integer.signum(dz) : 0, Math.min(Math.abs(dx), Math.abs(dz)));
+            return path;
+        }
+        int most = Math.max(Math.abs(dx), Math.abs(dz));
+        int least = Math.min(Math.abs(dx), Math.abs(dz));
+        if (least * 2 > most) {
+            walk(path, Integer.signum(dx), Integer.signum(dz), (most + least + 1) / 2);
+        } else if (Math.abs(dx) >= Math.abs(dz)) {
+            walk(path, Integer.signum(dx), 0, most);
+        } else {
+            walk(path, 0, Integer.signum(dz), most);
+        }
+        return path;
+    }
+
+    private static void walk(List<Integer> path, int stepX, int stepZ, int steps) {
+        for (int i = 0; i < steps; i++) {
+            int last = path.getLast();
+            path.add(Road.node(Road.nodeX(last) + stepX, Road.nodeZ(last) + stepZ));
+        }
+    }
+}

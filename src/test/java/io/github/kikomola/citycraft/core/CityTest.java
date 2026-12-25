@@ -6,23 +6,25 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 
 class CityTest {
+    private static final Terrain TERRAIN = new Terrain(MapKind.PLAINS, 1);
+
     @Test
     void speedDoesNotChangeTheResult() {
         int steps = 2400;
         for (Speed speed : Speed.values()) {
             if (speed != Speed.PAUSED) {
-                City city = City.found();
+                City city = City.found(TERRAIN);
                 for (int tick = 0; tick < steps / speed.stepsPerTick; tick++) {
                     city = city.advance(speed.stepsPerTick);
                 }
-                assertEquals(City.found().advance(steps), city, speed.id());
+                assertEquals(City.found(TERRAIN).advance(steps), city, speed.id());
             }
         }
     }
 
     @Test
     void pauseStopsTime() {
-        assertEquals(City.found(), City.found().advance(Speed.PAUSED.stepsPerTick));
+        assertEquals(City.found(TERRAIN), City.found(TERRAIN).advance(Speed.PAUSED.stepsPerTick));
     }
 
     @Test

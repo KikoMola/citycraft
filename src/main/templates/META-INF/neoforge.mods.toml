@@ -36,6 +36,9 @@ displayName="${mod_name}" #mandatory
 displayURL="https://github.com/KikoMola/citycraft" #optional
 
 
+# A file name (in the root of the mod JAR) containing a logo for display
+logoFile="citycraft.png" #optional
+
 # A text field displayed in the mod UI
 #credits="" #optional
 

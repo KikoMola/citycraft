@@ -21,6 +21,7 @@ final class Ui {
     static final int TEXT = 0xFFF1F5F9;
     static final int MUTED = 0xFF9DAEC2;
     static final int MONEY = 0xFF7BE08B;
+    static final int BAD = 0xFFF4826F;
     static final int DARK = 0xFF0E151E;
 
     private Ui() {
@@ -98,6 +99,8 @@ final class Ui {
     static final String[] HELP = {" ####### ", "##     ##", "##     ##", "     ### ", "    ##   ", "    ##   ", "         ", "    ##   ", "    ##   "};
     static final String[] DICE = {"#########", "#       #", "# ##    #", "# ##    #", "#       #", "#    ## #", "#    ## #", "#       #", "#########"};
     static final String[] BOLT = {"     ####", "    #### ", "    ###  ", "   ####  ", "   ###   ", "  ####   ", "  #######", " ####### ", " ####### ", "    ###  ", "   ###   ", "   ##    ", "  ##     ", "  #      "};
+    static final String[] STRAIGHT = {"        #", "       # ", "      #  ", "     #   ", "    #    ", "   #     ", "  #      ", " #       ", "#        "};
+    static final String[] CORNER = {"#########", "#        ", "#        ", "#        ", "#        ", "#        ", "#        ", "#        ", "#        "};
     static final String[] PAUSE = {"###  ###", "###  ###", "###  ###", "###  ###", "###  ###", "###  ###", "###  ###"};
     private static final String[] PLAY = {"#   ", "##  ", "### ", "####", "### ", "##  ", "#   "};
 

@@ -5,7 +5,9 @@ import javax.annotation.Nullable;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.world.CityChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -19,14 +21,16 @@ public final class CityGame extends SavedData {
     private static final String FILE = "citycraft_city";
 
     private final CitySetup setup;
+    private final Terrain terrain;
     private City city;
     /** Al volver a una ciudad se empieza siempre en pausa. */
     private Speed speed = Speed.PAUSED;
     /** Si se acaba de fundar. */
     private boolean fresh;
 
-    private CityGame(CitySetup setup, City city) {
+    private CityGame(CitySetup setup, Terrain terrain, City city) {
         this.setup = setup;
+        this.terrain = terrain;
         this.city = city;
     }
 
@@ -38,18 +42,24 @@ public final class CityGame extends SavedData {
             return null;
         }
         CitySetup setup = generator.setup();
-        return level.getDataStorage().computeIfAbsent(new Factory<>(() -> found(setup), (tag, registries) -> load(setup, tag)), FILE);
+        Terrain terrain = generator.terrain();
+        return level.getDataStorage().computeIfAbsent(new Factory<>(() -> found(setup, terrain), (tag, registries) -> load(setup, terrain, tag)), FILE);
     }
 
-    private static CityGame found(CitySetup setup) {
-        CityGame game = new CityGame(setup, City.found());
+    private static CityGame found(CitySetup setup, Terrain terrain) {
+        CityGame game = new CityGame(setup, terrain, City.found(terrain));
         game.fresh = true;
         game.setDirty();
         return game;
     }
 
-    private static CityGame load(CitySetup setup, CompoundTag tag) {
-        return new CityGame(setup, GameCodecs.CITY.parse(NbtOps.INSTANCE, tag.get("city")).getOrThrow());
+    private static CityGame load(CitySetup setup, Terrain terrain, CompoundTag tag) {
+        City city = GameCodecs.CITY.parse(NbtOps.INSTANCE, tag.get("city")).getOrThrow();
+        if (!tag.getCompound("city").contains("network")) {
+            // Las ciudades de antes de las carreteras no tenian autopista.
+            city = new City(city.step(), city.money(), city.population(), City.found(terrain).roads());
+        }
+        return new CityGame(setup, terrain, city);
     }
 
     @Override
@@ -78,6 +88,25 @@ public final class CityGame extends SavedData {
     boolean setSpeed(Speed wanted) {
         boolean changed = speed != wanted;
         speed = wanted;
+        return changed;
+    }
+
+    /** @return si se ha podido construir */
+    boolean build(RoadOrder order) {
+        return change(city.build(terrain, order));
+    }
+
+    /** @return si se ha podido demoler */
+    boolean demolish(int road) {
+        return change(city.demolish(road));
+    }
+
+    private boolean change(City next) {
+        boolean changed = next != city;
+        if (changed) {
+            city = next;
+            setDirty();
+        }
         return changed;
     }
 
