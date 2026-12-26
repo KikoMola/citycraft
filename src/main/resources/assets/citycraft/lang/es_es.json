@@ -243,7 +243,7 @@
   "citycraft.services.grown": "%s (desde %s vecinos)",
   "citycraft.services.serves": "Atiende a %s vecinos y empleos",
   "citycraft.services.garbage.missing": "Sin recogida: %s",
-  "citycraft.services.garbage.all": "Toda la basura se recoge",
+  "citycraft.services.garbage.all": "Se recoge toda",
   "citycraft.build.landfill": "Vertedero",
   "citycraft.build.landfill.desc": "Barato y grande, pero huele y con los años se llena.",
   "citycraft.build.incinerator": "Incineradora",
@@ -262,5 +262,16 @@
   "citycraft.view.service.high": "Cerca",
   "citycraft.problem.too_small": "La ciudad aún es pequeña",
   "citycraft.help.services": "Servicios",
-  "citycraft.help.services.key": "G"
+  "citycraft.help.services.key": "G",
+  "citycraft.services.police": "Policía",
+  "citycraft.services.police.missing": "Sin vigilar: %s",
+  "citycraft.services.police.all": "Todo está vigilado",
+  "citycraft.build.station": "Comisaría de barrio",
+  "citycraft.build.station.desc": "Pequeña y barata. Vigila las calles de alrededor.",
+  "citycraft.build.headquarters": "Central de policía",
+  "citycraft.build.headquarters.desc": "Vigila media ciudad. Necesita luz y agua.",
+  "citycraft.build.prison": "Cárcel",
+  "citycraft.build.prison.desc": "Las comisarías atienden a la mitad más. Afea el barrio.",
+  "citycraft.building.no_police": "Sin policía cerca",
+  "citycraft.view.police": "Policía"
 }

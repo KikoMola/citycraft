@@ -24,7 +24,11 @@ public enum BuildingKind {
     LANDFILL(4, 4, 4_000, 150, 10, 0, Service.GARBAGE, 1_200, 60, 0),
     RECYCLER(3, 3, 14_000, 450, 80, 10, Service.GARBAGE, 900, 45, 300),
     /** Quema basura y da luz: poca, pero desde el primer dia. */
-    INCINERATOR(3, 3, 9_000, 350, 0, 0, Service.GARBAGE, 600, 45, 0);
+    INCINERATOR(3, 3, 9_000, 350, 0, 0, Service.GARBAGE, 600, 45, 0),
+    STATION(2, 2, 3_500, 180, 25, 8, Service.POLICE, 500, 22, 0),
+    HEADQUARTERS(3, 3, 16_000, 650, 90, 25, Service.POLICE, 2_600, 45, 300),
+    /** No vigila a nadie, pero descarga a las comisarias. */
+    PRISON(5, 4, 28_000, 900, 120, 60, Service.POLICE, 0, 200, 1_000);
 
     /** Donde se puede poner. */
     public enum Site {

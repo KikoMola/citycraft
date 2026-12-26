@@ -3,11 +3,12 @@ package io.github.kikomola.citycraft.client;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import io.github.kikomola.citycraft.core.MapColors;
+import net.minecraft.Util;
 import net.minecraft.world.phys.Vec3;
 
 /** Los coches, hechos de cajas. */
 enum Vehicle {
-    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9), GARBAGE(6.6);
+    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9), GARBAGE(6.6), POLICE(3.9);
 
     private static final int[] PAINT = {0xD8DCDF, 0x2B2E33, 0x8A9098, 0xB3322C, 0x2F5FA8, 0xE0E3DA, 0x3D6B4A, 0xD9A63A, 0x5B6B7A, 0x7A3B2E};
     private static final int GLASS = 0x26323D;
@@ -33,6 +34,14 @@ enum Vehicle {
                 box.of(-half, half, 0.85, 0.25, 0.9, color);
                 box.of(-half + 0.6, half - 1.2, 0.72, 0.9, 1.4, GLASS);
                 box.of(-half + 0.8, half - 1.5, 0.74, 1.4, 1.48, color);
+            }
+            case POLICE -> {
+                box.of(-half, half, 0.88, 0.25, 0.62, 0x1F3F8F);
+                box.of(-half, half, 0.87, 0.62, 0.92, color);
+                box.of(-half + 0.6, half - 1.2, 0.72, 0.92, 1.42, GLASS);
+                box.of(-half + 0.8, half - 1.5, 0.74, 1.42, 1.5, color);
+                boolean blink = Util.getMillis() / 350 % 2 == 0;
+                box.of(-0.25, 0.15, 0.6, 1.5, 1.66, blink ? 0x3F7BFF : 0x24407A);
             }
             case VAN -> {
                 box.of(-half, half - 0.9, 0.95, 0.3, 2.1, color);

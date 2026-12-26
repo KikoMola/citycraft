@@ -9,7 +9,7 @@ import io.github.kikomola.citycraft.core.Service;
 
 /** Las vistas que ensenan un dato sobre el mapa, en el orden de sus botones. */
 public enum View {
-    TRAFFIC((Tool) null), VALUE((Tool) null), POLLUTION((Tool) null), POWER(Tool.POWER), WATER(Tool.WATER), GARBAGE(Service.GARBAGE);
+    TRAFFIC((Tool) null), VALUE((Tool) null), POLLUTION((Tool) null), POWER(Tool.POWER), WATER(Tool.WATER), GARBAGE(Service.GARBAGE), POLICE(Service.POLICE);
 
     /** La herramienta con la que comparte capa, o {@code null} si tiene la suya. */
     @Nullable

@@ -122,7 +122,7 @@ public final class Landscape {
     /** A quien llegan los servicios. Solo se calcula si alguien pregunta. */
     public Coverage coverage() {
         if (coverage == null) {
-            coverage = Coverage.of(network, utilities, power, water, city.stuffed(), city.isTown());
+            coverage = Coverage.of(network, utilities, power, water, city.stuffed(), city.needs());
         }
         return coverage;
     }
@@ -141,7 +141,7 @@ public final class Landscape {
 
     /** Si con otras cifras se ve y se atiende igual. */
     public boolean fits(City now) {
-        return now.isTown() == city.isTown() && now.stuffed().equals(city.stuffed())
+        return now.needs().equals(city.needs()) && now.stuffed().equals(city.stuffed())
                 && now.fill().keySet().stream().map(utilities::building).allMatch(building -> building == null || stage(now, building) == stage(city, building));
     }
 

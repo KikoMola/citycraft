@@ -1,6 +1,7 @@
 package io.github.kikomola.citycraft.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,9 +86,9 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return fill.keySet().stream().filter(key -> utilities.building(key) != null && full(utilities.building(key)) >= 1).collect(Collectors.toSet());
     }
 
-    /** Si es ya tan grande como para echar en falta los servicios. */
-    boolean isTown() {
-        return budget.peak() >= Coverage.TOWN;
+    /** Los servicios que ya se echan en falta. */
+    Set<Service> needs() {
+        return Arrays.stream(Service.values()).filter(service -> budget.peak() >= service.from).collect(Collectors.toSet());
     }
 
     public City withLines(List<BusLine> nowLines) {

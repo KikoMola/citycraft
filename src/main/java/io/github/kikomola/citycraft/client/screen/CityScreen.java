@@ -532,9 +532,11 @@ public class CityScreen extends Screen {
         } else if (mode.building != null && mode.building.service != null) {
             Coverage coverage = city.landscape().coverage();
             Service service = mode.building.service;
-            figure(g, "services.serves", mode.building.serves, x + 8, y + 56, 0, false);
+            if (mode.building.serves > 0) {
+                figure(g, "services.serves", mode.building.serves, x + 8, y + 56, 0, false);
+            }
             figure(g, "budget.monthly", -mode.building.upkeep, right, y + 56, 1, false);
-            bad = coverage.isTown() && coverage.missing(service) > 0;
+            bad = coverage.wanting(service) > 0;
             state = coverage.missing(service) > 0 ? Component.translatable("citycraft.services." + service.id() + ".missing", coverage.missing(service))
                     : Component.translatable("citycraft.services." + service.id() + ".all");
         } else {
@@ -634,8 +636,8 @@ public class CityScreen extends Screen {
                 lines.add(Component.translatable("citycraft.building.value", Math.round(city.land().value(inspected))));
             }
             Coverage coverage = city.landscape().coverage();
-            if (kind.service != null) {
-                lines.add(Component.translatable("citycraft.building.serves", Ui.number(coverage.used(inspected.key())), Ui.number(kind.serves)));
+            if (kind.service != null && kind.serves > 0) {
+                lines.add(Component.translatable("citycraft.building.serves", Ui.number(coverage.used(inspected.key())), Ui.number(coverage.most(inspected))));
             }
             boolean stuffed = kind.store() > 0 && city.city().full(inspected) >= 1;
             if (kind.store() > 0 && !stuffed) {
@@ -646,7 +648,7 @@ public class CityScreen extends Screen {
                 problems++;
             }
             for (Service service : Service.values()) {
-                if (coverage.isTown() && service.isFor(inspected) && !coverage.serves(service, inspected.key())) {
+                if (coverage.lacks(service, inspected)) {
                     lines.add(Component.translatable("citycraft.building.no_" + service.id()));
                     problems++;
                 }
@@ -764,12 +766,14 @@ public class CityScreen extends Screen {
             case POWER -> Ui.icon(g, Ui.BOLT, x + 3, y + 1, 0xFFF4C542);
             case WATER -> Ui.icon(g, Ui.DROP, x + 4, y + 3, 0xFF6CC8F5);
             case GARBAGE -> Ui.icon(g, Ui.BIN, x + 3, y + 3, 0xFF9CCB5A);
+            case POLICE -> Ui.icon(g, Ui.BADGE, x + 3, y + 3, 0xFF6EA8FF);
         }
     }
 
     private static void groupIcon(GuiGraphics g, Service.Group group, int centerX, int centerY) {
         switch (group) {
             case GARBAGE -> Ui.icon(g, Ui.BIN, centerX - 5, centerY - 5, 0xFF9CCB5A);
+            case POLICE -> Ui.icon(g, Ui.BADGE, centerX - 5, centerY - 5, 0xFF6EA8FF);
         }
     }
 
@@ -784,7 +788,7 @@ public class CityScreen extends Screen {
             texts.add(now.daysLeft() >= 0 ? Component.translatable("citycraft.red.grown", now.daysLeft()) : Component.translatable("citycraft.red.town"));
         }
         Coverage coverage = city.landscape().coverage();
-        if (coverage.isTown() && coverage.missing(Service.GARBAGE) > 0) {
+        if (coverage.wanting(Service.GARBAGE) > 0) {
             texts.add(Component.translatable("citycraft.warning.garbage", coverage.missing(Service.GARBAGE)));
         }
         int x = 4;
@@ -851,6 +855,9 @@ public class CityScreen extends Screen {
             case LANDFILL -> Ui.icon(g, Ui.HEAP, x + 2, y + 4, 0xFFC9A06A);
             case INCINERATOR -> Ui.icon(g, Ui.FLAME, x + 3, y + 3, 0xFFF0904C);
             case RECYCLER -> Ui.icon(g, Ui.RECYCLE, x + 2, y + 2, 0xFF7ED957);
+            case STATION -> Ui.icon(g, Ui.BADGE, x + 3, y + 3, 0xFF6EA8FF);
+            case HEADQUARTERS -> Ui.icon(g, Ui.HEADQUARTERS, x + 2, y + 2, 0xFF6EA8FF);
+            case PRISON -> Ui.icon(g, Ui.BARS, x + 2, y + 3, 0xFFC9D3DE);
         }
     }
 

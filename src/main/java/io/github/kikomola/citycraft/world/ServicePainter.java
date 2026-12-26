@@ -26,6 +26,9 @@ public final class ServicePainter extends Lot {
             case LANDFILL -> painter.landfill(landscape.stage(building));
             case RECYCLER -> painter.recycler();
             case INCINERATOR -> painter.incinerator();
+            case STATION -> painter.station();
+            case HEADQUARTERS -> painter.headquarters();
+            case PRISON -> painter.prison();
             default -> throw new IllegalArgumentException(building.kind().id());
         }
     }
@@ -119,6 +122,129 @@ public final class ServicePainter extends Lot {
         for (int v = 5; v < 19; v++) {
             leaf(0, 0, v, Blocks.AZALEA_LEAVES);
         }
+    }
+
+    /** Dos plantas con la franja azul, cochera y bandera. Mide 16 por 16. */
+    private void station() {
+        box(0, -1, 0, 15, -1, 15, Blocks.SMOOTH_STONE);
+        walls(1, 0, 3, 11, 7, 11, Blocks.WHITE_CONCRETE, 4, 2);
+        box(1, 3, 3, 11, 3, 3, Blocks.BLUE_CONCRETE);
+        box(1, 3, 11, 11, 3, 11, Blocks.BLUE_CONCRETE);
+        box(1, 3, 4, 1, 3, 10, Blocks.BLUE_CONCRETE);
+        box(5, 0, 3, 7, 2, 3, Blocks.BLUE_STAINED_GLASS);
+        box(4, 3, 2, 8, 3, 2, Blocks.BLUE_CONCRETE);
+        set(4, 2, 2, Blocks.SEA_LANTERN);
+        set(8, 2, 2, Blocks.SEA_LANTERN);
+        box(1, 8, 3, 11, 8, 11, Blocks.LIGHT_GRAY_CONCRETE);
+        rim(1, 9, 3, 11, 11, Blocks.BLUE_CONCRETE);
+        box(3, 9, 6, 5, 10, 8, Blocks.LIGHT_GRAY_CONCRETE);
+        box(9, 9, 9, 9, 14, 9, Blocks.IRON_BLOCK);
+        // Cochera
+        walls(12, 0, 4, 15, 3, 11, Blocks.WHITE_CONCRETE, 4, 7);
+        box(13, 0, 4, 14, 2, 4, Blocks.GRAY_CONCRETE);
+        box(12, 4, 4, 15, 4, 11, Blocks.BLUE_TERRACOTTA);
+        box(12, -1, 0, 15, -1, 3, Blocks.GRAY_CONCRETE);
+        flag(2, 1, 7);
+        box(1, -1, 13, 14, -1, 15, Blocks.GRASS_BLOCK);
+        tree(3, 14, 3);
+        tree(12, 14, 3);
+    }
+
+    /** Un zocalo ancho y una torre azul con helipuerto. Mide 24 por 24. */
+    private void headquarters() {
+        box(0, -1, 0, 23, -1, 23, Blocks.SMOOTH_STONE);
+        walls(1, 0, 4, 22, 7, 16, Blocks.WHITE_CONCRETE, 4, 2);
+        box(1, 3, 4, 22, 3, 4, Blocks.BLUE_CONCRETE);
+        box(1, 3, 16, 22, 3, 16, Blocks.BLUE_CONCRETE);
+        box(9, 0, 4, 14, 2, 4, Blocks.BLUE_STAINED_GLASS);
+        box(8, 3, 2, 15, 3, 3, Blocks.BLUE_CONCRETE);
+        box(8, 0, 2, 8, 2, 2, Blocks.QUARTZ_BLOCK);
+        box(15, 0, 2, 15, 2, 2, Blocks.QUARTZ_BLOCK);
+        box(1, 8, 4, 22, 8, 16, Blocks.LIGHT_GRAY_CONCRETE);
+        rim(1, 9, 4, 22, 16, Blocks.SMOOTH_STONE_SLAB);
+        for (int y = 9; y < 25; y++) {
+            boolean slab = y % 4 == 0;
+            for (int u = 5; u <= 18; u++) {
+                for (int v = 5; v <= 15; v++) {
+                    boolean edge = u == 5 || u == 18 || v == 5 || v == 15;
+                    boolean corner = (u == 5 || u == 18) && (v == 5 || v == 15);
+                    if (edge) {
+                        set(u, y, v, slab || corner ? Blocks.WHITE_CONCRETE : Blocks.BLUE_STAINED_GLASS);
+                    } else if (u == 6 || u == 17 || v == 6 || v == 14 || slab) {
+                        set(u, y, v, Blocks.LIGHT_BLUE_TERRACOTTA);
+                    }
+                }
+            }
+        }
+        // El helipuerto
+        box(5, 25, 5, 18, 25, 15, Blocks.GRAY_CONCRETE);
+        for (int v = 7; v <= 13; v++) {
+            set(10, 25, v, Blocks.WHITE_CONCRETE);
+            set(13, 25, v, Blocks.WHITE_CONCRETE);
+        }
+        box(11, 25, 10, 12, 25, 10, Blocks.WHITE_CONCRETE);
+        for (int u : new int[] {5, 18}) {
+            for (int v : new int[] {5, 15}) {
+                set(u, 26, v, Blocks.SEA_LANTERN);
+            }
+        }
+        flag(3, 1, 9);
+        flag(20, 1, 9);
+        // El patio de los coches
+        box(1, -1, 18, 22, -1, 22, Blocks.GRAY_CONCRETE);
+        for (int u = 2; u <= 22; u += 4) {
+            box(u, -1, 20, u, -1, 22, Blocks.WHITE_CONCRETE);
+        }
+    }
+
+    /** Muro con torres en las esquinas, tres galerias y dos patios. Mide 40 por 32. */
+    private void prison() {
+        box(0, -1, 0, 39, -1, 31, Blocks.LIGHT_GRAY_CONCRETE_POWDER);
+        for (int u = 0; u < 40; u++) {
+            wall(u, 0);
+            wall(u, 31);
+        }
+        for (int v = 1; v < 31; v++) {
+            wall(0, v);
+            wall(39, v);
+        }
+        for (int u : new int[] {0, 36}) {
+            for (int v : new int[] {0, 28}) {
+                box(u, 0, v, u + 3, 8, v + 3, Blocks.STONE_BRICKS);
+                walls(u, 9, v, u + 3, 11, v + 3, Blocks.SMOOTH_STONE, 3, 5);
+                box(u, 12, v, u + 3, 12, v + 3, Blocks.DEEPSLATE_TILES);
+            }
+        }
+        // La entrada
+        box(17, 0, 0, 22, 6, 0, Blocks.SMOOTH_STONE);
+        box(18, 0, 0, 21, 4, 0, Blocks.IRON_BLOCK);
+        box(18, -1, 0, 21, -1, 4, Blocks.GRAY_CONCRETE);
+        // Las galerias: una al frente y dos hacia el fondo
+        walls(5, 0, 5, 34, 8, 10, Blocks.LIGHT_GRAY_CONCRETE, 3, 1);
+        box(5, 9, 5, 34, 9, 10, Blocks.GRAY_CONCRETE);
+        for (int u : new int[] {7, 27}) {
+            walls(u, 0, 11, u + 5, 11, 27, Blocks.LIGHT_GRAY_CONCRETE, 3, 1);
+            box(u, 12, 11, u + 5, 12, 27, Blocks.GRAY_CONCRETE);
+            box(u + 2, 13, 13, u + 3, 13, 25, Blocks.LIGHT_BLUE_STAINED_GLASS);
+        }
+        // El patio, con su pista
+        box(15, -1, 13, 24, -1, 27, Blocks.RED_TERRACOTTA);
+        for (int v : new int[] {13, 20, 27}) {
+            box(15, -1, v, 24, -1, v, Blocks.WHITE_CONCRETE);
+        }
+        box(15, -1, 13, 15, -1, 27, Blocks.WHITE_CONCRETE);
+        box(24, -1, 13, 24, -1, 27, Blocks.WHITE_CONCRETE);
+    }
+
+    private void wall(int u, int v) {
+        box(u, 0, v, u, 5, v, Blocks.STONE_BRICKS);
+        set(u, 6, v, (u + v) % 2 == 0 ? Blocks.IRON_BLOCK : Blocks.STONE_BRICKS);
+    }
+
+    /** Un mastil con su bandera. */
+    private void flag(int u, int v, int height) {
+        box(u, 0, v, u, height, v, Blocks.QUARTZ_PILLAR);
+        box(u + 1, height - 1, v, u + 2, height, v, Blocks.BLUE_WOOL);
     }
 
     /** El foso donde descargan los camiones, la nave de los hornos y la chimenea. Mide 24 por 24. */

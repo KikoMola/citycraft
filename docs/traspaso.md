@@ -62,7 +62,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
    transporte y el desarrollo; baja con la contaminación, la basura, el crimen y los atascos. Mueve los impuestos entre un 30 % menos
    y un 50 % más, y dónde crece antes la ciudad. Más adelante decidirá los niveles. Todas las vistas, en un botón.
 2. **Basura.** Hecho. Vertedero, planta de reciclaje e incineradora, que da poca luz, contamina y sirve para empezar.
-3. **Policía.** Comisaría de barrio, central y cárcel.
+3. **Policía.** Hecho. Comisaría de barrio, central y cárcel.
 4. **Salud.** Clínica, centro de salud, hospital, cementerio y crematorio.
 5. **Educación.** Escuela infantil, primaria, instituto y universidad. Con estudios se pagan más impuestos y los comercios
    rinden más.
@@ -191,7 +191,8 @@ pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para 
 - **`core/Service`** es cada servicio, con su pestaña (`Group`). Un edificio público es un `BuildingKind` con su servicio,
   cuántos atiende, hasta dónde llega y desde cuántos vecinos se puede construir.
 - **`core/Coverage`** dice a quién atiende cada uno. No se guarda. Cuenta plazas, no vecinos de verdad, así solo cambia con
-  las obras. Un edificio sin la luz o el agua que pide no atiende.
+  las obras. Un edificio sin la luz o el agua que pide no atiende. Uno que no atiende a nadie (`serves` a 0), como la
+  cárcel, ayuda a los de su servicio a los que llega.
 - **Los edificios que se llenan** (`BuildingKind.store`) llevan lo suyo en `City.fill`; `Landscape.stage` son los escalones
   con los que se ve crecer.
 - Miran a la calle que tengan delante (`BuildingDraft.towardsStreet`), y se dibujan en `world/ServicePainter` con las

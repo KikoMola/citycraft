@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
@@ -16,9 +17,9 @@ import java.util.TreeSet;
  * por las calles y tiene un maximo de vecinos y empleos; si no hay para todos, se atiende primero a los mas cercanos.
  */
 public final class Coverage {
-    /** Los vecinos que ha tenido que tener una ciudad para que se echen en falta los servicios. */
-    public static final int TOWN = 200;
-    public static final Coverage NONE = new Coverage(false);
+    /** El tanto por ciento de mas que atiende un edificio al que ayuda otro, como la carcel a las comisarias. */
+    private static final int HELP = 50;
+    public static final Coverage NONE = new Coverage(Set.of());
 
     /** Lo de un servicio: a quien llega, y lo cerca que queda cada esquina, de 0 a 1. */
     private static final class Reach {
@@ -38,18 +39,20 @@ public final class Coverage {
     private final Map<Service, Reach> reaches = new EnumMap<>(Service.class);
     /** Los vecinos y empleos que atiende cada edificio publico. */
     private final Map<Integer, Integer> used = new HashMap<>();
-    private final boolean town;
+    /** Los que pueden atender los que funcionan, si no es lo de siempre. */
+    private final Map<Integer, Integer> most = new HashMap<>();
+    private final Set<Service> needed;
 
-    private Coverage(boolean town) {
-        this.town = town;
+    private Coverage(Set<Service> needed) {
+        this.needed = needed;
         for (Service service : Service.values()) {
             reaches.put(service, new Reach());
         }
     }
 
-    /** @param town si la ciudad es ya tan grande como para echar en falta los servicios */
-    static Coverage of(RoadNetwork network, Utilities utilities, PowerStatus power, WaterStatus water, Set<Integer> full, boolean town) {
-        Coverage coverage = new Coverage(town);
+    /** @param needed los que ya se echan en falta en una ciudad de ese tamano */
+    static Coverage of(RoadNetwork network, Utilities utilities, PowerStatus power, WaterStatus water, Set<Integer> full, Set<Service> needed) {
+        Coverage coverage = new Coverage(needed);
         Map<Building, Set<Integer>> doors = new HashMap<>();
         for (Service service : Service.values()) {
             Reach reach = coverage.reaches.get(service);
@@ -57,11 +60,19 @@ public final class Coverage {
             reach.places = asking.size();
             reach.asked = asking.stream().mapToInt(building -> building.kind().room).sum();
             List<Offer> offers = new ArrayList<>();
-            for (Building from : utilities.buildings()) {
+            List<Building> working = utilities.buildings().stream().filter(from -> from.kind().service == service && !full.contains(from.key())
+                    && (from.kind().load == 0 || power.served().contains(from.key())) && (from.kind().water == 0 || water.served().contains(from.key()))).toList();
+            // Los que no atienden a nadie ayudan a los demas a los que llegan.
+            Set<Integer> helped = new HashSet<>();
+            working.stream().filter(from -> from.kind().serves == 0)
+                    .forEach(from -> helped.addAll(walk(network, doors.computeIfAbsent(from, key -> streets(network, key)), from.kind().reach).keySet()));
+            for (Building from : working) {
                 BuildingKind kind = from.kind();
-                if (kind.service != service || full.contains(from.key()) || kind.load > 0 && !power.served().contains(from.key())
-                        || kind.water > 0 && !water.served().contains(from.key())) {
+                if (kind.serves == 0) {
                     continue;
+                }
+                if (doors.computeIfAbsent(from, key -> streets(network, key)).stream().anyMatch(helped::contains)) {
+                    coverage.most.put(from.key(), kind.serves * (100 + HELP) / 100);
                 }
                 Map<Integer, Double> away = walk(network, doors.computeIfAbsent(from, key -> streets(network, key)), kind.reach);
                 away.forEach((node, distance) -> reach.near.merge(node, 1 - distance / (kind.reach + 1), Math::max));
@@ -74,7 +85,7 @@ public final class Coverage {
             for (Offer offer : offers) {
                 int busy = coverage.used.getOrDefault(offer.from.key(), 0);
                 int need = offer.to.kind().room;
-                if (!reach.served.containsKey(offer.to.key()) && busy + need <= offer.from.kind().serves) {
+                if (!reach.served.containsKey(offer.to.key()) && busy + need <= coverage.most(offer.from)) {
                     reach.served.put(offer.to.key(), offer.from.key());
                     coverage.used.put(offer.from.key(), busy + need);
                     reach.given += need;
@@ -156,13 +167,23 @@ public final class Coverage {
         return reaches.get(service).places - reaches.get(service).served.size();
     }
 
-    /** Si ya se echan en falta los servicios. */
-    public boolean isTown() {
-        return town;
+    /** Los vecinos y empleos a los que puede atender un edificio publico. */
+    public int most(Building building) {
+        return most.getOrDefault(building.key(), building.kind().serves);
+    }
+
+    /** Los edificios que se quedan sin un servicio que ya echan en falta. */
+    public int wanting(Service service) {
+        return needed.contains(service) ? missing(service) : 0;
+    }
+
+    /** Si un edificio echa en falta un servicio. */
+    public boolean lacks(Service service, Building building) {
+        return needed.contains(service) && service.isFor(building) && !serves(service, building.key());
     }
 
     /** Lo que falta de todos los servicios, de 0 a 1. En un pueblo, nada. */
     double lack() {
-        return !town ? 0 : reaches.values().stream().mapToDouble(reach -> reach.asked == 0 ? 0 : 1 - (double) reach.given / reach.asked).average().orElse(0);
+        return needed.stream().map(reaches::get).mapToDouble(reach -> reach.asked == 0 ? 0 : 1 - (double) reach.given / reach.asked).average().orElse(0);
     }
 }

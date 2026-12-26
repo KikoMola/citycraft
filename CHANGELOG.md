@@ -55,4 +55,6 @@
   cercanos. Antes de colocarlo se ve hasta dónde llegaría. Hacen falta desde los 200 vecinos.
 - Basura: vertedero, que con los años se llena; incineradora, que da 600 kW pero ensucia; y planta de reciclaje, desde
   los 300 vecinos. Si nadie la recoge, baja el valor del suelo y, a los dos meses, los edificios empiezan a vaciarse.
+- Policía: comisaría de barrio; central, desde los 300 vecinos; y cárcel, desde los 1.000, con la que las comisarías
+  atienden a la mitad más, aunque baja el valor de lo que tiene alrededor.
 - Logo del mod.
