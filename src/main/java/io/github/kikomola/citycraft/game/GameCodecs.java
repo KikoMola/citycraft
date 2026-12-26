@@ -76,10 +76,10 @@ public final class GameCodecs {
     ).apply(i, Utilities::new));
 
     /** Los numeros de cada edificio, que van seguidos: su clave y lo que hay en {@link Life}. Delante de todos, cuantos son, en negativo. */
-    private static final int LIFE_SIZE = 4;
+    private static final int LIFE_SIZE = 5;
     private static final Codec<Map<Integer, Life>> LIFE = NUMBERS.xmap(GameCodecs::readLife,
             life -> Stream.concat(Stream.of(-LIFE_SIZE), life.entrySet().stream().sorted(Map.Entry.comparingByKey())
-                    .flatMap(entry -> Stream.of(entry.getKey(), entry.getValue().people(), entry.getValue().trouble(), entry.getValue().trash()))).toList());
+                    .flatMap(entry -> Stream.of(entry.getKey(), entry.getValue().people(), entry.getValue().trouble(), entry.getValue().trash(), entry.getValue().dead()))).toList());
 
     private static Map<Integer, Life> readLife(List<Integer> numbers) {
         // Antes de que hubiera servicios eran tres y no se decia.
@@ -87,7 +87,7 @@ public final class GameCodecs {
         int size = told ? -numbers.getFirst() : 3;
         Map<Integer, Life> life = new HashMap<>();
         for (int at = told ? 1 : 0; at + size <= numbers.size(); at += size) {
-            life.put(numbers.get(at), new Life(numbers.get(at + 1), numbers.get(at + 2), size > 3 ? numbers.get(at + 3) : 0));
+            life.put(numbers.get(at), new Life(numbers.get(at + 1), numbers.get(at + 2), size > 3 ? numbers.get(at + 3) : 0, size > 4 ? numbers.get(at + 4) : 0));
         }
         return life;
     }

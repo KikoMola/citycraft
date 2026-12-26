@@ -28,7 +28,13 @@ public enum BuildingKind {
     STATION(2, 2, 3_500, 180, 25, 8, Service.POLICE, 500, 22, 0),
     HEADQUARTERS(3, 3, 16_000, 650, 90, 25, Service.POLICE, 2_600, 45, 300),
     /** No vigila a nadie, pero descarga a las comisarias. */
-    PRISON(5, 4, 28_000, 900, 120, 60, Service.POLICE, 0, 200, 1_000);
+    PRISON(5, 4, 28_000, 900, 120, 60, Service.POLICE, 0, 200, 1_000),
+    CLINIC(2, 2, 4_000, 200, 25, 12, Service.HEALTH, 400, 20, 0),
+    HEALTH_CENTRE(3, 2, 12_000, 500, 60, 30, Service.HEALTH, 1_200, 32, 300),
+    HOSPITAL(4, 3, 40_000, 1_500, 250, 120, Service.HEALTH, 5_000, 80, 1_000),
+    /** Se llena, como el vertedero. */
+    CEMETERY(4, 3, 3_500, 80, 0, 4, Service.BURIAL, 1_500, 60, 0),
+    CREMATORIUM(2, 2, 8_000, 260, 60, 4, Service.BURIAL, 2_500, 60, 300);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -119,13 +125,14 @@ public enum BuildingKind {
             case DRAIN -> 24;
             case LANDFILL -> 45;
             case INCINERATOR -> 60;
+            case CREMATORIUM -> 12;
             default -> 0;
         };
     }
 
     /** Lo que le cabe antes de llenarse, en vecinos atendidos por dia, o 0 si no se llena. */
     public int store() {
-        return this == LANDFILL ? 1_300_000 : 0;
+        return this == LANDFILL ? 1_300_000 : this == CEMETERY ? 2_000_000 : 0;
     }
 
     /** Si da electricidad. */

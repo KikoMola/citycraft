@@ -29,6 +29,11 @@ public final class ServicePainter extends Lot {
             case STATION -> painter.station();
             case HEADQUARTERS -> painter.headquarters();
             case PRISON -> painter.prison();
+            case CLINIC -> painter.clinic();
+            case HEALTH_CENTRE -> painter.healthCentre();
+            case HOSPITAL -> painter.hospital();
+            case CEMETERY -> painter.cemetery(landscape.stage(building));
+            case CREMATORIUM -> painter.crematorium();
             default -> throw new IllegalArgumentException(building.kind().id());
         }
     }
@@ -234,6 +239,192 @@ public final class ServicePainter extends Lot {
         }
         box(15, -1, 13, 15, -1, 27, Blocks.WHITE_CONCRETE);
         box(24, -1, 13, 24, -1, 27, Blocks.WHITE_CONCRETE);
+    }
+
+    /** Una cruz azul en la fachada, de cinco por cinco. */
+    private void cross(int u, int y, int v) {
+        box(u, y, v, u + 4, y + 4, v, Blocks.WHITE_CONCRETE);
+        box(u + 1, y + 2, v, u + 3, y + 2, v, Blocks.BLUE_CONCRETE);
+        box(u + 2, y + 1, v, u + 2, y + 3, v, Blocks.BLUE_CONCRETE);
+    }
+
+    /** Una planta baja con jardin. Mide 16 por 16. */
+    private void clinic() {
+        box(0, -1, 0, 15, -1, 15, Blocks.GRASS_BLOCK);
+        box(6, -1, 0, 9, -1, 2, Blocks.SMOOTH_STONE);
+        walls(1, 0, 3, 14, 4, 11, Blocks.WHITE_CONCRETE, 5, 2);
+        box(6, 0, 3, 9, 2, 3, Blocks.LIGHT_GRAY_STAINED_GLASS);
+        box(1, 4, 3, 14, 4, 3, Blocks.LIGHT_BLUE_CONCRETE);
+        box(1, 4, 11, 14, 4, 11, Blocks.LIGHT_BLUE_CONCRETE);
+        box(1, 4, 4, 1, 4, 10, Blocks.LIGHT_BLUE_CONCRETE);
+        box(14, 4, 4, 14, 4, 10, Blocks.LIGHT_BLUE_CONCRETE);
+        box(5, 3, 1, 10, 3, 2, Blocks.SMOOTH_STONE_SLAB);
+        box(1, 5, 3, 14, 5, 11, Blocks.LIGHT_GRAY_CONCRETE);
+        cross(5, 5, 3);
+        box(10, 6, 8, 12, 6, 9, Blocks.IRON_BLOCK);
+        tree(3, 14, 3);
+        tree(12, 14, 3);
+        for (int u = 0; u < 16; u++) {
+            if (u < 5 || u > 10) {
+                leaf(u, 0, 0, Blocks.AZALEA_LEAVES);
+            }
+        }
+    }
+
+    /** Dos plantas y la entrada de ambulancias. Mide 24 por 16. */
+    private void healthCentre() {
+        box(0, -1, 0, 23, -1, 15, Blocks.SMOOTH_STONE);
+        walls(1, 0, 3, 22, 7, 12, Blocks.WHITE_CONCRETE, 4, 2);
+        box(1, 3, 3, 22, 3, 3, Blocks.LIGHT_BLUE_CONCRETE);
+        box(1, 3, 12, 22, 3, 12, Blocks.LIGHT_BLUE_CONCRETE);
+        box(9, 0, 3, 14, 2, 3, Blocks.LIGHT_GRAY_STAINED_GLASS);
+        box(8, 3, 1, 15, 3, 2, Blocks.LIGHT_BLUE_CONCRETE);
+        box(1, 8, 3, 22, 8, 12, Blocks.LIGHT_GRAY_CONCRETE);
+        rim(1, 9, 3, 22, 12, Blocks.SMOOTH_STONE_SLAB);
+        cross(10, 8, 3);
+        box(17, -1, 0, 21, -1, 2, Blocks.GRAY_CONCRETE);
+        box(17, 0, 3, 20, 2, 3, Blocks.RED_CONCRETE);
+        box(4, 9, 8, 7, 10, 10, Blocks.IRON_BLOCK);
+        box(1, -1, 14, 22, -1, 15, Blocks.GRASS_BLOCK);
+        tree(4, 14, 3);
+        tree(19, 14, 3);
+    }
+
+    /** Un zocalo con urgencias y dos torres, la mas alta con helipuerto. Mide 32 por 24. */
+    private void hospital() {
+        box(0, -1, 0, 31, -1, 23, Blocks.SMOOTH_STONE);
+        walls(1, 0, 5, 30, 7, 18, Blocks.WHITE_CONCRETE, 4, 3);
+        box(1, 8, 5, 30, 8, 18, Blocks.LIGHT_GRAY_CONCRETE);
+        rim(1, 9, 5, 30, 18, Blocks.SMOOTH_STONE_SLAB);
+        ward(3, 6, 13, 17, 28);
+        ward(18, 6, 28, 17, 20);
+        cross(6, 23, 6);
+        cross(21, 15, 6);
+        // El helipuerto
+        box(3, 29, 6, 13, 29, 17, Blocks.GREEN_CONCRETE);
+        for (int v = 9; v <= 14; v++) {
+            set(6, 29, v, Blocks.WHITE_CONCRETE);
+            set(10, 29, v, Blocks.WHITE_CONCRETE);
+        }
+        box(7, 29, 11, 9, 29, 12, Blocks.WHITE_CONCRETE);
+        box(20, 21, 9, 25, 22, 14, Blocks.LIGHT_GRAY_CONCRETE);
+        // Entrada y urgencias
+        box(12, 0, 5, 17, 3, 5, Blocks.LIGHT_GRAY_STAINED_GLASS);
+        box(11, 4, 2, 18, 4, 4, Blocks.WHITE_CONCRETE);
+        box(11, 0, 2, 11, 3, 2, Blocks.QUARTZ_PILLAR);
+        box(18, 0, 2, 18, 3, 2, Blocks.QUARTZ_PILLAR);
+        box(22, -1, 0, 29, -1, 4, Blocks.GRAY_CONCRETE);
+        box(22, 4, 2, 29, 4, 4, Blocks.RED_CONCRETE);
+        box(23, 0, 5, 28, 2, 5, Blocks.LIGHT_GRAY_STAINED_GLASS);
+        box(1, -1, 20, 30, -1, 23, Blocks.GRASS_BLOCK);
+        for (int u = 4; u < 30; u += 7) {
+            tree(u, 21, 4);
+        }
+    }
+
+    /** Una torre de habitaciones con franjas celestes. */
+    private void ward(int u0, int v0, int u1, int v1, int top) {
+        for (int y = 9; y <= top; y++) {
+            boolean slab = y % 4 == 0;
+            for (int u = u0; u <= u1; u++) {
+                for (int v = v0; v <= v1; v++) {
+                    if (u == u0 || u == u1 || v == v0 || v == v1) {
+                        boolean corner = (u == u0 || u == u1) && (v == v0 || v == v1);
+                        boolean window = !corner && !slab && y % 4 != 1 && (u + v) % 3 != 0;
+                        set(u, y, v, window ? Blocks.LIGHT_BLUE_STAINED_GLASS : slab ? Blocks.LIGHT_BLUE_CONCRETE : Blocks.WHITE_CONCRETE);
+                    } else if (slab || u == u0 + 1 || u == u1 - 1 || v == v0 + 1 || v == v1 - 1) {
+                        set(u, y, v, Blocks.GRAY_TERRACOTTA);
+                    }
+                }
+            }
+        }
+        box(u0, top + 1, v0, u1, top + 1, v1, Blocks.LIGHT_GRAY_CONCRETE);
+        if (top < 28) {
+            rim(u0, top + 2, v0, u1, v1, Blocks.SMOOTH_STONE_SLAB);
+        }
+    }
+
+    /** Un prado con cipreses y una capilla, que se va llenando de lapidas. Mide 32 por 24. */
+    private void cemetery(int stage) {
+        box(0, -1, 0, 31, -1, 23, Blocks.GRASS_BLOCK);
+        box(15, -1, 0, 17, -1, 15, Blocks.GRAVEL);
+        box(2, -1, 7, 29, -1, 8, Blocks.GRAVEL);
+        for (int u = 0; u < width; u++) {
+            if (u < 14 || u > 18) {
+                hedge(u, 0);
+            }
+            hedge(u, depth - 1);
+        }
+        for (int v = 1; v < depth - 1; v++) {
+            hedge(0, v);
+            hedge(width - 1, v);
+        }
+        for (int u : new int[] {14, 18}) {
+            box(u, 0, 0, u, 3, 0, Blocks.STONE_BRICKS);
+            set(u, 4, 0, Blocks.SEA_LANTERN);
+        }
+        // La capilla
+        walls(13, 0, 15, 19, 5, 21, Blocks.SMOOTH_STONE, 6, 2);
+        box(15, 0, 15, 17, 2, 15, Blocks.DARK_OAK_PLANKS);
+        for (int step = 0; step < 4; step++) {
+            box(13 + step, 6 + step, 14, 19 - step, 6 + step, 21, Blocks.DEEPSLATE_TILES);
+        }
+        box(16, 10, 15, 16, 13, 15, Blocks.QUARTZ_BLOCK);
+        box(15, 12, 15, 17, 12, 15, Blocks.QUARTZ_BLOCK);
+        // Las lapidas, en filas: tantas como la parte que va llena
+        int graves = 0;
+        int most = stage == 0 ? 3 : stage * 13;
+        for (int v : new int[] {5, 10, 13, 16, 19, 3}) {
+            for (int u = 3; u <= 28; u += 2) {
+                if ((u < 12 || u > 20) && graves < most) {
+                    set(u, 0, v, mix(u, 0, v) < 5 ? Blocks.STONE_BRICK_WALL : Blocks.POLISHED_ANDESITE);
+                    set(u, -1, v - 1, Blocks.PODZOL);
+                    graves++;
+                }
+            }
+        }
+        for (int u : new int[] {12, 20}) {
+            for (int v : new int[] {4, 11}) {
+                cypress(u, v);
+            }
+        }
+    }
+
+    private void hedge(int u, int v) {
+        leaf(u, 0, v, Blocks.AZALEA_LEAVES);
+        leaf(u, 1, v, Blocks.AZALEA_LEAVES);
+    }
+
+    private void cypress(int u, int v) {
+        box(u, 0, v, u, 5, v, Blocks.SPRUCE_LOG);
+        for (int y = 1; y <= 7; y++) {
+            leaf(u, y, v, Blocks.SPRUCE_LEAVES);
+            if (y < 6) {
+                leaf(u - 1, y, v, Blocks.SPRUCE_LEAVES);
+                leaf(u + 1, y, v, Blocks.SPRUCE_LEAVES);
+                leaf(u, y, v - 1, Blocks.SPRUCE_LEAVES);
+                leaf(u, y, v + 1, Blocks.SPRUCE_LEAVES);
+            }
+        }
+    }
+
+    /** Una sala baja de piedra clara con su chimenea y un jardin. Mide 16 por 16. */
+    private void crematorium() {
+        box(0, -1, 0, 15, -1, 15, Blocks.GRASS_BLOCK);
+        box(6, -1, 0, 9, -1, 2, Blocks.SMOOTH_STONE);
+        walls(2, 0, 3, 13, 4, 11, Blocks.SMOOTH_SANDSTONE, 5, 3);
+        box(6, 0, 3, 9, 3, 3, Blocks.DARK_OAK_PLANKS);
+        for (int u : new int[] {4, 7, 8, 11}) {
+            box(u, 0, 2, u, 4, 2, Blocks.QUARTZ_PILLAR);
+        }
+        box(7, 0, 2, 8, 4, 2, Blocks.AIR);
+        box(2, 5, 1, 13, 5, 11, Blocks.SMOOTH_STONE);
+        box(4, 6, 4, 11, 6, 9, Blocks.BROWN_TERRACOTTA);
+        box(11, 0, 10, 12, 11, 11, Blocks.LIGHT_GRAY_CONCRETE);
+        box(11, 11, 10, 12, 11, 11, Blocks.GRAY_CONCRETE);
+        cypress(2, 13);
+        cypress(7, 13);
+        cypress(13, 13);
     }
 
     private void wall(int u, int v) {

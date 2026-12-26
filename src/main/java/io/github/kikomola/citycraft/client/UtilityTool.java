@@ -31,7 +31,9 @@ public final class UtilityTool {
         WIND(Tool.POWER, BuildingKind.WIND), COAL(Tool.POWER, BuildingKind.COAL), LINE(Tool.POWER, null),
         TOWER(Tool.WATER, BuildingKind.TOWER), PUMP(Tool.WATER, BuildingKind.PUMP), DRAIN(Tool.WATER, BuildingKind.DRAIN), FOUNTAIN(Tool.WATER, BuildingKind.FOUNTAIN), PIPE(Tool.WATER, null),
         LANDFILL(BuildingKind.LANDFILL), INCINERATOR(BuildingKind.INCINERATOR), RECYCLER(BuildingKind.RECYCLER),
-        STATION(BuildingKind.STATION), HEADQUARTERS(BuildingKind.HEADQUARTERS), PRISON(BuildingKind.PRISON);
+        STATION(BuildingKind.STATION), HEADQUARTERS(BuildingKind.HEADQUARTERS), PRISON(BuildingKind.PRISON),
+        CLINIC(BuildingKind.CLINIC), HEALTH_CENTRE(BuildingKind.HEALTH_CENTRE), HOSPITAL(BuildingKind.HOSPITAL),
+        CEMETERY(BuildingKind.CEMETERY), CREMATORIUM(BuildingKind.CREMATORIUM);
 
         public final Tool tool;
         @Nullable

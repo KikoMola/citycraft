@@ -103,12 +103,23 @@ final class TrafficScenery implements AutoCloseable {
                 .filter(Objects::nonNull).distinct().toList();
     }
 
+    private static int paint(Vehicle kind, RandomSource random) {
+        return switch (kind) {
+            case GARBAGE -> 0x3F9A52;
+            case POLICE, AMBULANCE -> 0xE8ECEF;
+            case HEARSE -> 0x1E2126;
+            default -> Vehicle.paint(random.nextInt(1000));
+        };
+    }
+
     /** El que lleva un servicio por las calles. */
     @Nullable
     private static Vehicle vehicle(Service service) {
         return switch (service) {
             case GARBAGE -> Vehicle.GARBAGE;
             case POLICE -> Vehicle.POLICE;
+            case HEALTH -> Vehicle.AMBULANCE;
+            case BURIAL -> Vehicle.HEARSE;
         };
     }
 
@@ -235,7 +246,7 @@ final class TrafficScenery implements AutoCloseable {
         }
 
         private Car(Road road, boolean forward, double done, Vehicle kind) {
-            this(road, forward, done, kind, kind == Vehicle.GARBAGE ? 0x3F9A52 : kind == Vehicle.POLICE ? 0xE8ECEF : Vehicle.paint(random.nextInt(1000)));
+            this(road, forward, done, kind, paint(kind, random));
         }
 
         Car(Road road, boolean forward, double done, Vehicle kind, int color) {
