@@ -1332,24 +1332,32 @@ public class CityScreen extends Screen {
     private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "services", "bus", "bulldoze", "budget", "views", "sun", "hide", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
-        int keys = 0;
-        int words = 0;
-        for (String control : CONTROLS) {
-            keys = Math.max(keys, font.width(Component.translatable("citycraft.help." + control + ".key")));
-            words = Math.max(words, font.width(Component.translatable("citycraft.help." + control)));
-        }
-        int w = keys + words + 26;
-        int h = CONTROLS.size() * 9 + 28;
-        int x = width - 4 - w;
+        // En una columna si cabe encima de las herramientas, y si no, en dos.
         int y = 26;
-        Ui.panel(g, x, y, w, h);
-        Ui.heading(g, Component.translatable("citycraft.city.help"), x + 8, y + 7);
-        int row = y + 21;
-        for (String control : CONTROLS) {
-            g.drawString(font, Component.translatable("citycraft.help." + control + ".key"), x + 8, row, Ui.TEXT, false);
-            g.drawString(font, Component.translatable("citycraft.help." + control), x + 18 + keys, row, Ui.MUTED, false);
-            row += 9;
+        boolean fits = y + CONTROLS.size() * 9 + 28 <= height - BAR - TOOL - 12;
+        int rows = fits ? CONTROLS.size() : (CONTROLS.size() + 1) / 2;
+        List<List<String>> columns = fits ? List.of(CONTROLS) : List.of(CONTROLS.subList(0, rows), CONTROLS.subList(rows, CONTROLS.size()));
+        int w = 0;
+        for (List<String> column : columns) {
+            w += widest(column, ".key") + widest(column, "") + 26;
         }
+        int x = width - 4 - w;
+        Ui.panel(g, x, y, w, rows * 9 + 28);
+        Ui.heading(g, Component.translatable("citycraft.city.help"), x + 8, y + 7);
+        for (List<String> column : columns) {
+            int keys = widest(column, ".key");
+            int row = y + 21;
+            for (String control : column) {
+                g.drawString(font, Component.translatable("citycraft.help." + control + ".key"), x + 8, row, Ui.TEXT, false);
+                g.drawString(font, Component.translatable("citycraft.help." + control), x + 18 + keys, row, Ui.MUTED, false);
+                row += 9;
+            }
+            x += keys + widest(column, "") + 26;
+        }
+    }
+
+    private int widest(List<String> controls, String end) {
+        return controls.stream().mapToInt(control -> font.width(Component.translatable("citycraft.help." + control + end))).max().orElse(0);
     }
 
     // --- Teclado ---

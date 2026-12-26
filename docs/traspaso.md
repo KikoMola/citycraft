@@ -120,7 +120,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 - **El tendido** (`core/Utilities`) guarda solo los cables: donde acaba uno hay un poste. Un cable mide 5 celdas como
   mucho, y un poste o una central dan luz a 4 celdas a la redonda.
 - **`core/PowerStatus`** calcula a dónde llega la corriente. No se guarda: sale de lo construido, igual en los dos lados.
-- **Consumen las farolas**, y desde la fase 4 también las bombas, los desagües y las fuentes. El gasto mensual de
+- **Consumen las farolas**, y desde la fase 4 también las bombas, los desagües y las fuentes. El gasto diario de
   cada uno es `BuildingKind.upkeep`.
 - Las carreteras, los edificios y las zonas se mandan solo con lo que cambia.
 
@@ -139,11 +139,11 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 
 - **`core/Zones`** guarda la zona de cada celda. Se puede marcar hasta 4 celdas desde una calle recta; en las diagonales
   aún no crece nada. Una obra encima no borra la zona: vuelve a verse si se quita.
-- **`core/Simulation`** hace pasar el tiempo: una vez al día mueve a los vecinos, abandona lo que lleva mucho sin algo y
+- **`core/Simulation`** hace pasar el tiempo: una vez por turno mueve a los vecinos, abandona lo que lleva mucho sin algo y
   levanta edificios nuevos. Es determinista: la misma ciudad da siempre la misma, vaya a la velocidad que vaya.
 - **`core/Demand`** sale de los edificios y de la población, así que no se guarda ni se manda. Sus números están arriba
   del archivo: son los que hay que tocar para equilibrarla.
-- **`core/Life`** lleva los vecinos de cada edificio y los días que está sin algo, con los plazos del abandono.
+- **`core/Life`** lleva los vecinos de cada edificio y los turnos que está sin algo, con los plazos del abandono.
 - **Los edificios que crecen** son `BuildingKind` con `zone`, y miran a su calle (`Building.facing`). Se pintan en
   `world/ZonePainter`, siempre con la calle delante, y él los gira. Para añadir variantes: ahí, en `BuildingKind.of` y en
   `client/FarLand`, que es como se ven de lejos.
@@ -152,13 +152,13 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 
 ## Decidido en el presupuesto
 
-- **`core/Accounts`** dice lo que entra y sale al mes con la ciudad como está. No se guarda. Se cobra a diario, un
-  treintavo, sin perder el resto. Un empleo sin nadie que lo ocupe no paga impuestos.
+- **`core/Accounts`** dice lo que entra y sale al día con la ciudad como está. No se guarda. Se cobra en cada turno, un
+  quinceavo, sin perder el resto. Un empleo sin nadie que lo ocupe no paga impuestos.
 - **`core/Budget`** guarda lo que sí hay que recordar: impuestos, préstamo, días en números rojos, los vecinos que ha
   llegado a tener y si ha quebrado. Viaja en cada `Pulse`.
-- **Perder**: seis meses seguidos debiendo, pero solo si la ciudad ha llegado a 500 vecinos (`Budget.GROWN`). Quebrada, se
+- **Perder**: doce días seguidos debiendo, pero solo si la ciudad ha llegado a 500 vecinos (`Budget.GROWN`). Quebrada, se
   queda parada y el servidor no acepta órdenes.
-- **Equilibrio**: un barrio con carbón pierde dinero hasta unos 250 vecinos, y con 600 deja unos 3.700 al mes.
+- **Equilibrio**: un barrio con carbón pierde dinero hasta unos 250 vecinos, y con 600 deja unos 1.850 al día.
 
 ## Decidido en las carreteras
 
@@ -184,7 +184,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 - **`core/Traffic`** no sigue a nadie: reparte los viajes entre las viviendas y diez sitios de trabajo, y entre las
   fábricas y el borde del mapa, por el camino más corto. Va de tramo en tramo y no de cruce en cruce, porque así se sabe
   qué giros se pueden hacer (`turns`): en la autopista no se cruza la mediana.
-- El servidor lo calcula cada cinco días y guarda solo el atasco (`City.jam`), que baja la demanda. El cliente lo calcula
+- El servidor lo calcula cada cinco turnos y guarda solo el atasco (`City.jam`), que baja la demanda. El cliente lo calcula
   aparte, en otro hilo, para pintarlo.
 - **`client/TrafficScenery`** pone coches solo cerca de la cámara, donde hay carga, y siguen por donde más va. No son
   nadie: aparecen y desaparecen. Los aldeanos son entidades que no están en el mundo, solo se dibujan.
@@ -196,7 +196,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
   aunque dé un pequeño rodeo; si se corta una calle, la línea se queda sin servicio, pero no se borra.
 - Coge el autobús quien tiene una parada de la misma línea a ocho celdas de casa y del trabajo: tres de cada diez, y
   hasta seis si toda la vuelta va por carril bus. Esos viajes ya no cargan las calles (`Traffic.board`).
-- Un autobús por cada dos paradas. Cuestan dinero al mes, y no se cobra billete.
+- Un autobús por cada dos paradas. Cuestan dinero al día, y no se cobra billete.
 
 ## Decidido en el valor del suelo
 
@@ -212,7 +212,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 - **`core/Coverage`** dice a quién atiende cada uno. No se guarda. Cuenta plazas, no vecinos de verdad, así solo cambia con
   las obras. Un edificio sin la luz o el agua que pide no atiende. Uno que no atiende a nadie (`serves` a 0), como la
   cárcel, ayuda a los de su servicio a los que llega.
-- **`Service.patience`** son los días que se aguanta sin él antes de irse; a 0, nadie se va. Los días que lleva cada
+- **`Service.patience`** son los turnos que se aguanta sin él antes de irse; a 0, nadie se va. Los turnos que lleva cada
   edificio van en `Life`, y su lista guardada dice delante cuántos números tiene cada uno, para poder añadir más.
 - **Los estudios** son una sola cifra de toda la ciudad (`City.studies`), que sigue despacio a lo que enseñan las escuelas.
   Las cuatro comparten vista; con la herramienta en la mano se ve solo la de esa escuela.
