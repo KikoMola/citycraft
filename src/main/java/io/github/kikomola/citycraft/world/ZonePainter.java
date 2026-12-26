@@ -28,6 +28,8 @@ final class ZonePainter extends Plan {
                 case STORE -> Stores.paint(canvas, building, form);
                 case VENUE -> Venues.paint(canvas, building, form);
                 case LEISURE_CENTRE -> Resorts.paint(canvas, building, form);
+                case GALLERY -> Galleries.paint(canvas, building, form);
+                case CULTURE_CENTRE -> Museums.paint(canvas, building, form);
                 default -> throw new IllegalArgumentException(building.kind().id());
             }
             return;
