@@ -69,7 +69,7 @@ public class CityScreen extends Screen {
     private static final int UTILITY_PANEL_WIDTH = 300;
     private static final int DATE_WIDTH = 82;
     private static final int BUDGET_WIDTH = 210;
-    private static final int BUDGET_HEIGHT = 197;
+    private static final int BUDGET_HEIGHT = 184;
     private static final int BUDGET_Y = 26;
     /** Grados por punto de pantalla al girar con el raton, y por segundo con las teclas. */
     private static final double DRAG_TURN = 0.5;
@@ -203,13 +203,13 @@ public class CityScreen extends Screen {
             }
         }
         for (Loan loan : Loan.values()) {
-            UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 171, 62, 18, Component.literal(Ui.number(loan.amount)), false,
+            UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 162, 62, 16, Component.literal(Ui.number(loan.amount)), false,
                     () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.of(loan))));
             Component terms = Component.translatable("citycraft.budget.terms", Ui.number(loan.payment), loan.months);
             button.setTooltip(Tooltip.create(loan.population == 0 ? terms : Component.translatable("citycraft.budget.terms.grown", terms, loan.population)));
             loans.put(loan, addRenderableWidget(button));
         }
-        repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 171, BUDGET_WIDTH - 16, 18, Component.empty(), false,
+        repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 162, BUDGET_WIDTH - 16, 16, Component.empty(), false,
                 () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.empty()))));
         menu = addRenderableWidget(new UiButton(width / 2 - 60, height / 2 + 14, 120, 20, Component.translatable("citycraft.broke.menu"), true, this::openMenu));
     }
@@ -635,13 +635,13 @@ public class CityScreen extends Screen {
         for (int i = 0; i < costs.length; i++) {
             g.drawString(font, Component.translatable("citycraft.budget." + names[i]), x + 8, row, Ui.MUTED, false);
             amount(g, -costs[i], right, row);
-            row += 11;
+            row += 10;
         }
         g.fill(x + 8, row + 1, right, row + 2, Ui.LINE);
         g.drawString(font, Component.translatable("citycraft.budget.total"), x + 8, row + 6, Ui.TEXT, false);
         amount(g, accounts.balance(), right, row + 6);
         g.drawString(font, now.loan() == null ? Component.translatable("citycraft.budget.borrow")
-                : Component.translatable("citycraft.budget.months", Math.ceilDiv(now.loanDays(), Calendar.DAYS_PER_MONTH)), x + 8, BUDGET_Y + 159, Ui.MUTED, false);
+                : Component.translatable("citycraft.budget.months", Math.ceilDiv(now.loanDays(), Calendar.DAYS_PER_MONTH)), x + 8, BUDGET_Y + 151, Ui.MUTED, false);
     }
 
     private void amount(GuiGraphics g, long amount, int right, int y) {
@@ -955,7 +955,7 @@ public class CityScreen extends Screen {
             words = Math.max(words, font.width(Component.translatable("citycraft.help." + control)));
         }
         int w = keys + words + 26;
-        int h = CONTROLS.size() * 10 + 27;
+        int h = CONTROLS.size() * 9 + 28;
         int x = width - 4 - w;
         int y = 26;
         Ui.panel(g, x, y, w, h);
@@ -964,7 +964,7 @@ public class CityScreen extends Screen {
         for (String control : CONTROLS) {
             g.drawString(font, Component.translatable("citycraft.help." + control + ".key"), x + 8, row, Ui.TEXT, false);
             g.drawString(font, Component.translatable("citycraft.help." + control), x + 18 + keys, row, Ui.MUTED, false);
-            row += 10;
+            row += 9;
         }
     }
 

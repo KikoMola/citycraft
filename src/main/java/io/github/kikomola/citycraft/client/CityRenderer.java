@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingDraft;
 import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
@@ -115,6 +116,12 @@ final class CityRenderer {
         line(ribbon, tool.route(), tool.stops(), 0xE0000000 | BusTool.COLORS[Math.min(lines.size(), BusTool.COLORS.length - 1)], 0);
         if (tool.hover() >= 0) {
             ribbon.cell(Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), 0x90FFFFFF);
+            // A quien le vendria bien una parada ahi.
+            for (Building building : city.city().utilities().buildings()) {
+                if (building.kind().zone != null && !building.abandoned() && BusLine.reaches(tool.hover(), building)) {
+                    ribbon.outline(building, 0xE0FFFFFF);
+                }
+            }
         }
     }
 
@@ -232,6 +239,18 @@ final class CityRenderer {
             double z = building.centerZ();
             double y = building.level() + 1;
             band(x, z, y, x + building.width() * Grid.CELL, z, y, building.depth() * Grid.CELL / 2.0, color);
+        }
+
+        /** El borde de un solar. */
+        void outline(Building building, int color) {
+            double x0 = building.x() * Grid.CELL;
+            double z0 = building.z() * Grid.CELL;
+            double x1 = x0 + building.width() * Grid.CELL;
+            double z1 = z0 + building.depth() * Grid.CELL;
+            line(x0, z0, x1, z0, 0.35, color);
+            line(x0, z1, x1, z1, 0.35, color);
+            line(x0, z0, x0, z1, 0.35, color);
+            line(x1, z0, x1, z1, 0.35, color);
         }
 
         void cell(int cellX, int cellZ, int color) {

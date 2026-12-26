@@ -45,4 +45,6 @@
 - Tráfico: los vecinos van a trabajar y los camiones entran y salen por la autopista, cada uno por su camino más corto.
   Las calles que no dan abasto se atascan, y los atascos frenan la demanda. Una vista enseña lo llena que va cada una.
 - Coches por las calles, coches aparcados donde hay plazas y algún aldeano paseando.
+- Autobús: hasta ocho líneas, que se trazan haciendo clic en sus paradas. Van por el carril bus siempre que lo hay, y
+  cuanto más carril bus llevan, más gente se deja el coche en casa.
 - Logo del mod.

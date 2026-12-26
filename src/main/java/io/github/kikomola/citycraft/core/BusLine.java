@@ -17,7 +17,7 @@ public record BusLine(List<Integer> stops) {
     /** Viajeros al dia que lleva cada autobus. */
     private static final int BUS_ROOM = 70;
     /** A cuantas celdas de una parada se va andando. */
-    private static final double REACH = 5.5;
+    private static final double REACH = 8.5;
 
     public BusLine {
         stops = List.copyOf(stops);
@@ -42,9 +42,12 @@ public record BusLine(List<Integer> stops) {
 
     /** Si alguna parada queda cerca de un edificio. */
     boolean serves(Building building) {
-        double x = building.centerX() / Grid.CELL;
-        double z = building.centerZ() / Grid.CELL;
-        return stops.stream().anyMatch(stop -> Math.hypot(Road.nodeX(stop) + 0.5 - x, Road.nodeZ(stop) + 0.5 - z) <= REACH);
+        return stops.stream().anyMatch(stop -> reaches(stop, building));
+    }
+
+    /** Si a un edificio le queda a mano una parada. */
+    public static boolean reaches(int stop, Building building) {
+        return Math.hypot(Road.nodeX(stop) + 0.5 - building.centerX() / Grid.CELL, Road.nodeZ(stop) + 0.5 - building.centerZ() / Grid.CELL) <= REACH;
     }
 
     /** Si se puede parar en un nodo: en una calle, y no en un paso elevado. */

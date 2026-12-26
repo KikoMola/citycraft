@@ -129,8 +129,8 @@ final class TrafficScenery implements AutoCloseable {
             if (way != null) {
                 Car car = new Car(way.road, way.forward, random.nextDouble());
                 car.plan(network);
-                if (cars.stream().noneMatch(other -> other.road.key() == car.road.key() && other.forward == car.forward && other.side == car.side
-                        && Math.abs(other.done - car.done) * car.length() < 7)) {
+                // En el carril de al lado si puede haber otro.
+                if (cars.stream().noneMatch(other -> other.position().distanceToSqr(car.position()) < (other.road == car.road && other.side != car.side ? 4 : 40))) {
                     cars.add(car);
                 }
             }
@@ -381,10 +381,13 @@ final class TrafficScenery implements AutoCloseable {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
         for (Car car : cars) {
+            if (!isSeen(car, eye)) {
+                continue;
+            }
             car.kind.draw(out, car.position().subtract(eye), car.heading(), car.slope(), car.color);
         }
         for (Bus bus : buses) {
-            if (!isFar(bus)) {
+            if (!isFar(bus) && isSeen(bus, eye)) {
                 bus.kind.draw(out, bus.position().subtract(eye), bus.heading(), bus.slope(), ((Car) bus).color);
             }
         }
@@ -396,6 +399,16 @@ final class TrafficScenery implements AutoCloseable {
             walkers.forEach(walker -> walker.draw(pose, buffers, level, eye, partial));
             buffers.endBatch();
         }
+    }
+
+    /** Entre lo que se dibuja con bloques y lo lejano hay una franja sin nada que tape los coches: ahi no se ven. */
+    private static boolean isSeen(Mover mover, Vec3 eye) {
+        double x = mover.road.worldX(0.5);
+        double z = mover.road.worldZ(0.5);
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && level.getChunkSource().hasChunk((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)
+                && Math.hypot(x - eye.x, z - eye.z) < Minecraft.getInstance().options.getEffectiveRenderDistance() * 16
+                || FarLand.isBeyond(TiledMesh.tileAt(x, z), eye);
     }
 
     /** Las marquesinas, en la acera donde se para el autobus. */

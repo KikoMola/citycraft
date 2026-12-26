@@ -34,14 +34,18 @@ final class FarLand implements AutoCloseable {
 
     private final ClientCity city;
     private final TiledMesh mesh;
+    /** Solo los edificios, para que tapen lo que se dibuja despues y queda detras: coches, cables y pintura. */
+    private final TiledMesh towers;
 
     FarLand(ClientCity city) {
         this.city = city;
         this.mesh = new TiledMesh(this::paint);
+        this.towers = new TiledMesh((out, tile) -> buildings(out, city.landscape(), tile));
     }
 
     void rebuild(Collection<Long> regions) {
         mesh.rebuild(regions);
+        towers.rebuild(regions);
     }
 
     private void paint(BufferBuilder out, int tile) {
@@ -51,6 +55,7 @@ final class FarLand implements AutoCloseable {
             int z = TiledMesh.tileZ(tile);
             patch(out, landscape, x, z, TiledMesh.SIDE, touched(landscape, x, z, TiledMesh.SIDE) ? FINEST : FINE);
             trees(out, landscape, x, z, x + TiledMesh.SIDE, z + TiledMesh.SIDE, false);
+            buildings(out, landscape, tile);
             return;
         }
         for (int x = -BEYOND; x < Grid.BLOCKS + BEYOND; x += COARSE) {
@@ -109,16 +114,29 @@ final class FarLand implements AutoCloseable {
                 }
             }
         }
-        for (Building building : landscape.utilities().buildings()) {
-            if (!outside && building.centerX() >= fromX && building.centerX() < toX && building.centerZ() >= fromZ && building.centerZ() < toZ) {
-                building(out, building);
-            }
-        }
         for (Road road : landscape.network().roads()) {
             if (!outside && road.worldX(0) >= fromX && road.worldX(0) < toX && road.worldZ(0) >= fromZ && road.worldZ(0) < toZ) {
                 landscape.plantedBy(road).forEach(tree -> tree(out, landscape, tree));
             }
         }
+    }
+
+    private static void buildings(BufferBuilder out, Landscape landscape, int tile) {
+        for (Building building : landscape.utilities().buildings()) {
+            if (TiledMesh.tileAt(building.centerX(), building.centerZ()) == tile) {
+                building(out, building);
+            }
+        }
+    }
+
+    /** Si una loseta queda entera fuera de lo que Minecraft dibuja con bloques. */
+    static boolean isBeyond(int tile, Vec3 eye) {
+        if (tile == TiledMesh.OUTER) {
+            return false;
+        }
+        double x = eye.x - Math.clamp(eye.x, TiledMesh.tileX(tile), TiledMesh.tileX(tile) + TiledMesh.SIDE);
+        double z = eye.z - Math.clamp(eye.z, TiledMesh.tileZ(tile), TiledMesh.tileZ(tile) + TiledMesh.SIDE);
+        return Math.hypot(x, z) > Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 + 8;
     }
 
     /** Un edificio a grandes rasgos. Los postes no se ven desde tan lejos; sus cables, si. */
@@ -228,12 +246,14 @@ final class FarLand implements AutoCloseable {
         RenderSystem.disableBlend();
         RenderSystem.setShaderColor(1, 1, 1, 1);
         mesh.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
-        RenderSystem.enableCull();
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        towers.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> isBeyond(tile, eye));
+        RenderSystem.enableCull();
     }
 
     @Override
     public void close() {
         mesh.close();
+        towers.close();
     }
 }

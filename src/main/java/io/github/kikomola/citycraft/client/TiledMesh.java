@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.IntPredicate;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -86,14 +87,20 @@ final class TiledMesh implements AutoCloseable {
     }
 
     void draw(Matrix4f modelView, Matrix4f projection) {
+        draw(modelView, projection, tile -> true);
+    }
+
+    /** @param wanted que losetas se dibujan */
+    void draw(Matrix4f modelView, Matrix4f projection, IntPredicate wanted) {
         Iterator<Integer> next = dirty.iterator();
         for (int i = 0; i < PER_FRAME && next.hasNext(); i++) {
             int tile = next.next();
             next.remove();
             rebuild(tile);
         }
-        for (VertexBuffer tile : tiles) {
-            if (tile != null) {
+        for (int i = 0; i < tiles.length; i++) {
+            VertexBuffer tile = tiles[i];
+            if (tile != null && wanted.test(i)) {
                 tile.bind();
                 tile.drawWithShader(modelView, projection, GameRenderer.getPositionColorShader());
             }
