@@ -122,8 +122,8 @@ publicada la 0.1.0.
   demanda. El impuesto es el del comercio, para no llenar el presupuesto de barras.
 - La diferencia tiene que notarse al jugar: el ocio deja más y molesta; la cultura deja menos y mejora el barrio. Varios
   juntos no suman, o una calle de bares hundiría todo a su alrededor.
-- Hay un pintor por clase (`Homes`, `Flats`, `Shops`, `Stores`, `Venues`, `Resorts`, `Galleries`, `Museums`, `Commons`) sobre
-  `Plan`, que tiene las piezas comunes: fachadas, tejados, terrazas y jardines.
+- Hay un pintor por clase (`Homes`, `Flats`, `Shops`, `Stores`, `Venues`, `Resorts`, `Galleries`, `Museums`, `Commons`)
+  sobre `Plan`, que tiene las piezas comunes: fachadas, tejados, terrazas y jardines.
 - `Silhouette` saca la versión lejana de los propios bloques. Un diseño nuevo no hay que dibujarlo dos veces.
 - `DesignTest` pinta todas las formas con los bloques del juego: que quepan en su solar, que no haya dos iguales y que no
   pasen de 96 de alto.

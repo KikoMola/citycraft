@@ -2,8 +2,8 @@
 
 ## 0.2.0
 
-- 120 edificios nuevos: cinco por nivel en cada densidad de vivienda, de comercio, de ocio y de cultura. En la vivienda y
-  el comercio se suman a los que ya había, y una casa que sube de nivel ya no es la misma con más adornos.
+- 120 edificios nuevos: cinco por nivel en cada densidad de vivienda, de comercio, de ocio y de cultura. En la vivienda
+  y el comercio se suman a los que ya había, y una casa que sube de nivel ya no es la misma con más adornos.
 - Zonas de ocio, de baja y de alta densidad: bares, recreativos, cines, casinos, hoteles. Pagan un 35 % más de impuestos
   que una tienda, pero hacen ruido y bajan el valor del suelo de lo que tienen pegado.
 - Zonas de cultura, de baja y de alta densidad: librerías, galerías, teatros, museos. Pagan un 30 % menos y mejoran el
