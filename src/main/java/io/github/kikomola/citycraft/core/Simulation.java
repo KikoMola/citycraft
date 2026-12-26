@@ -81,8 +81,60 @@ public final class Simulation {
 
     private City turn(City city) {
         look(city);
-        City next = books(grade(grow(learn(collect(Fires.turn(live(city), coverage))))));
+        City next = store(books(specialise(grade(grow(learn(collect(Fires.turn(live(city), coverage))))))));
         return Calendar.turns(city.step()) % TRAFFIC_TURNS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
+    }
+
+    /** Mete y saca de los almacenes lo del turno. */
+    private City store(City city) {
+        look(city);
+        return city.with(Trade.of(city, coverage).turn(city.industry()));
+    }
+
+    /** De cada cuanto se cambia una fabrica por otra de lo que toca en su barrio. */
+    private static final int REFIT = 4;
+
+    /**
+     * Lo que toca levantar en un solar industrial: lo de la especialidad de su barrio. Encima de un yacimiento se saca lo que
+     * hay, hasta que las fabricas de la rama tienen bastante con lo que no se exporta; a partir de ahi, mas fabricas.
+     */
+    private Building specialised(City city, Trade trade, Building building) {
+        Branch branch = city.districts().in(building).branch();
+        if (branch == null || !city.budget().reached(branch.from)) {
+            return building.kind() == BuildingKind.FACTORY ? building : building.as(BuildingKind.FACTORY);
+        }
+        boolean rich = branch.resource != null && terrain.deposit(branch.resource, building) >= Resource.LEAST;
+        boolean digs = false;
+        if (rich) {
+            long spare = (long) trade.digging(branch) * (100 - city.industry().plan(branch.raw())) / 100;
+            int plants = trade.plants(branch);
+            boolean already = building.kind().branch() == branch;
+            // Lo que ya esta en marcha solo cambia si la cosa esta muy descompensada.
+            digs = already ? building.kind().extracts() ? spare <= plants * 1.6 + 2_500 : spare < plants * 0.5 : spare <= plants;
+        }
+        BuildingKind kind = BuildingKind.of(branch, digs);
+        return building.kind() == kind ? building : building.as(kind);
+    }
+
+    /** Las fabricas que ya habia se van pasando a la especialidad de su barrio, una de vez en cuando. */
+    private City specialise(City city) {
+        if (Calendar.turns(city.step()) % REFIT != 0) {
+            return city;
+        }
+        look(city);
+        List<Building> factories = city.utilities().buildings().stream().filter(building -> building.kind().zone == Zone.INDUSTRY && !building.abandoned() && !city.fires().containsKey(building.key()))
+                .sorted(Comparator.comparingLong(building -> Noise.hash(city.step(), building.key(), 77))).toList();
+        if (factories.stream().noneMatch(building -> building.kind().branch() != city.districts().in(building).branch() || building.kind().branch() != null)) {
+            return city;
+        }
+        Trade trade = Trade.of(city, coverage);
+        for (Building building : factories) {
+            Building now = specialised(city, trade, building);
+            if (now != building) {
+                return city.with(city.utilities().replace(List.of(now), List.of()), city.life(), city.population());
+            }
+        }
+        return city;
     }
 
     /** Cobra y paga lo del turno. */
@@ -160,6 +212,7 @@ public final class Simulation {
         Demand demand = Demand.of(city, coverage);
         List<Building> built = new ArrayList<>();
         Utilities now = city.utilities();
+        Trade trade = Trade.of(city, coverage);
         for (Zone.Group group : Zone.Group.values()) {
             long roll = Noise.hash(city.step(), group.ordinal(), 17);
             int chance = demand.of(group) * GROWTH / 100;
@@ -180,6 +233,9 @@ public final class Simulation {
                         best = liking;
                         building = other;
                     }
+                }
+                if (group == Zone.Group.INDUSTRY) {
+                    building = specialised(city, trade, building);
                 }
                 built.add(building);
                 now = now.with(building);

@@ -43,6 +43,8 @@ public final class Coverage {
     /** Los que pueden atender los que funcionan, si no es lo de siempre. */
     private final Map<Integer, Integer> most = new HashMap<>();
     private final Set<Service> needed;
+    /** Los edificios parados por falta de luz o de agua. */
+    private final Set<Integer> stopped = new HashSet<>();
 
     private Coverage(Set<Service> needed) {
         this.needed = needed;
@@ -54,6 +56,11 @@ public final class Coverage {
     /** @param needed los que ya se echan en falta en una ciudad de ese tamano */
     static Coverage of(RoadNetwork network, Utilities utilities, PowerStatus power, WaterStatus water, Set<Integer> full, Set<Service> needed) {
         Coverage coverage = new Coverage(needed);
+        for (Building building : utilities.buildings()) {
+            if (building.load() > 0 && !power.served().contains(building.key()) || building.water() > 0 && !water.served().contains(building.key())) {
+                coverage.stopped.add(building.key());
+            }
+        }
         Map<Building, Set<Integer>> doors = new HashMap<>();
         for (Service service : Service.values()) {
             Reach reach = coverage.reaches.get(service);
@@ -94,6 +101,11 @@ public final class Coverage {
             }
         }
         return coverage;
+    }
+
+    /** Si un edificio tiene la luz y el agua que necesita. */
+    public boolean works(Building building) {
+        return !stopped.contains(building.key());
     }
 
     /** Las esquinas de las calles a las que da un edificio, siempre en el mismo orden. */

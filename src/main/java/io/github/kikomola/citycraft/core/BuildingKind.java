@@ -1,5 +1,7 @@
 package io.github.kikomola.citycraft.core;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 import javax.annotation.Nullable;
@@ -72,7 +74,55 @@ public enum BuildingKind {
     ARCH(3, 2, 14_000, 50, 15, 0, Service.LEISURE, 500, 22, Milestone.BIG_CITY),
     CASTLE(4, 3, 26_000, 110, 20, 4, Service.LEISURE, 1_200, 34, Milestone.CAPITAL),
     COLOSSUS(3, 3, 60_000, 180, 60, 0, Service.LEISURE, 2_500, 60, Milestone.METROPOLIS),
-    OFFICE(2, 2, Zone.OFFICES, 40, 5, 14);
+    OFFICE(2, 2, Zone.OFFICES, 40, 5, 14),
+    // La industria especializada: lo que saca del terreno y lo que transforma. Crecen en las zonas industriales de su barrio
+    LOGGING_CAMP(Branch.LOGGING, true, 25, 6), SAWMILL(Branch.LOGGING, false, 45, 10),
+    FARM(Branch.FARMING, true, 15, 45), GRAIN_MILL(Branch.FARMING, false, 40, 20),
+    FISHERY(Branch.FISHING, true, 25, 15), FISH_PLANT(Branch.FISHING, false, 55, 30),
+    MINE(Branch.MINING, true, 90, 25), ORE_PLANT(Branch.MINING, false, 95, 35),
+    QUARRY(Branch.QUARRYING, true, 70, 25), CEMENT_WORKS(Branch.QUARRYING, false, 90, 40),
+    OIL_FIELD(Branch.OIL, true, 80, 15), REFINERY(Branch.OIL, false, 120, 45),
+    STEELWORKS(Branch.METAL, false, 150, 40), CHEMICAL_PLANT(Branch.CHEMICAL, false, 120, 50), MACHINE_WORKS(Branch.MACHINERY, false, 110, 25),
+    FOOD_FACTORY(Branch.FOOD, false, 65, 40), PAPER_MILL(Branch.PAPER, false, 75, 50),
+    // Los almacenes de todo, y uno para cada mercancia
+    WAREHOUSE_SMALL(2, 2, 2_500, 20, 5, 0, 400, null, Milestone.VILLAGE), WAREHOUSE(3, 3, 6_500, 48, 12, 0, 1_200, null, Milestone.TOWN),
+    WAREHOUSE_LARGE(4, 4, 14_000, 100, 25, 0, 3_000, null, Milestone.CITY),
+    DEPOT_LOGS(2, 2, 2200, 18, 5, 0, 1_000, Good.LOGS, Milestone.VILLAGE),
+    DEPOT_CROPS(2, 2, 2600, 20, 5, 0, 1_000, Good.CROPS, Milestone.VILLAGE),
+    DEPOT_FISH(2, 2, 3200, 34, 30, 0, 1_000, Good.FISH, Milestone.VILLAGE),
+    DEPOT_ORE(2, 2, 2400, 18, 5, 0, 1_000, Good.ORE, Milestone.TOWN),
+    DEPOT_STONE(2, 2, 2000, 16, 5, 0, 1_000, Good.STONE, Milestone.TOWN),
+    DEPOT_CRUDE(2, 2, 4200, 36, 15, 0, 1_000, Good.CRUDE, Milestone.CITY),
+    DEPOT_PLANKS(2, 2, 2800, 22, 5, 0, 1_000, Good.PLANKS, Milestone.VILLAGE),
+    DEPOT_FIREWOOD(2, 2, 2200, 18, 5, 0, 1_000, Good.FIREWOOD, Milestone.VILLAGE),
+    DEPOT_FLOUR(2, 2, 3000, 24, 8, 0, 1_000, Good.FLOUR, Milestone.VILLAGE),
+    DEPOT_CLOTH(2, 2, 3000, 24, 8, 0, 1_000, Good.CLOTH, Milestone.VILLAGE),
+    DEPOT_FROZEN(2, 2, 4200, 44, 45, 0, 1_000, Good.FROZEN, Milestone.VILLAGE),
+    DEPOT_FISHMEAL(2, 2, 2800, 22, 5, 0, 1_000, Good.FISHMEAL, Milestone.VILLAGE),
+    DEPOT_COAL(2, 2, 2400, 18, 5, 0, 1_000, Good.COAL, Milestone.TOWN),
+    DEPOT_COPPER(2, 2, 3200, 24, 5, 0, 1_000, Good.COPPER, Milestone.TOWN),
+    DEPOT_CONCRETE(2, 2, 2600, 20, 8, 0, 1_000, Good.CONCRETE, Milestone.TOWN),
+    DEPOT_GLASS(2, 2, 3000, 24, 8, 0, 1_000, Good.GLASS, Milestone.TOWN),
+    DEPOT_PETROL(2, 2, 4600, 40, 15, 0, 1_000, Good.PETROL, Milestone.CITY),
+    DEPOT_DIESEL(2, 2, 4600, 40, 15, 0, 1_000, Good.DIESEL, Milestone.CITY),
+    DEPOT_STEEL(2, 2, 3600, 28, 8, 0, 1_000, Good.STEEL, Milestone.CITY),
+    DEPOT_CANS(2, 2, 3400, 26, 8, 0, 1_000, Good.CANS, Milestone.CITY),
+    DEPOT_PLASTIC(2, 2, 3400, 26, 8, 0, 1_000, Good.PLASTIC, Milestone.BIG_CITY),
+    DEPOT_FERTILIZER(2, 2, 3400, 26, 8, 0, 1_000, Good.FERTILIZER, Milestone.BIG_CITY),
+    DEPOT_MACHINES(2, 2, 5200, 40, 12, 0, 1_000, Good.MACHINES, Milestone.BIG_CITY),
+    DEPOT_VEHICLES(2, 2, 5200, 40, 12, 0, 1_000, Good.VEHICLES, Milestone.BIG_CITY),
+    DEPOT_BREAD(2, 2, 3200, 28, 10, 0, 1_000, Good.BREAD, Milestone.TOWN),
+    DEPOT_CANNED(2, 2, 3400, 26, 8, 0, 1_000, Good.CANNED, Milestone.TOWN),
+    DEPOT_MEALS(2, 2, 4200, 42, 40, 0, 1_000, Good.MEALS, Milestone.TOWN),
+    DEPOT_PAPER(2, 2, 3000, 24, 8, 0, 1_000, Good.PAPER, Milestone.TOWN),
+    DEPOT_FURNITURE(2, 2, 3600, 28, 8, 0, 1_000, Good.FURNITURE, Milestone.TOWN),
+    // Las tiendas que venden lo que se fabrica
+    GROCERY(3, 2, 7_000, 60, 45, 10, 1_500, Milestone.VILLAGE, Good.BREAD, Good.FROZEN, Good.CANNED, Good.MEALS, Good.CROPS),
+    BUILDERS_YARD(3, 2, 6_000, 50, 20, 4, 1_500, Milestone.VILLAGE, Good.PLANKS, Good.FIREWOOD, Good.CONCRETE, Good.GLASS),
+    HOME_STORE(3, 2, 8_000, 65, 35, 4, 1_500, Milestone.TOWN, Good.FURNITURE, Good.CLOTH, Good.PAPER),
+    GAS_STATION(2, 2, 5_500, 45, 25, 4, 1_500, Milestone.CITY, Good.PETROL, Good.DIESEL),
+    GARDEN_CENTRE(3, 2, 6_000, 50, 20, 15, 1_500, Milestone.BIG_CITY, Good.FERTILIZER, Good.CROPS, Good.FIREWOOD),
+    DEALERSHIP(3, 3, 14_000, 110, 60, 6, 2_500, Milestone.BIG_CITY, Good.VEHICLES, Good.MACHINES);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -109,21 +159,45 @@ public enum BuildingKind {
     public final int reach;
     /** Lo que tiene que haber llegado a ser la ciudad para que se pueda construir. */
     public final Milestone from;
+    /** Las unidades que guarda, y de que, o {@code null} si es de todo. */
+    public final int holds;
+    @Nullable
+    public final Good only;
+    /** Lo que vende. */
+    public final List<Good> sells;
+    @Nullable
+    private final Branch branch;
+    private final boolean extracts;
 
     BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water) {
-        this(width, depth, cost, upkeep, site, load, flow, water, null, 0, null, 0, 0, Milestone.HAMLET);
+        this(width, depth, cost, upkeep, site, load, flow, water, null, 0, null, 0, 0, Milestone.HAMLET, 0, null, List.of(), null, false);
     }
 
     BuildingKind(int width, int depth, Zone zone, int load, int water, int room) {
-        this(width, depth, 0, 0, Site.ZONE, load, 0, water, zone, room, null, 0, 0, Milestone.HAMLET);
+        this(width, depth, 0, 0, Site.ZONE, load, 0, water, zone, room, null, 0, 0, Milestone.HAMLET, 0, null, List.of(), null, false);
     }
 
     BuildingKind(int width, int depth, int cost, int upkeep, int load, int water, Service service, int serves, int reach, Milestone from) {
-        this(width, depth, cost, upkeep, Site.STREET, load, 0, water, null, 0, service, serves, reach, from);
+        this(width, depth, cost, upkeep, Site.STREET, load, 0, water, null, 0, service, serves, reach, from, 0, null, List.of(), null, false);
+    }
+
+    /** Una industria especializada: ocupa y emplea lo mismo que una fabrica. */
+    BuildingKind(Branch branch, boolean extracts, int load, int water) {
+        this(3, 2, 0, 0, Site.ZONE, load, 0, water, Zone.INDUSTRY, 20, null, 0, 0, Milestone.HAMLET, 0, null, List.of(), branch, extracts);
+    }
+
+    /** Un almacen. */
+    BuildingKind(int width, int depth, int cost, int upkeep, int load, int water, int holds, @Nullable Good only, Milestone from) {
+        this(width, depth, cost, upkeep, Site.STREET, load, 0, water, null, 0, null, 0, 0, from, holds, only, List.of(), null, false);
+    }
+
+    /** Una tienda de mercancias. */
+    BuildingKind(int width, int depth, int cost, int upkeep, int load, int water, int serves, Milestone from, Good... sells) {
+        this(width, depth, cost, upkeep, Site.STREET, load, 0, water, null, 0, null, serves, 0, from, 0, null, List.of(sells), null, false);
     }
 
     BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water, @Nullable Zone zone, int room,
-                 @Nullable Service service, int serves, int reach, Milestone from) {
+                 @Nullable Service service, int serves, int reach, Milestone from, int holds, @Nullable Good only, List<Good> sells, @Nullable Branch branch, boolean extracts) {
         this.width = width;
         this.depth = depth;
         this.cost = cost;
@@ -138,6 +212,32 @@ public enum BuildingKind {
         this.serves = serves;
         this.reach = reach;
         this.from = from;
+        this.holds = holds;
+        this.only = only;
+        this.sells = sells;
+        this.branch = branch;
+        this.extracts = extracts;
+    }
+
+    /** La especialidad a la que se dedica, o {@code null}. */
+    @Nullable
+    public Branch branch() {
+        return branch;
+    }
+
+    /** Si saca algo del terreno. */
+    public boolean extracts() {
+        return extracts;
+    }
+
+    /** Si guarda o vende mercancias. */
+    public boolean isTrade() {
+        return holds > 0 || !sells.isEmpty();
+    }
+
+    /** El edificio de una especialidad. */
+    public static BuildingKind of(Branch branch, boolean extracts) {
+        return Arrays.stream(values()).filter(kind -> kind.branch == branch && kind.extracts == extracts).findFirst().orElseThrow();
     }
 
     public String id() {
@@ -183,6 +283,19 @@ public enum BuildingKind {
             case LANDFILL -> 45;
             case INCINERATOR -> 60;
             case CREMATORIUM -> 12;
+            case FARM -> 4;
+            case LOGGING_CAMP, FISHERY -> 6;
+            case GRAIN_MILL -> 8;
+            case FOOD_FACTORY -> 12;
+            case SAWMILL -> 14;
+            case FISH_PLANT -> 16;
+            case PAPER_MILL -> 26;
+            case MACHINE_WORKS -> 28;
+            case QUARRY, CEMENT_WORKS -> 38;
+            case MINE, ORE_PLANT -> 42;
+            case OIL_FIELD -> 45;
+            case CHEMICAL_PLANT -> 54;
+            case STEELWORKS, REFINERY -> 60;
             default -> 0;
         };
     }

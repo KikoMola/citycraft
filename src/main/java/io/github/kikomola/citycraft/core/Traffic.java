@@ -22,6 +22,8 @@ public final class Traffic {
     private static final int ABROAD = 15;
     /** Camiones al dia por cada cien empleos de una fabrica. */
     private static final int FREIGHT = 40;
+    /** A cuantos sitios, como mucho, se reparten los camiones que no salen de la ciudad. */
+    private static final int HUBS = 6;
     /** Entre cuantos sitios de trabajo se reparten todos los viajes, y a cuantos va cada vivienda. */
     private static final int PLACES = 10;
     private static final int CHOICES = 3;
@@ -153,6 +155,13 @@ public final class Traffic {
 
     // --- Reparto ---
 
+    /** Adonde van los camiones que no salen de la ciudad: a los almacenes y las tiendas de mercancias, o si no, a otras fabricas. */
+    private static List<Tree> hubs(City city, List<Building> jobs, Graph graph) {
+        List<Building> trade = city.utilities().buildings().stream().filter(building -> building.kind().isTrade()).toList();
+        return (trade.isEmpty() ? jobs.stream().filter(job -> job.kind().branch() != null && !job.kind().extracts()).toList() : trade).stream().filter(hub -> graph.access(hub) != null)
+                .sorted(Comparator.comparingLong(hub -> Noise.hash(hub.key(), 6, 9))).limit(HUBS).map(hub -> graph.tree(graph.access(hub))).toList();
+    }
+
     public static Traffic of(City city) {
         List<Building> homes = new ArrayList<>();
         List<Building> jobs = new ArrayList<>();
@@ -199,10 +208,19 @@ public final class Traffic {
                 total += graph.travel(trees.get(place), door, going, load);
             }
         }
+        Trade trade = Trade.of(city, Coverage.NONE);
+        List<Tree> hubs = trade == Trade.NONE ? List.of() : hubs(city, jobs, graph);
         for (Building job : jobs) {
             Road door = graph.access(job);
             if (job.kind().zone == Zone.INDUSTRY && door != null && outside != null) {
-                total += graph.travel(outside, door, (long) job.room() * FREIGHT, load);
+                long freight = (long) job.room() * FREIGHT;
+                Branch branch = job.kind().branch();
+                // Lo de una fabrica corriente entra y sale todo por la autopista; de una especializada, solo lo que no se queda.
+                long abroad = branch == null || hubs.isEmpty() ? freight : freight * trade.abroad(branch) / 100;
+                total += graph.travel(outside, door, abroad, load);
+                if (abroad < freight) {
+                    total += graph.travel(hubs.get((int) Math.floorMod(Noise.hash(job.key(), 2, 33), (long) hubs.size())), door, freight - abroad, load);
+                }
             }
         }
         Map<Integer, Integer> loads = new HashMap<>();

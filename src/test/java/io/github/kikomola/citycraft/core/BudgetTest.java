@@ -33,7 +33,7 @@ class BudgetTest {
     @Test
     void turnsAddUpToTheDay() {
         for (int loss : new int[] {0, 1, 29, 31, 1000, 1007}) {
-            Accounts accounts = new Accounts(0, 0, 0, 0, loss, 0, 0, 0, 0, 0, 0);
+            Accounts accounts = new Accounts(0, 0, 0, 0, loss, 0, 0, 0, 0, 0, 0, 0);
             long sum = 0;
             for (int turn = 1; turn <= Calendar.TURNS_PER_DAY; turn++) {
                 sum += accounts.now(turn);

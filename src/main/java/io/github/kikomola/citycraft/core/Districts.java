@@ -11,7 +11,7 @@ import java.util.TreeMap;
 public final class Districts {
     public static final Districts EMPTY = new Districts(Map.of(), Map.of());
     /** Los que caben: van numerados desde cero. */
-    public static final int MOST = 8;
+    public static final int MOST = 12;
     /** En lugar de un barrio, quitar el que haya. */
     public static final int NONE = 15;
     private static final int BITS = 4;

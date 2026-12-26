@@ -19,13 +19,16 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.citycraft.core.Budget;
 import io.github.kikomola.citycraft.core.BusLine;
+import io.github.kikomola.citycraft.core.Branch;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Districts;
+import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Grade;
+import io.github.kikomola.citycraft.core.Industry;
 import io.github.kikomola.citycraft.core.Life;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.MapKind;
@@ -124,11 +127,20 @@ public final class GameCodecs {
             numbers -> numbers.stream().collect(Collectors.toMap(packed -> packed >> 1, packed -> (packed & 1) != 0, (one, other) -> one)),
             stations -> stations.entrySet().stream().map(entry -> entry.getKey() << 1 | (entry.getValue() ? 1 : 0)).sorted().toList());
 
+    public static final Codec<Branch> BRANCH = byId(Branch.values(), Branch::id);
+    public static final Codec<Good> GOOD = byId(Good.values(), Good::id);
+    public static final Codec<Map<Good, Integer>> GOODS = Codec.unboundedMap(GOOD, Codec.INT);
+    public static final Codec<Industry> INDUSTRY = RecordCodecBuilder.create(i -> i.group(
+            GOODS.optionalFieldOf("plan", Map.of()).forGetter(Industry::plan),
+            GOODS.optionalFieldOf("stock", Map.of()).forGetter(Industry::stock)
+    ).apply(i, Industry::new));
+
     private static final Codec<District.Rule> RULE = byId(District.Rule.values(), District.Rule::id);
     public static final Codec<District> DISTRICT = RecordCodecBuilder.<District>create(i -> i.group(
             Codec.STRING.fieldOf("name").forGetter(District::name),
-            RULE.listOf().fieldOf("rules").forGetter(district -> district.rules().stream().sorted().toList())
-    ).apply(i, (name, rules) -> new District(name, Set.copyOf(rules)))).validate(district -> district.isValid() ? DataResult.success(district) : DataResult.error(() -> "Barrio no valido"));
+            RULE.listOf().fieldOf("rules").forGetter(district -> district.rules().stream().sorted().toList()),
+            BRANCH.optionalFieldOf("branch").forGetter(district -> Optional.ofNullable(district.branch()))
+    ).apply(i, (name, rules, branch) -> new District(name, Set.copyOf(rules), branch.orElse(null)))).validate(district -> district.isValid() ? DataResult.success(district) : DataResult.error(() -> "Barrio no valido"));
     /** Los barrios por su numero, que como clave tiene que ir en texto. */
     public static final Codec<Map<Integer, District>> DISTRICT_LIST = Codec.unboundedMap(Codec.STRING.comapFlatMap(GameCodecs::districtId, String::valueOf), DISTRICT);
     private static final Codec<Districts> DISTRICTS = RecordCodecBuilder.create(i -> i.group(
@@ -137,7 +149,7 @@ public final class GameCodecs {
     ).apply(i, Districts::of));
 
     private static DataResult<Integer> districtId(String text) {
-        return text.length() == 1 && text.charAt(0) >= '0' && text.charAt(0) < '0' + Districts.MOST ? DataResult.success(text.charAt(0) - '0')
+        return text.matches("\\d{1,2}") && Integer.parseInt(text) < Districts.MOST ? DataResult.success(Integer.parseInt(text))
                 : DataResult.error(() -> "Barrio desconocido: " + text);
     }
 
@@ -156,7 +168,8 @@ public final class GameCodecs {
             Codec.intRange(0, City.EDUCATED).optionalFieldOf("studies", 0).forGetter(City::studies),
             STATIONS.optionalFieldOf("stations", Map.of()).forGetter(City::stations),
             FILL.optionalFieldOf("fires", Map.of()).forGetter(City::fires),
-            DISTRICTS.optionalFieldOf("districts", Districts.EMPTY).forGetter(City::districts)
+            DISTRICTS.optionalFieldOf("districts", Districts.EMPTY).forGetter(City::districts),
+            INDUSTRY.optionalFieldOf("industry", Industry.NONE).forGetter(City::industry)
     ).apply(i, City::new));
 
     private GameCodecs() {

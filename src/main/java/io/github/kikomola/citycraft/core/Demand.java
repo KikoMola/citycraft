@@ -20,6 +20,8 @@ public record Demand(int homes, int shops, int industry, int leisure, int cultur
     private static final int RED = 30;
     private static final int SHOP_JOBS = 22;
     private static final int INDUSTRY_JOBS = 34;
+    /** Los que sostiene de mas una ciudad con industria especializada, que tambien vende fuera. */
+    private static final int SPECIAL_JOBS = 12;
     private static final int LEISURE_JOBS = 7;
     /** Los de cultura crecen con lo que se ha estudiado: estos sin nada, y estos mas si todos tienen carrera. */
     private static final int CULTURE_JOBS = 2;
@@ -40,6 +42,7 @@ public record Demand(int homes, int shops, int industry, int leisure, int cultur
         int leisureJobs = 0;
         int cultureJobs = 0;
         int officeJobs = 0;
+        boolean special = city.districts().all().values().stream().anyMatch(district -> district.branch() != null);
         for (Building building : city.utilities().buildings()) {
             Zone zone = building.kind().zone;
             if (zone != null && !building.abandoned()) {
@@ -61,7 +64,7 @@ public record Demand(int homes, int shops, int industry, int leisure, int cultur
                 - (int) Math.round(LACK * coverage.lack());
         int shops = missing(population * SHOP_JOBS / 100, shopJobs, mood(city, Zone.Group.SHOPS));
         // Donde hay oficinas hacen falta menos fabricas.
-        int industry = missing(Math.max(0, 12 + population * INDUSTRY_JOBS / 100 - officeJobs / 2), industryJobs, mood(city, Zone.Group.INDUSTRY));
+        int industry = missing(Math.max(0, 12 + population * (INDUSTRY_JOBS + (special ? SPECIAL_JOBS : 0)) / 100 - officeJobs / 2), industryJobs, mood(city, Zone.Group.INDUSTRY));
         int leisure = missing(population * LEISURE_JOBS / 100, leisureJobs, mood(city, Zone.Group.LEISURE));
         int culture = missing(population * (CULTURE_JOBS * City.EDUCATED + STUDIED_CULTURE * city.studies()) / (100 * City.EDUCATED), cultureJobs, mood(city, Zone.Group.CULTURE));
         int offices = missing(population * (OFFICE_JOBS * City.EDUCATED + STUDIED_OFFICES * city.studies()) / (100 * City.EDUCATED), officeJobs, mood(city, Zone.Group.OFFICES));
