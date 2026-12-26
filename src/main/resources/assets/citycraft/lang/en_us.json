@@ -353,5 +353,16 @@
   "citycraft.building.no_fire": "No firefighters nearby",
   "citycraft.building.fire": "It is on fire!",
   "citycraft.warning.fire": "Buildings on fire: %s (click to see)",
-  "citycraft.view.fire": "Firefighters"
+  "citycraft.view.fire": "Firefighters",
+  "citycraft.services.leisure": "Parks and leisure",
+  "citycraft.services.leisure.missing": "No park: %s",
+  "citycraft.services.leisure.all": "Everyone has one",
+  "citycraft.build.playground": "Playground",
+  "citycraft.build.playground.desc": "Slides and swings for one block.",
+  "citycraft.build.park": "Park",
+  "citycraft.build.park.desc": "Trees and a pond. The best thing for a district.",
+  "citycraft.build.sports": "Sports ground",
+  "citycraft.build.sports.desc": "Track, pitch and stand for half the city.",
+  "citycraft.building.no_leisure": "No park nearby",
+  "citycraft.view.leisure": "Parks and leisure"
 }

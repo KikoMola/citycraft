@@ -83,7 +83,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 2. **Más variedad.** Hecho. Dos o tres edificios distintos por zona y nivel.
 3. **Incendios y bomberos.** Hecho. Parque pequeño y central; sin ellos, el fuego puede pasar al edificio de al lado. Pocos
    incendios, y nunca en pueblos de menos de 200 vecinos.
-4. **Parques y ocio.** Parque infantil, parque grande y campo de deportes.
+4. **Parques y ocio.** Hecho. Parque infantil, parque grande y campo de deportes.
 5. **Noche, sol y sombras**, con lo que pidió el dueño:
    - Un día dura **30 segundos a velocidad x1** (antes, 2). El dinero y el crecimiento no pueden ir 15 veces más lentos:
      hay que separar su ritmo del calendario.

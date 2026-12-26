@@ -33,6 +33,15 @@ class LandTest {
         assertTrue(crowd > alone + 3, alone + " " + crowd);
     }
 
+    /** Un parque anima mas que un parque infantil, y los dos, algo. */
+    @Test
+    void parksRaiseIt() {
+        double alone = Land.of(with(HOME)).value(HOME);
+        double small = Land.of(with(HOME, new Building(BuildingKind.PLAYGROUND, 43, 40, 70))).value(HOME);
+        double big = Land.of(with(HOME, new Building(BuildingKind.PARK, 43, 40, 70))).value(HOME);
+        assertTrue(small > alone + 4 && big > small + 4, alone + " " + small + " " + big);
+    }
+
     @Test
     void dirtLowersItUpToADistance() {
         double clean = Land.of(with(HOME)).value(HOME);

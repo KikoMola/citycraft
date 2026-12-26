@@ -12,11 +12,12 @@ public enum Service {
     PRIMARY(Group.EDUCATION, true, 200, 3, 1, 0),
     SECONDARY(Group.EDUCATION, true, 300, 3, 1, 0),
     UNIVERSITY(Group.EDUCATION, true, 1_000, 3, 1, 0),
-    FIRE(Group.FIRE, false, 200, 4, 3, 0);
+    FIRE(Group.FIRE, false, 200, 4, 3, 0),
+    LEISURE(Group.LEISURE, true, 300, 7, 2, 0);
 
     /** Las pestanas en las que se agrupan sus edificios. */
     public enum Group {
-        GARBAGE, POLICE, HEALTH, EDUCATION, FIRE;
+        GARBAGE, POLICE, HEALTH, EDUCATION, FIRE, LEISURE;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);

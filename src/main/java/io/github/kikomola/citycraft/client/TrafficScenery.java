@@ -129,6 +129,7 @@ final class TrafficScenery implements AutoCloseable {
             case BURIAL -> Vehicle.HEARSE;
             case NURSERY, PRIMARY, SECONDARY, UNIVERSITY -> Vehicle.SCHOOL_BUS;
             case FIRE -> Vehicle.FIRE_ENGINE;
+            case LEISURE -> null;
         };
     }
 

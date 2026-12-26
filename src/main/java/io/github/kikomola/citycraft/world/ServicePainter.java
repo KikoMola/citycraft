@@ -40,6 +40,9 @@ public final class ServicePainter extends Lot {
             case UNIVERSITY -> painter.university();
             case FIRE_STATION -> painter.fireStation();
             case FIRE_HEADQUARTERS -> painter.fireHeadquarters();
+            case PLAYGROUND -> painter.playground();
+            case PARK -> painter.park(landscape.water().served().contains(building.key()));
+            case SPORTS -> painter.sports();
             default -> throw new IllegalArgumentException(building.kind().id());
         }
     }
@@ -615,6 +618,135 @@ public final class ServicePainter extends Lot {
             set(u, 0, 20, Blocks.ORANGE_CONCRETE);
         }
         flag(21, 1, 9);
+    }
+
+    /** Suelo de colores, tobogan, columpios y arenero. Mide 16 por 16. */
+    private void playground() {
+        box(0, -1, 0, 15, -1, 15, Blocks.GRASS_BLOCK);
+        box(2, -1, 2, 13, -1, 13, Blocks.ORANGE_TERRACOTTA);
+        box(3, -1, 8, 7, -1, 12, Blocks.LIGHT_BLUE_CONCRETE);
+        box(6, -1, 0, 9, -1, 2, Blocks.SMOOTH_STONE);
+        // Una torre con dos toboganes
+        box(4, 0, 3, 6, 2, 5, Blocks.AIR);
+        for (int u : new int[] {4, 6}) {
+            for (int v : new int[] {3, 5}) {
+                box(u, 0, v, u, 4, v, Blocks.STRIPPED_SPRUCE_WOOD);
+            }
+        }
+        box(4, 2, 3, 6, 2, 5, Blocks.OAK_PLANKS);
+        box(4, 5, 3, 6, 5, 5, Blocks.RED_CONCRETE);
+        set(5, 6, 4, Blocks.RED_CONCRETE);
+        for (int step = 0; step < 3; step++) {
+            set(7 + step, 2 - step, 4, Blocks.YELLOW_CONCRETE);
+        }
+        // Columpios
+        for (int u : new int[] {9, 13}) {
+            box(u, 0, 9, u, 3, 9, Blocks.IRON_BLOCK);
+        }
+        box(9, 4, 9, 13, 4, 9, Blocks.IRON_BLOCK);
+        for (int u : new int[] {10, 12}) {
+            set(u, 1, 9, Blocks.LIME_CONCRETE);
+            box(u, 2, 9, u, 3, 9, Blocks.IRON_BARS);
+        }
+        // Arenero
+        box(3, -1, 9, 6, -1, 12, Blocks.SAND);
+        rim(3, 0, 9, 6, 12, Blocks.OAK_SLAB);
+        set(4, 0, 10, Blocks.PURPLE_WOOL);
+        low(0, 1, 0, 15);
+        low(15, 1, 15, 15);
+        low(1, 15, 14, 15);
+        low(0, 0, 4, 0);
+        low(11, 0, 15, 0);
+        tree(12, 13, 3);
+    }
+
+    /** Un parque con su estanque, un templete, caminos y arboles. Mide 32 por 32. */
+    private void park(boolean running) {
+        box(0, -1, 0, 31, -1, 31, Blocks.GRASS_BLOCK);
+        box(15, -1, 0, 16, -1, 31, Blocks.GRAVEL);
+        box(0, -1, 15, 31, -1, 16, Blocks.GRAVEL);
+        for (int u = 0; u < width; u++) {
+            for (int v = 0; v < depth; v++) {
+                double away = Math.hypot(u - 15.5, v - 15.5);
+                if (away < 8.5 && away > 6.4) {
+                    set(u, -1, v, Blocks.GRAVEL);
+                } else if (away <= 6.4) {
+                    set(u, -1, v, away > 5.2 ? Blocks.STONE_BRICKS : running ? Blocks.WATER : Blocks.CRACKED_STONE_BRICKS);
+                    if (away <= 5.2) {
+                        set(u, -2, v, Blocks.PRISMARINE_BRICKS);
+                    }
+                }
+            }
+        }
+        round(15.5, -1, 15.5, 1.2, 1, Blocks.QUARTZ_BLOCK);
+        // El templete
+        round(25, -1, 7, 3.6, -1, Blocks.SMOOTH_STONE);
+        for (int u : new int[] {23, 27}) {
+            for (int v : new int[] {5, 9}) {
+                box(u, 0, v, u, 3, v, Blocks.QUARTZ_PILLAR);
+            }
+        }
+        round(25, 4, 7, 3.6, 4, Blocks.OXIDIZED_CUT_COPPER);
+        round(25, 5, 7, 2.2, 5, Blocks.OXIDIZED_CUT_COPPER);
+        set(25, 6, 7, Blocks.OXIDIZED_CUT_COPPER);
+        // Flores en franjas
+        for (int u = 4; u <= 11; u++) {
+            leaf(u, 0, 5, Blocks.FLOWERING_AZALEA_LEAVES);
+            leaf(u, 0, 26, Blocks.FLOWERING_AZALEA_LEAVES);
+        }
+        for (int[] at : new int[][] {{4, 9}, {9, 11}, {4, 21}, {9, 23}, {22, 22}, {27, 20}, {24, 27}, {28, 27}, {11, 28}, {20, 3}, {28, 13}, {3, 2}, {11, 2}, {20, 28}}) {
+            tree(at[0], at[1], 3 + mix(at[0], 1, at[1]) % 3);
+        }
+        // Bancos
+        for (int v : new int[] {10, 21}) {
+            box(13, 0, v, 13, 0, v + 1, Blocks.SPRUCE_SLAB);
+            box(18, 0, v, 18, 0, v + 1, Blocks.SPRUCE_SLAB);
+        }
+        for (int u = 0; u < width; u++) {
+            if (u < 14 || u > 17) {
+                leaf(u, 0, 0, Blocks.AZALEA_LEAVES);
+                leaf(u, 0, 31, Blocks.AZALEA_LEAVES);
+            }
+            if (u < 14 || u > 17) {
+                leaf(0, 0, u, Blocks.AZALEA_LEAVES);
+                leaf(31, 0, u, Blocks.AZALEA_LEAVES);
+            }
+        }
+    }
+
+    /** Un campo con su pista de atletismo, grada y focos. Mide 32 por 24. */
+    private void sports() {
+        box(0, -1, 0, 31, -1, 23, Blocks.SMOOTH_STONE);
+        box(2, -1, 6, 29, -1, 22, Blocks.RED_TERRACOTTA);
+        rim(3, -1, 7, 28, 21, Blocks.WHITE_CONCRETE);
+        for (int u = 5; u <= 26; u++) {
+            box(u, -1, 9, u, -1, 19, (u - 5) / 3 % 2 == 0 ? Blocks.GREEN_CONCRETE : Blocks.LIME_TERRACOTTA);
+        }
+        rim(5, -1, 9, 26, 19, Blocks.WHITE_CONCRETE);
+        box(15, -1, 9, 15, -1, 19, Blocks.WHITE_CONCRETE);
+        for (int u : new int[] {5, 26}) {
+            box(u, 0, 12, u, 2, 12, Blocks.WHITE_CONCRETE);
+            box(u, 0, 16, u, 2, 16, Blocks.WHITE_CONCRETE);
+            box(u, 2, 13, u, 2, 15, Blocks.WHITE_CONCRETE);
+        }
+        // La grada, con asientos de colores y techo
+        for (int row = 0; row < 4; row++) {
+            box(5, 0, 4 - row, 26, row, 4 - row, Blocks.LIGHT_GRAY_CONCRETE);
+            for (int u = 5; u <= 26; u++) {
+                set(u, row, 4 - row, u / 4 % 2 == 0 ? Blocks.BLUE_CONCRETE : Blocks.LIGHT_BLUE_CONCRETE);
+            }
+        }
+        for (int u : new int[] {5, 12, 19, 26}) {
+            box(u, 0, 0, u, 7, 0, Blocks.IRON_BLOCK);
+        }
+        box(4, 8, 0, 27, 8, 4, Blocks.WHITE_CONCRETE);
+        // Focos
+        for (int u : new int[] {1, 30}) {
+            for (int v : new int[] {6, 22}) {
+                box(u, 0, v, u, 10, v, Blocks.IRON_BARS);
+                box(u, 11, v, u, 12, v, Blocks.SEA_LANTERN);
+            }
+        }
     }
 
     private void wall(int u, int v) {

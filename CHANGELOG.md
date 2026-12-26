@@ -72,4 +72,5 @@
 - Tres edificios distintos en cada zona, y cada uno cambia con el nivel.
 - Incendios, pocos y solo desde los 200 vecinos, y bomberos: parque pequeño y central (300 vecinos). Con ellos cerca, el
   fuego se apaga sin daños; sin ellos se pierde el edificio y puede arder el de al lado. El aviso lleva la cámara al fuego.
+- Parque infantil, parque con estanque y campo de deportes (300 vecinos), que suben el valor de los barrios.
 - Logo del mod.

@@ -35,7 +35,8 @@ public final class UtilityTool {
         CLINIC(BuildingKind.CLINIC), HEALTH_CENTRE(BuildingKind.HEALTH_CENTRE), HOSPITAL(BuildingKind.HOSPITAL),
         CEMETERY(BuildingKind.CEMETERY), CREMATORIUM(BuildingKind.CREMATORIUM),
         NURSERY(BuildingKind.NURSERY), PRIMARY_SCHOOL(BuildingKind.PRIMARY_SCHOOL), SECONDARY_SCHOOL(BuildingKind.SECONDARY_SCHOOL), UNIVERSITY(BuildingKind.UNIVERSITY),
-        FIRE_STATION(BuildingKind.FIRE_STATION), FIRE_HEADQUARTERS(BuildingKind.FIRE_HEADQUARTERS);
+        FIRE_STATION(BuildingKind.FIRE_STATION), FIRE_HEADQUARTERS(BuildingKind.FIRE_HEADQUARTERS),
+        PLAYGROUND(BuildingKind.PLAYGROUND), PARK(BuildingKind.PARK), SPORTS(BuildingKind.SPORTS);
 
         public final Tool tool;
         @Nullable
