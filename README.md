@@ -18,6 +18,7 @@ mover a la gente en coche, en autobús y en tranvía, y hacerla crecer de aldea 
 | Girar e inclinar | Arrastrar con el botón central; Q y E solo giran |
 | Mirar al norte | N o la brújula |
 | Trazar carreteras | R, y arrastrar o hacer dos clics; C cambia entre recta y ángulo, y V pasa por encima de otras |
+| Rotondas | R y la segunda pestaña, y un clic en el campo o sobre un cruce |
 | Marcar zonas | Z, y arrastrar junto a una calle |
 | Barrios | Z y la segunda pestaña; se pintan arrastrando |
 | Electricidad | P, y clic para las centrales; el tendido se traza como las carreteras |

@@ -32,7 +32,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     private static final int MAX_LENGTH = 2 * Grid.SIZE;
 
     public enum Problem {
-        OUTSIDE, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY;
+        OUTSIDE, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY, WATER;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -72,6 +72,16 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
                 levels.put(node, network.hasNode(node) ? network.level(node) : wanted(terrain, node));
             }
             problem = problem == null ? Problem.STEEP : problem;
+        }
+        // A una rotonda solo se llega por sus entradas, y no se pasa por dentro.
+        for (Roundabout ring : network.roundabouts()) {
+            for (int i = 0; i < path.size() && problem == null; i++) {
+                int node = path.get(i);
+                boolean end = i == 0 || i == path.size() - 1;
+                if (ring.surrounds(node & ~Road.UP) || ring.nodes().contains(node & ~Road.UP) && !(end && ring.ports().contains(node))) {
+                    problem = Problem.TOO_CLOSE;
+                }
+            }
         }
         List<Road> roads = new ArrayList<>();
         long cost = 0;

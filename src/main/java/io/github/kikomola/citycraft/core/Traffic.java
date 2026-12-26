@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  * por el camino mas corto. No se guarda: sale de lo construido y de los vecinos.
  */
 public final class Traffic {
-    public static final Traffic NONE = new Traffic(Map.of(), 0, 0, List.of(), Trams.NONE, List.of());
+    public static final Traffic NONE = new Traffic(Map.of(), 0, 0, List.of(), Trams.NONE, List.of(), RoadNetwork.EMPTY);
     /** Viajes al dia, de ida, por cada cien vecinos. */
     private static final int TRIPS = 60;
     /** De ellos, los que van fuera de la ciudad. */
@@ -26,6 +26,9 @@ public final class Traffic {
     private static final int PLACES = 10;
     private static final int CHOICES = 3;
 
+    /** Lo que deja pasar un semaforo, en tanto por ciento de lo que cabe en la calle. Una rotonda no quita nada. */
+    private static final int LIGHTS = 75;
+
     /** Viajes al dia de cada sentido de cada tramo. */
     private final Map<Integer, Integer> loads;
     private final int trips;
@@ -33,6 +36,7 @@ public final class Traffic {
     private final List<Line> lines;
     private final Trams trams;
     private final List<Integer> tramRiders;
+    private final RoadNetwork network;
 
     /** Un sentido de un tramo. */
     public record Leg(Road road, boolean forward) {
@@ -64,13 +68,14 @@ public final class Traffic {
     public record Line(@Nullable Route route, int riders) {
     }
 
-    private Traffic(Map<Integer, Integer> loads, int trips, int jam, List<Line> lines, Trams trams, List<Integer> tramRiders) {
+    private Traffic(Map<Integer, Integer> loads, int trips, int jam, List<Line> lines, Trams trams, List<Integer> tramRiders, RoadNetwork network) {
         this.loads = loads;
         this.trips = trips;
         this.jam = jam;
         this.lines = lines;
         this.trams = trams;
         this.tramRiders = tramRiders;
+        this.network = network;
     }
 
     public Trams trams() {
@@ -115,6 +120,9 @@ public final class Traffic {
     /** Lo lleno que va un sentido: 1 es todo lo que cabe. */
     public double fullness(Road road, boolean forward) {
         int capacity = road.type().capacity(forward != road.reversed());
+        if (network.hasLights(forward ? road.end() : road.start())) {
+            capacity = capacity * LIGHTS / 100;
+        }
         return capacity == 0 ? 0 : (double) load(road, forward) / capacity;
     }
 
@@ -211,8 +219,8 @@ public final class Traffic {
         for (int i = routes.size(); i < riders.length; i++) {
             aboard.add((int) (riders[i] / 100));
         }
-        Traffic traffic = new Traffic(loads, (int) (total / 100), 0, lines, trams, aboard);
-        return new Traffic(loads, traffic.trips, traffic.countJam(graph), lines, trams, aboard);
+        Traffic traffic = new Traffic(loads, (int) (total / 100), 0, lines, trams, aboard, city.roads());
+        return new Traffic(loads, traffic.trips, traffic.countJam(graph), lines, trams, aboard, city.roads());
     }
 
     /** De cada cien, los que cogen el autobus si les va bien, y los que suma que vaya siempre por su carril. */

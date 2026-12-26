@@ -4,6 +4,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadNetwork;
+import io.github.kikomola.citycraft.core.Roundabout;
 import net.minecraft.world.phys.Vec3;
 
 /** Algo que va por la red, de la mitad de un tramo a la mitad del siguiente: asi las esquinas salen redondas. */
@@ -41,20 +42,34 @@ abstract class Mover {
         return forward ? road.end() : road.start();
     }
 
-    private static Vec3 way(Road road, boolean forward) {
+    private static Vec3 way(RoadNetwork network, Road road, boolean forward) {
+        Roundabout ring = network.roundabout(road);
+        if (ring != null) {
+            // La tangente, contra las agujas del reloj.
+            Vec3 out = outward(ring, road);
+            return new Vec3(out.z, 0, -out.x).scale(forward != road.reversed() ? 1 : -1);
+        }
         double sign = (forward ? 1 : -1) / road.length();
         return new Vec3((road.worldX(1) - road.worldX(0)) * sign, 0, (road.worldZ(1) - road.worldZ(0)) * sign);
     }
 
-    private static Vec3 middle(Road road, Vec3 way, double side) {
+    private static Vec3 outward(Roundabout ring, Road road) {
+        return new Vec3(road.worldX(0.5) - ring.centerX(), 0, road.worldZ(0.5) - ring.centerZ()).normalize();
+    }
+
+    private static Vec3 middle(RoadNetwork network, Road road, Vec3 way, double side) {
+        Roundabout ring = network.roundabout(road);
+        if (ring != null) {
+            return new Vec3(ring.centerX(), 0, ring.centerZ()).add(outward(ring, road).scale(ring.radius() + side));
+        }
         return new Vec3(road.worldX(0.5) - way.z * side, 0, road.worldZ(0.5) + way.x * side);
     }
 
     /** Calcula el recorrido hasta la mitad del siguiente tramo. */
     final void plan(RoadNetwork network) {
         choose(network);
-        Vec3 way = way(road, forward);
-        from = middle(road, way, side);
+        Vec3 way = way(network, road, forward);
+        from = middle(network, road, way, side);
         fromY = network.height(road, 0.5);
         bendY = network.level(node());
         if (next == null) {
@@ -62,8 +77,8 @@ abstract class Mover {
             bend = from.lerp(to, 0.5);
             toY = bendY;
         } else {
-            Vec3 onward = way(next, nextForward);
-            to = middle(next, onward, nextSide);
+            Vec3 onward = way(network, next, nextForward);
+            to = middle(network, next, onward, nextSide);
             toY = network.height(next, 0.5);
             double cross = way.x * onward.z - way.z * onward.x;
             double reach = Math.abs(cross) < 0.1 ? -1 : ((to.x - from.x) * onward.z - (to.z - from.z) * onward.x) / cross;

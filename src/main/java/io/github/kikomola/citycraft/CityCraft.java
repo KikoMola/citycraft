@@ -38,7 +38,7 @@ public class CityCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("15");
+        var registrar = event.registrar("16");
         registrar.playToClient(Payloads.Welcome.TYPE, Payloads.Welcome.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.Pulse.TYPE, Payloads.Pulse.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.RoadChange.TYPE, Payloads.RoadChange.CODEC, (message, context) -> clientReceiver.accept(message));
@@ -61,6 +61,7 @@ public class CityCraft {
         registrar.playToServer(Payloads.Wire.TYPE, Payloads.Wire.CODEC, GameEvents::handleWire);
         registrar.playToServer(Payloads.Pipe.TYPE, Payloads.Pipe.CODEC, GameEvents::handlePipe);
         registrar.playToServer(Payloads.Clear.TYPE, Payloads.Clear.CODEC, GameEvents::handleClear);
+        registrar.playToServer(Payloads.PlaceRoundabout.TYPE, Payloads.PlaceRoundabout.CODEC, GameEvents::handleRoundabout);
         registrar.playToServer(Payloads.Build.TYPE, Payloads.Build.CODEC, GameEvents::handleBuild);
         registrar.playToServer(Payloads.Demolish.TYPE, Payloads.Demolish.CODEC, GameEvents::handleDemolish);
         registrar.playToServer(Payloads.SetSpeed.TYPE, Payloads.SetSpeed.CODEC, GameEvents::handleSpeed);

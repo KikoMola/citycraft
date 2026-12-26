@@ -99,7 +99,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 1. **Objetivos de ciudad.** Hecho. Hitos por población que dan dinero y desbloquean edificios, en lugar de los límites
    sueltos de antes.
 2. **Barrios.** Hecho. Pintar una zona, ponerle nombre y darle tres o cuatro normas propias.
-3. **Rotondas y semáforos.** Las rotondas son **prefabricadas**: el dueño no quiere que se tracen, porque en bloques es
+3. **Rotondas y semáforos.** Hecho. Las rotondas son **prefabricadas**: el dueño no quiere que se tracen, porque en bloques es
    complicado. Un par de modelos listos para colocar. Los semáforos salen solos en los cruces grandes.
 4. **Sonido.** Tráfico, pájaros, obras y sirenas según lo que se tenga cerca, con sonidos de Minecraft y su volumen.
 5. **Equilibrio y primeros pasos.** Una guía corta para la primera ciudad y un repaso de la dificultad.
@@ -119,6 +119,18 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
   suciedad) y `Simulation.grow` (torres). Las torres que ya hay se quedan.
 - Se pintan con la herramienta de zonas, en su segunda pestaña (`client/DistrictTool`). El nombre se manda al dejar de
   escribir, y mientras se escribe las teclas no hacen nada más.
+
+## Decidido en las rotondas
+
+- **Prefabricadas**, como pidió el dueño: se colocan enteras y se demuelen enteras. Cada modelo es una clase de `RoadType`
+  con `ring` (a cuántas celdas del centro va su anillo). Para añadir otro del mismo tamaño: la clase, `WorksPainter.island`,
+  su color en `CityScreen.ringIcon` y los textos.
+- **`core/Roundabout`** no se guarda: `RoadNetwork` la reconoce por sus tramos. En la red es un octógono de un solo sentido;
+  la calzada, la pintura y los coches van en círculo (`Landscape.Mix`, `RoadMarks.round`, `Mover`).
+- **`core/RoundaboutDraft`** quita el cruce que queda dentro y se une a las calles que llegan a sus entradas. A una rotonda
+  solo se llega por ellas, y nada pasa por dentro ni por encima.
+- **Semáforos** (`RoadNetwork.hasLights`): donde a una avenida se le une otra calle. En `Traffic` quitan un cuarto de lo que
+  cabe al llegar; las rotondas, nada. Las luces son del cliente (`TrafficScenery.light`), con el reloj de los tranvías.
 
 ## Decidido en la fase 1
 

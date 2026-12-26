@@ -15,6 +15,7 @@ import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.Roundabout;
 import io.github.kikomola.citycraft.core.Trams;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -118,8 +119,45 @@ final class RoadMarks implements AutoCloseable {
         }
         for (Road road : city.landscape().network().roads()) {
             if (TiledMesh.tileAt(road.worldX(0), road.worldZ(0)) == tile) {
-                new Brush(out, city.landscape(), road).paint();
+                Roundabout ring = city.landscape().network().roundabout(road);
+                if (ring != null) {
+                    round(out, ring, road);
+                } else {
+                    new Brush(out, city.landscape(), road).paint();
+                }
             }
+        }
+    }
+
+    private static final int ARCS = 8;
+
+    /** Las lineas de un tramo de rotonda: los bordes, que se abren en las entradas, y la que separa los dos carriles. */
+    private void round(BufferBuilder out, Roundabout ring, Road road) {
+        double from = Math.atan2(road.worldZ(0) - ring.centerZ(), road.worldX(0) - ring.centerX());
+        double turn = Math.IEEEremainder(Math.atan2(road.worldZ(1) - ring.centerZ(), road.worldX(1) - ring.centerX()) - from, 2 * Math.PI);
+        for (int i = 0; i < ARCS; i++) {
+            double start = from + turn * i / ARCS;
+            double end = from + turn * (i + 1) / ARCS;
+            arc(out, ring, ring.inner() + 0.45, start, end);
+            double middle = (start + end) / 2;
+            double x = ring.centerX() + Math.cos(middle) * (ring.outer() + 0.8);
+            double z = ring.centerZ() + Math.sin(middle) * (ring.outer() + 0.8);
+            boolean open = city.landscape().column((int) Math.floor(x), (int) Math.floor(z)).paving() != Landscape.Paving.SIDEWALK;
+            // Donde llega una calle, trazos: hay que ceder el paso.
+            if (!open || i % 2 == 0) {
+                arc(out, ring, ring.outer() - 0.45, start, end);
+            }
+            if (ring.type().lanes().length > 1 && i >= 2 && i < 6) {
+                arc(out, ring, ring.radius(), start, end);
+            }
+        }
+    }
+
+    private void arc(BufferBuilder out, Roundabout ring, double radius, double from, double to) {
+        double middle = (from + to) / 2;
+        float y = (float) (city.landscape().standY(ring.centerX() + Math.cos(middle) * radius, ring.centerZ() + Math.sin(middle) * radius) + LIFT);
+        for (double[] corner : new double[][] {{from, -LINE}, {from, LINE}, {to, LINE}, {to, -LINE}}) {
+            out.addVertex((float) (ring.centerX() + Math.cos(corner[0]) * (radius + corner[1])), y, (float) (ring.centerZ() + Math.sin(corner[0]) * (radius + corner[1]))).setColor(WHITE);
         }
     }
 
@@ -242,6 +280,9 @@ final class RoadMarks implements AutoCloseable {
                     solid(0);
                     arrow(-1.5);
                     arrow(1.5);
+                }
+                case ROUNDABOUT_FLOWERS, ROUNDABOUT_OBELISK, ROUNDABOUT_FOUNTAIN, ROUNDABOUT_TREES -> {
+                    return; // van aparte, en circulo
                 }
                 case HIGHWAY -> {
                     for (int side = -1; side <= 1; side += 2) {

@@ -223,9 +223,21 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return draft.isValid() ? pay(draft.cost(), roads.with(draft.roads(), draft.levels()), utilities).withoutLostStations() : this;
     }
 
+    /** Coloca una rotonda alrededor de una celda. Devuelve la misma ciudad si no se puede. */
+    public City roundabout(Terrain terrain, RoadType type, int x, int z) {
+        if (type.ring == 0) {
+            return this;
+        }
+        RoundaboutDraft draft = RoundaboutDraft.of(terrain, this, type, x, z);
+        return draft.problem() != null ? this
+                : pay(draft.cost(), roads.without(draft.removed()).with(draft.roundabout().roads(), draft.levels()), utilities).withoutLostStations();
+    }
+
     /** Lo que se recupera al demoler un tramo: la mitad de lo que cuesta en tierra firme, y nada por una autopista. */
     public static long refund(Road road) {
-        return road.type() == RoadType.HIGHWAY ? 0 : road.type().cost / 2;
+        // Una rotonda se quita entera.
+        int count = road.type().ring > 0 ? new Roundabout(0, 0, road.type()).nodes().size() : 1;
+        return road.type() == RoadType.HIGHWAY ? 0 : (long) road.type().cost * count / 2;
     }
 
     /** Lo de fuera del mapa no se toca. */
@@ -236,8 +248,12 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     /** Demuele un tramo por su clave. Devuelve la misma ciudad si no hay nada o no se puede. */
     public City demolish(int key) {
         Road road = roads.road(key);
-        return road == null || !canDemolish(road) ? this
-                : pay(-refund(road), roads.without(List.of(key)), utilities).withoutLostStations();
+        if (road == null || !canDemolish(road)) {
+            return this;
+        }
+        Roundabout ring = roads.roundabout(road);
+        List<Integer> keys = ring == null ? List.of(key) : ring.roads().stream().map(Road::key).toList();
+        return pay(-refund(road), roads.without(keys), utilities).withoutLostStations();
     }
 
     /** Coloca un edificio con su esquina en una celda. Devuelve la misma ciudad si no se puede. */

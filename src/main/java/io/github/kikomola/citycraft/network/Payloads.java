@@ -322,6 +322,21 @@ public final class Payloads {
         }
     }
 
+    /** Cliente a servidor: colocar una rotonda. */
+    public record PlaceRoundabout(RoadType kind, int x, int z) implements CustomPacketPayload {
+        public static final Type<PlaceRoundabout> TYPE = new Type<>(CityCraft.id("place_roundabout"));
+        public static final StreamCodec<ByteBuf, PlaceRoundabout> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.ROAD_TYPE), PlaceRoundabout::kind,
+                ByteBufCodecs.VAR_INT, PlaceRoundabout::x,
+                ByteBufCodecs.VAR_INT, PlaceRoundabout::z,
+                PlaceRoundabout::new);
+
+        @Override
+        public Type<PlaceRoundabout> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: colocar un edificio. */
     public record Place(BuildingKind kind, int x, int z, int facing) implements CustomPacketPayload {
         public static final Type<Place> TYPE = new Type<>(CityCraft.id("place"));

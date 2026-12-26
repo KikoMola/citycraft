@@ -427,5 +427,14 @@
   "citycraft.district.clean": "Clean industry",
   "citycraft.district.clean.desc": "Factories pollute half as much and pay %s%% less",
   "citycraft.district.care": "Well kept",
-  "citycraft.district.care.desc": "Raises land value. Costs %s a day per building"
+  "citycraft.district.care.desc": "Raises land value. Costs %s a day per building",
+  "citycraft.road.roundabout_flowers": "Flower roundabout",
+  "citycraft.road.roundabout_flowers.desc": "Small, one lane",
+  "citycraft.road.roundabout_obelisk": "Obelisk roundabout",
+  "citycraft.road.roundabout_obelisk.desc": "Small, one lane",
+  "citycraft.road.roundabout_fountain": "Fountain roundabout",
+  "citycraft.road.roundabout_fountain.desc": "Large, two lanes",
+  "citycraft.road.roundabout_trees": "Grove roundabout",
+  "citycraft.road.roundabout_trees.desc": "Large, two lanes",
+  "citycraft.roundabouts": "Roundabouts"
 }

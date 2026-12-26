@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 
 import javax.annotation.Nullable;
 
@@ -59,6 +60,14 @@ final class TrafficScenery implements AutoCloseable {
     private static final double WALK = 1.6;
     /** Sitio que ocupa un coche en su carril, con su distancia. */
     private static final double GAP = 1.8;
+    /** Los segundos que aguanta parado un coche antes de quitarse: mas de lo que dura un semaforo. */
+    private static final double PATIENCE_STUCK = 14;
+    /** Lo que duran el verde, el ambar y el rojo para todos. */
+    private static final double GREEN = 6;
+    private static final double AMBER = 1.4;
+    private static final double CLEAR = 0.8;
+    /** Donde se para un coche, desde el borde del cruce. */
+    private static final double LINE = 3.2;
 
     private final ClientCity city;
     private final RandomSource random = RandomSource.create();
@@ -71,6 +80,8 @@ final class TrafficScenery implements AutoCloseable {
     @Nullable
     private CompletableFuture<Traffic> pending;
     private List<Way> ways = List.of();
+    /** Los cruces cercanos con semaforos. */
+    private int[] lit = {};
     /** Los vehiculos de los servicios que hay. */
     private List<Vehicle> duty = List.of();
     private double wantedCars;
@@ -232,6 +243,8 @@ final class TrafficScenery implements AutoCloseable {
             }
         }
         ways = near;
+        lit = city.city().roads().roads().stream().flatMapToInt(road -> IntStream.of(road.start(), road.end())).distinct()
+                .filter(node -> city.city().roads().hasLights(node) && Math.hypot(Grid.center(Road.nodeX(node)) - city.camera().x(), Grid.center(Road.nodeZ(node)) - city.camera().z()) < reach).toArray();
     }
 
     @Nullable
@@ -452,6 +465,7 @@ final class TrafficScenery implements AutoCloseable {
         }
         shelters(out, eye);
         platforms(out, eye);
+        lights(out, eye, false);
         buffers.endBatch(RenderType.debugQuads());
         ClientLevel level = Minecraft.getInstance().level;
         if (level != null && !walkers.isEmpty()) {
@@ -537,6 +551,7 @@ final class TrafficScenery implements AutoCloseable {
                 Vehicle.lights(out, car.position().subtract(eye), car.heading(), car.slope(), car.kind.length / 2, night, true);
             }
         }
+        lights(out, eye, true);
         for (List<Trams.Module> tram : trams) {
             for (int part = 0; part < tram.size(); part += tram.size() - 1) {
                 Trams.Module module = tram.get(part);
@@ -573,6 +588,100 @@ final class TrafficScenery implements AutoCloseable {
         }
     }
 
+    /** La luz que ve quien llega a un cruce por una calle: 0, verde; 1, ambar; 2, roja. Se turnan las que van en cada direccion. */
+    private int light(int node, Road road) {
+        double half = GREEN + AMBER + CLEAR;
+        double at = (tramClock + Math.floorMod(node * 31L, 97) / 97.0 * 2 * half) % (2 * half) - (road.direction() < 2 ? 0 : half);
+        return at < 0 || at >= GREEN + AMBER ? 2 : at < GREEN ? 0 : 1;
+    }
+
+    /** Lo que mide un cruce desde su centro para quien llega por una calle. */
+    private static double span(RoadNetwork network, int node, Road road) {
+        return network.at(node).stream().filter(other -> other.direction() != road.direction()).mapToDouble(other -> other.type().crossing() * (other.isDiagonal() != road.isDiagonal() ? 1.4 : 1)).max().orElse(4);
+    }
+
+    private static Vec3 way(Road road, boolean forward) {
+        double sign = (forward ? 1 : -1) / road.length();
+        return new Vec3((road.worldX(1) - road.worldX(0)) * sign, 0, (road.worldZ(1) - road.worldZ(0)) * sign);
+    }
+
+    /** Los bloques que le quedan a un coche hasta un semaforo que no esta en verde. En una calle ancha, el cruce empieza varios tramos antes. */
+    private double untilLight(Car car) {
+        RoadNetwork network = city.city().roads();
+        if (car.road.type().ring > 0) {
+            return Double.MAX_VALUE;
+        }
+        Vec3 way = way(car.road, car.forward);
+        Vec3 at = car.position();
+        Road road = car.road;
+        int node = car.node();
+        for (int hop = 0; hop < 3; hop++) {
+            if (network.hasLights(node)) {
+                double away = (Grid.center(Road.nodeX(node)) - at.x) * way.x + (Grid.center(Road.nodeZ(node)) - at.z) * way.z - span(network, node, road) - LINE - car.kind.length / 2;
+                int light = light(node, road);
+                return light == 0 || away < (light == 1 ? 4 : -0.8) ? Double.MAX_VALUE : Math.max(0, away);
+            }
+            Road before = road;
+            Road onward = network.at(node).stream().filter(other -> other.key() != before.key() && other.direction() == before.direction()).findFirst().orElse(null);
+            if (onward == null || network.isJunction(node)) {
+                break;
+            }
+            node = onward.start() == node ? onward.end() : onward.start();
+            road = onward;
+        }
+        return Double.MAX_VALUE;
+    }
+
+    /** Lo que le queda a quien va a entrar en una rotonda, si por ella viene alguien. */
+    private double untilRing(Car car, List<Car> all) {
+        if (car.next == null || car.next.type().ring == 0 || car.road.type().ring > 0) {
+            return Double.MAX_VALUE;
+        }
+        Vec3 port = new Vec3(Grid.center(Road.nodeX(car.node())), 0, Grid.center(Road.nodeZ(car.node())));
+        Vec3 way = way(car.road, car.forward);
+        double away = (port.x - car.position().x) * way.x + (port.z - car.position().z) * way.z - RoadType.ROUNDABOUT_FLOWERS.asphalt - car.kind.length / 2 - 0.5;
+        if (away < -0.8) {
+            return Double.MAX_VALUE;
+        }
+        for (Car other : all) {
+            if (other.road.type().ring > 0) {
+                double dx = port.x - other.position().x;
+                double dz = port.z - other.position().z;
+                if (Math.hypot(dx, dz) < 13 && other.heading().x * dx + other.heading().z * dz > -2) {
+                    return Math.max(0, away);
+                }
+            }
+        }
+        return Double.MAX_VALUE;
+    }
+
+    /** Los semaforos, en la acera de quien llega. @param night solo las luces, para cuando ya es de noche */
+    private void lights(VertexConsumer out, Vec3 eye, boolean night) {
+        RoadNetwork network = city.city().roads();
+        for (int node : lit) {
+            if (!network.hasLights(node) || !isSeen(Grid.center(Road.nodeX(node)), Grid.center(Road.nodeZ(node)), eye)) {
+                continue;
+            }
+            for (Road road : network.at(node)) {
+                boolean forward = road.end() == node;
+                if (!Traffic.allows(road, forward)) {
+                    continue;
+                }
+                Vec3 way = way(road, forward);
+                double back = span(network, node, road) + LINE - 0.4;
+                double side = road.type().sidewalk - 0.6;
+                double x = Grid.center(Road.nodeX(node)) - way.x * back - way.z * side;
+                double z = Grid.center(Road.nodeZ(node)) - way.z * back + way.x * side;
+                Vec3 at = new Vec3(x, city.landscape().standY(road, x, z), z).subtract(eye);
+                if (night) {
+                    Vehicle.trafficLamp(out, at, way, light(node, road));
+                } else {
+                    Vehicle.trafficLight(out, at, way, light(node, road));
+                }
+            }
+        }
+    }
+
     /** Mueve los coches sin que se suban unos a otros. */
     private void drive(double seconds, double pace) {
         Map<Long, List<Car>> lanes = new HashMap<>();
@@ -594,12 +703,13 @@ final class TrafficScenery implements AutoCloseable {
                         away = (1 - car.done) * car.length() + ahead.done * ahead.length();
                     }
                 }
-                car.drive(seconds, pace, !trams.isEmpty() && yields(car) ? 0 : ahead == null ? Double.MAX_VALUE : away - (car.kind.length + ahead.kind.length) / 2 - GAP);
+                double room = !trams.isEmpty() && yields(car) ? 0 : ahead == null ? Double.MAX_VALUE : away - (car.kind.length + ahead.kind.length) / 2 - GAP;
+                car.drive(seconds, pace, Math.min(room, Math.min(untilLight(car), untilRing(car, all))));
             }
         }
         RoadNetwork network = city.city().roads();
         buses.removeIf(bus -> !bus.isOn(network) || !bus.advance(network, bus.speed * seconds));
-        cars.removeIf(car -> car.stuck > 8 || !car.isOn(network) || !car.advance(network, car.speed * seconds));
+        cars.removeIf(car -> car.stuck > PATIENCE_STUCK || !car.isOn(network) || !car.advance(network, car.speed * seconds));
     }
 
     private static long lane(Road road, boolean forward, double side) {

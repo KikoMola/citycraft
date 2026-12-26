@@ -37,7 +37,9 @@ public enum RoadType {
     /** Una calle con una sola via de tranvia en medio. */
     STREET_TRAM(STREET, Extra.TRAM, 150, 0, 5, 0, 2, 9, 12),
     /** Una calle con una sola via a la derecha, segun se traza, y aparcamiento a la izquierda. */
-    STREET_TRAM_SIDE(STREET, Extra.TRAM_SIDE, 160, 0, 3, 3, 6, 9, 12);
+    STREET_TRAM_SIDE(STREET, Extra.TRAM_SIDE, 160, 0, 3, 3, 6, 9, 12),
+    /** Las rotondas prefabricadas: solo cambia lo que llevan en medio. Las grandes tienen dos carriles. */
+    ROUNDABOUT_FLOWERS(2, 1, 150), ROUNDABOUT_OBELISK(2, 1, 200), ROUNDABOUT_FOUNTAIN(3, 2, 300), ROUNDABOUT_TREES(3, 2, 250);
 
     /** Lo que puede llevar una carretera ademas de sus carriles. */
     public enum Extra {
@@ -69,6 +71,8 @@ public enum RoadType {
     /** De donde a donde va el aparcamiento, el carril bus o la via: a los dos lados, o solo a la derecha si los tiene distintos. */
     public final int extraFrom;
     public final int extraTo;
+    /** Si es el anillo de una rotonda, a cuantas celdas del centro va; si no, 0. */
+    public final int ring;
 
     RoadType(int ahead, int back, boolean street, boolean buildable, int cost, int median, int asphalt, int sidewalk, int half, int maxRise) {
         this.ahead = ahead;
@@ -85,6 +89,26 @@ public enum RoadType {
         this.extra = Extra.NONE;
         this.extraFrom = 0;
         this.extraTo = 0;
+        this.ring = 0;
+    }
+
+    /** Una rotonda: es una calle, pero se coloca entera. */
+    RoadType(int ring, int lanes, int cost) {
+        this.ahead = lanes;
+        this.back = 0;
+        this.street = true;
+        this.buildable = false;
+        this.cost = cost;
+        this.median = 0;
+        this.asphalt = 4;
+        this.sidewalk = 5;
+        this.half = 6;
+        this.maxRise = 2;
+        this.base = this;
+        this.extra = Extra.NONE;
+        this.extraFrom = 0;
+        this.extraTo = 0;
+        this.ring = ring;
     }
 
     RoadType(RoadType base, Extra extra, int cost, int asphalt, int extraFrom, int extraTo, int sidewalk, int half) {
@@ -106,6 +130,7 @@ public enum RoadType {
         this.extra = extra;
         this.extraFrom = extraFrom;
         this.extraTo = extraTo;
+        this.ring = 0;
     }
 
     /** Esta carretera con otra cosa junto a la acera, o {@code null} si no la hay asi. */
@@ -121,6 +146,9 @@ public enum RoadType {
 
     /** Lo deprisa que se va, comparado con una calle. */
     public double speed() {
+        if (ring > 0) {
+            return 1.1;
+        }
         return switch (base) {
             case HIGHWAY -> 2.6;
             case AVENUE -> 1.5;
@@ -132,13 +160,16 @@ public enum RoadType {
     /** Viajes al dia que caben. @param along en el sentido del trazado, o en el contrario */
     public int capacity(boolean along) {
         int lanes = along ? ahead - (extra == Extra.BUS && isOneWay() ? 1 : 0) : back;
-        return lanes * (base == HIGHWAY ? 260 : base == AVENUE ? 170 : base == RAMP ? 200 : 140);
+        return lanes * (ring > 0 ? 300 : base == HIGHWAY ? 260 : base == AVENUE ? 170 : base == RAMP ? 200 : 140);
     }
 
     private static final double[][] LANES = {{1.5}, {2.5, 5.5}, {0}, {-1.5, 1.5}, {4, 7, 10}};
 
     /** Por donde va el centro de cada carril de un sentido, a la derecha del eje segun se circula. */
     public double[] lanes() {
+        if (ring > 0) {
+            return ring == 2 ? new double[] {0} : new double[] {-2, 2};
+        }
         return switch (this) {
             case ONE_WAY_PARKING -> new double[] {-1};
             case ONE_WAY_BUS -> new double[] {-1.5};

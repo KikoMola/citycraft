@@ -1,8 +1,13 @@
 package io.github.kikomola.citycraft.world;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.Roundabout;
 import io.github.kikomola.citycraft.core.Terrain;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -47,8 +52,32 @@ final class TerrainPainter {
                 works.lamp(canvas, lamp);
             }
         }
+        for (Roundabout ring : landscape.roundaboutsNear(canvas.pos.x, canvas.pos.z)) {
+            works.island(canvas, ring);
+            trees(ring).forEach(tree -> tree(canvas, tree));
+        }
         landscape.buildingsNear(canvas.pos.x, canvas.pos.z).forEach(building -> works.building(canvas, building));
         landscape.pylonsNear(canvas.pos.x, canvas.pos.z).forEach(node -> works.pylon(canvas, node));
+    }
+
+    /** Los arboles que lleva una rotonda en medio. */
+    private static List<Terrain.Tree> trees(Roundabout ring) {
+        List<Terrain.Tree> trees = new ArrayList<>();
+        if (ring.type() == RoadType.ROUNDABOUT_TREES) {
+            trees.add(new Terrain.Tree((int) ring.centerX(), (int) ring.centerZ(), Terrain.Species.SPRUCE, 6));
+            circle(trees, ring, 7, 6, Terrain.Species.BIRCH, 1);
+            circle(trees, ring, 14, 12, Terrain.Species.OAK, 1);
+        } else if (ring.type() == RoadType.ROUNDABOUT_FOUNTAIN) {
+            circle(trees, ring, 16, 8, Terrain.Species.OAK, 0);
+        }
+        return trees;
+    }
+
+    private static void circle(List<Terrain.Tree> trees, Roundabout ring, double radius, int count, Terrain.Species species, int size) {
+        for (int i = 0; i < count; i++) {
+            double angle = 2 * Math.PI * (i + 0.5) / count;
+            trees.add(new Terrain.Tree((int) Math.floor(ring.centerX() + Math.cos(angle) * radius), (int) Math.floor(ring.centerZ() + Math.sin(angle) * radius), species, size));
+        }
     }
 
     private static int grove(int block) {
