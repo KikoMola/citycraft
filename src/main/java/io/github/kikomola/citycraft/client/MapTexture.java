@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.MapColors;
+import io.github.kikomola.citycraft.core.Resource;
 import io.github.kikomola.citycraft.core.Terrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,11 +23,24 @@ public final class MapTexture implements AutoCloseable {
 
     /** @param step bloques por pixel */
     public MapTexture(Terrain terrain, int step) {
+        this(terrain, step, false);
+    }
+
+    /** @param deposits si se ensena tambien lo que hay para sacar */
+    public MapTexture(Terrain terrain, int step, boolean deposits) {
         side = Grid.BLOCKS / step;
         NativeImage image = new NativeImage(side, side, false);
         for (int py = 0; py < side; py++) {
             for (int px = 0; px < side; px++) {
                 int rgb = MapColors.shaded(terrain, px * step + step / 2, py * step + step / 2, step);
+                if (deposits) {
+                    int cellX = Grid.cell(px * step + step / 2);
+                    int cellZ = Grid.cell(py * step + step / 2);
+                    Resource resource = terrain.richest(cellX, cellZ);
+                    if (resource != null) {
+                        rgb = MapColors.blend((px + py) % 4 < 2 ? 0.8 : 0.45, rgb, resource.color);
+                    }
+                }
                 image.setPixelRGBA(px, py, 0xFF000000 | (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16 & 0xFF);
             }
         }

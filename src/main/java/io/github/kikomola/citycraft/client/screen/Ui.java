@@ -220,6 +220,14 @@ final class Ui {
         return NumberFormat.getIntegerInstance(locale()).format(value);
     }
 
+    /** Con un decimal. */
+    static String decimal(double value) {
+        NumberFormat format = NumberFormat.getNumberInstance(locale());
+        format.setMaximumFractionDigits(1);
+        format.setMinimumFractionDigits(1);
+        return format.format(value);
+    }
+
     private static Locale locale() {
         return Locale.forLanguageTag(Minecraft.getInstance().getLanguageManager().getSelected().replace('_', '-'));
     }

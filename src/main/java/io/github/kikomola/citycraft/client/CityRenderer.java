@@ -93,7 +93,7 @@ final class CityRenderer {
                     ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
                 }
             }
-        } else if (city.tool() == Tool.POWER || city.tool() == Tool.WATER) {
+        } else if (city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.SERVICES || city.tool() == Tool.INDUSTRY) {
             utility(ribbon, city);
         } else if (city.tool() == Tool.TRANSPORT) {
             lines(ribbon, city);

@@ -79,6 +79,15 @@ class TextsTest {
                 keys.add("build." + kind.id() + ".desc");
             }
         }
+        for (Good good : Good.values()) {
+            keys.add("good." + good.id());
+        }
+        for (Branch branch : Branch.values()) {
+            keys.add("branch." + branch.id());
+        }
+        for (Resource resource : Resource.values()) {
+            keys.add("resource." + resource.id());
+        }
         for (RoadType.Extra extra : RoadType.Extra.values()) {
             keys.add("road.extra." + extra.id());
         }

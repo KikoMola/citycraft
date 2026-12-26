@@ -465,6 +465,11 @@ public final class ClientCity {
         view = view == null ? lastView : null;
     }
 
+    /** Si hay que ensenar lo que tiene el terreno, aunque no se haya pedido: al decidir a que se dedica un barrio. */
+    public boolean showsDeposits() {
+        return districtTool.isSpecialising();
+    }
+
     /** La capa de una vista de celdas. @param only si solo se quiere uno de sus servicios */
     HeatLayer heat(View wanted, @Nullable Service only) {
         List<Service> services = only == null ? wanted.services : List.of(only);

@@ -205,6 +205,9 @@ public final class ClientEvents {
             } else if (view != null && !busy) {
                 city.heat(view, only).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
+            if (city.showsDeposits()) {
+                city.heat(View.RESOURCES, null).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
             RenderSystem.applyModelViewMatrix();

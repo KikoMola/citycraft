@@ -13,6 +13,7 @@ import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.MapColors;
+import io.github.kikomola.citycraft.core.Resource;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Service;
 import net.minecraft.world.phys.Vec3;
@@ -43,7 +44,7 @@ final class HeatLayer implements AutoCloseable {
 
     /** De donde salen los datos: mientras no cambie, tampoco los colores. */
     private Object source() {
-        return services.isEmpty() ? city.land() : city.landscape().coverage();
+        return view == View.RESOURCES ? city.terrain() : services.isEmpty() ? city.land() : city.landscape().coverage();
     }
 
     List<Service> services() {
@@ -66,6 +67,10 @@ final class HeatLayer implements AutoCloseable {
 
     /** De que color va una celda. */
     private int color(int cellX, int cellZ) {
+        if (view == View.RESOURCES) {
+            Resource resource = city.terrain().richest(cellX, cellZ);
+            return resource == null ? 0 : (int) (0x70 + 0x80 * city.terrain().deposit(resource, cellX, cellZ)) << 24 | resource.color;
+        }
         if (services.isEmpty()) {
             return color(view, view == View.VALUE ? city.land().value(cellX, cellZ) : city.land().pollution(cellX, cellZ));
         }

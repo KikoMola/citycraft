@@ -4,6 +4,7 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
+import io.github.kikomola.citycraft.core.Branch;
 import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Districts;
 import io.github.kikomola.citycraft.core.Grid;
@@ -16,11 +17,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Los barrios: se pintan arrastrando, como las zonas. */
 public final class DistrictTool {
     private static final int NOWHERE = -1;
-    private static final int[] COLORS = {0xE8604C, 0x4C8DF5, 0xF2C230, 0x3FBF55, 0xB072E0, 0xF08A3C, 0x3CC9C0, 0xF07AB0};
+    private static final int[] COLORS = {0xE8604C, 0x4C8DF5, 0xF2C230, 0x3FBF55, 0xB072E0, 0xF08A3C, 0x3CC9C0, 0xF07AB0, 0x9AA5B1, 0xB4D645, 0x8A5A3C, 0x2F5FA8};
 
     private final ClientCity city;
-    /** Si se esta con los barrios y no con las zonas. */
-    private boolean open;
+    /** Las pestanas que comparte con las zonas. */
+    public enum Page {
+        ZONES, RULES, BRANCHES
+    }
+
+    private Page page = Page.ZONES;
     /** El elegido, o {@link Districts#NONE} para quitar. */
     private int chosen;
     private int hover = NOWHERE;
@@ -41,12 +46,28 @@ public final class DistrictTool {
     }
 
     public boolean isOpen() {
-        return open && city.tool() == Tool.ZONES;
+        return page != Page.ZONES && city.tool() == Tool.ZONES;
     }
 
-    public void setOpen(boolean wanted) {
+    /** Si se esta eligiendo a que se dedica su industria. */
+    public boolean isSpecialising() {
+        return isOpen() && page == Page.BRANCHES;
+    }
+
+    public Page page() {
+        return page;
+    }
+
+    public void setPage(Page wanted) {
         cancel();
-        open = wanted;
+        page = wanted;
+    }
+
+    /** @param branch {@code null} para que haga de todo */
+    public void specialise(@Nullable Branch branch) {
+        if (district() != null && district().branch() != branch) {
+            PacketDistributor.sendToServer(new Payloads.SetDistrict(chosen, district().specialised(branch)));
+        }
     }
 
     public int chosen() {

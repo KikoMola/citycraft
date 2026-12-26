@@ -10,6 +10,7 @@ import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.client.MapTexture;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.MapKind;
+import io.github.kikomola.citycraft.core.Resource;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.world.CityWorld;
 import net.minecraft.FileUtil;
@@ -31,6 +32,7 @@ public class SetupScreen extends Screen {
     private static final int TOP = 30;
     private static final int FOOTER = 30;
     private static final int FIELD = 18;
+    private static final int LEGEND = 66;
 
     private final Screen parent;
     private final Random random = new Random();
@@ -147,7 +149,7 @@ public class SetupScreen extends Screen {
         kind = wanted;
         close(preview);
         Terrain terrain = new Terrain(kind, seed());
-        preview = new MapTexture(terrain, 3);
+        preview = new MapTexture(terrain, 3, true);
         survey = terrain.survey();
     }
 
@@ -182,10 +184,22 @@ public class SetupScreen extends Screen {
         Ui.panel(g, x, y, w, h);
         Component description = Component.translatable("citycraft.map." + kind.id() + ".desc");
         int text = font.split(description, w - 16).size() * 10 + 26;
-        int size = Math.min(w - 16, h - 14 - text);
-        int mx = x + (w - size) / 2;
+        int legend = LEGEND;
+        for (Resource resource : Resource.values()) {
+            legend = Math.max(legend, 14 + font.width(Component.translatable("citycraft.resource." + resource.id())));
+        }
+        int size = Math.min(w - 24 - legend, h - 14 - text);
+        int mx = x + (w - size - legend - 8) / 2;
         preview.draw(g, mx, y + 8, size);
         g.renderOutline(mx - 1, y + 7, size + 2, size + 2, Ui.LINE);
+        // Lo que hay para sacar, junto al mapa
+        int ly = y + 8;
+        Ui.heading(g, Component.translatable("citycraft.setup.resources"), mx + size + 8, ly);
+        for (Resource resource : Resource.values()) {
+            ly += 12;
+            g.fill(mx + size + 8, ly + 1, mx + size + 15, ly + 8, 0xFF000000 | resource.color);
+            g.drawString(font, Component.translatable("citycraft.resource." + resource.id()), mx + size + 20, ly, Ui.TEXT, false);
+        }
         int ty = Ui.paragraph(g, description, x + 8, y + h - text, w - 16, Ui.TEXT) + 3;
         Component[] facts = {
                 Component.translatable("citycraft.setup.buildable", Math.round(survey.buildable() * 100)),
