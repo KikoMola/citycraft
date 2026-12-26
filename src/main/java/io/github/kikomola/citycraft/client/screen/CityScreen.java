@@ -15,6 +15,7 @@ import io.github.kikomola.citycraft.client.RoadTool;
 import io.github.kikomola.citycraft.client.Tool;
 import io.github.kikomola.citycraft.client.UtilityTool;
 import io.github.kikomola.citycraft.core.BuildingDraft;
+import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.LineDraft;
@@ -46,7 +47,7 @@ public class CityScreen extends Screen {
     private static final int ROAD_PANEL = 56;
     private static final int POWER = 34;
     private static final int UTILITY_PANEL = 70;
-    private static final int UTILITY_PANEL_WIDTH = 270;
+    private static final int UTILITY_PANEL_WIDTH = 300;
     private static final int DATE_WIDTH = 82;
     /** Grados por punto de pantalla al girar con el raton, y por segundo con las teclas. */
     private static final double DRAG_TURN = 0.5;
@@ -312,6 +313,7 @@ public class CityScreen extends Screen {
             case WIND -> Ui.icon(g, Ui.TURBINE, x + 1, y + 1, Ui.TEXT);
             case COAL -> g.renderItem(COAL, x, y);
             case LINE -> Ui.icon(g, Ui.PYLON, x + 2, y + 1, Ui.TEXT);
+            case TOWER -> Ui.icon(g, Ui.TOWER, x + 2, y + 1, 0xFF6CC8F5);
             case PUMP -> Ui.icon(g, Ui.PUMP, x + 2, y + 2, 0xFF6CC8F5);
             case DRAIN -> Ui.icon(g, Ui.DRAIN, x + 2, y + 2, 0xFFC9A06A);
             case FOUNTAIN -> Ui.icon(g, Ui.FOUNTAIN, x + 1, y + 2, 0xFF6CC8F5);
@@ -342,8 +344,10 @@ public class CityScreen extends Screen {
             BuildingDraft site = city.utilityTool().building();
             amount = Ui.number(site.building().kind().cost);
             problem = site.problem() == null ? null : Component.translatable("citycraft.problem." + site.problem().id());
-            int power = site.building().power();
-            note = power > 0 ? Component.translatable("citycraft.power.output", Ui.number(power))
+            int power = site.building().power(city.terrain());
+            note = site.building().kind() == BuildingKind.WIND ? Component.translatable("citycraft.power.wind",
+                    Math.round(city.terrain().wind(site.building().centerX(), site.building().centerZ()) * 100), Ui.number(power))
+                    : power > 0 ? Component.translatable("citycraft.power.output", Ui.number(power))
                     : Component.translatable("citycraft.power.load", site.building().kind().load);
         } else if (city.tool() == Tool.POWER && city.utilityTool().line() != null) {
             LineDraft line = city.utilityTool().line();

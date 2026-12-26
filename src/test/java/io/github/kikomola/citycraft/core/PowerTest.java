@@ -33,9 +33,23 @@ class PowerTest {
     }
 
     @Test
-    void turbinesGiveMoreUpHigh() {
-        assertTrue(BuildingKind.WIND.power(90) > BuildingKind.WIND.power(65));
-        assertEquals(BuildingKind.WIND.power(105), BuildingKind.WIND.power(110));
+    void windChangesFromPlaceToPlace() {
+        for (MapKind kind : MapKind.values()) {
+            for (long seed = 0; seed < 20; seed++) {
+                Terrain terrain = new Terrain(kind, seed);
+                int calm = 0;
+                int windy = 0;
+                for (int x = 0; x < Grid.SIZE; x += 2) {
+                    for (int z = 0; z < Grid.SIZE; z += 2) {
+                        int power = BuildingKind.WIND.power(terrain, x, z);
+                        assertTrue(power >= BuildingKind.CALM && power <= BuildingKind.GALE);
+                        calm += power < 140 ? 1 : 0;
+                        windy += power > 270 ? 1 : 0;
+                    }
+                }
+                assertTrue(calm > 100 && windy > 100, kind + " " + seed + ": " + calm + " y " + windy);
+            }
+        }
     }
 
     @Test

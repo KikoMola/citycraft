@@ -99,7 +99,7 @@
   "citycraft.help.power": "Electricidad",
   "citycraft.help.power.key": "P",
   "citycraft.build.wind": "Aerogenerador",
-  "citycraft.build.wind.desc": "Da más cuanto más alto se pone",
+  "citycraft.build.wind.desc": "Da más donde más sopla el viento",
   "citycraft.build.coal": "Central de carbón",
   "citycraft.build.coal.desc": "Tiene que dar a una calle",
   "citycraft.build.line": "Tendido eléctrico",
@@ -118,11 +118,14 @@
   "citycraft.water.demand": "Consumo: %s m³",
   "citycraft.water.all": "El agua llega a todo",
   "citycraft.water.dry": "Sitios sin agua: %s",
-  "citycraft.water.stopped": "Bombas y desagües sin luz: %s",
+  "citycraft.water.stopped": "Edificios de agua sin luz: %s",
   "citycraft.problem.no_shore": "Tiene que estar en la orilla",
   "citycraft.problem.pipe_outside": "Se sale del mapa",
   "citycraft.help.water": "Agua",
   "citycraft.help.water.key": "F",
-  "citycraft.water.no_pump": "Falta una bomba",
-  "citycraft.water.no_drain": "Falta un desagüe: sin él no corre el agua"
+  "citycraft.water.no_pump": "Falta una bomba o una torre",
+  "citycraft.water.no_drain": "Falta un desagüe: sin él no corre el agua",
+  "citycraft.power.wind": "Viento: %s %% · %s kW",
+  "citycraft.build.tower": "Torre de agua",
+  "citycraft.build.tower.desc": "Donde quieras. Saca 80 m³ al día"
 }

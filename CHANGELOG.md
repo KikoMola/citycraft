@@ -19,11 +19,12 @@
   con puentes. Trazar encima otra clase igual o más ancha la cambia, y repetir una de sentido único al
   revés le da la vuelta.
 - Demoler tramos, uno a uno o arrastrando. Se recupera la mitad de lo que cuesta el tramo en tierra firme.
-- Electricidad: aerogeneradores, que dan más cuanto más alto se ponen, y centrales de carbón, que tienen que dar a una
-  calle. El tendido lleva la corriente lejos y salta calles y ríos.
+- Electricidad: aerogeneradores, que dan más donde más sopla el viento, y centrales de carbón, que tienen que dar a una
+  calle. Al elegir el aerogenerador, el mapa enseña el viento. El tendido lleva la corriente lejos y salta calles y ríos.
 - Farolas en las calles, que se encienden donde llega la corriente. Si no hay para todas, se apagan las más lejanas.
 - Una capa enseña hasta dónde llega la red, qué calles tienen luz y cuáles no.
 - Agua: bombas y desagües, que van en la orilla y gastan electricidad, y tuberías para unirlos a las calles, que ya
   llevan la suya debajo. Sin desagüe el agua no corre, y si no hay para todos se quedan secos los más lejanos.
+- Torre de agua, que saca menos que una bomba pero vale en cualquier sitio.
 - Plaza con fuente, que se llena cuando le llega agua.
 - Logo del mod.

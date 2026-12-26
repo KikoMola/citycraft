@@ -99,7 +99,7 @@
   "citycraft.help.power": "Power",
   "citycraft.help.power.key": "P",
   "citycraft.build.wind": "Wind turbine",
-  "citycraft.build.wind.desc": "Gives more the higher it stands",
+  "citycraft.build.wind.desc": "Gives more where the wind blows harder",
   "citycraft.build.coal": "Coal power plant",
   "citycraft.build.coal.desc": "It has to face a street",
   "citycraft.build.line": "Power line",
@@ -118,11 +118,14 @@
   "citycraft.water.demand": "Demand: %s m³",
   "citycraft.water.all": "Water reaches everything",
   "citycraft.water.dry": "Places without water: %s",
-  "citycraft.water.stopped": "Pumps and drains without power: %s",
+  "citycraft.water.stopped": "Water buildings without power: %s",
   "citycraft.problem.no_shore": "It has to be on the shore",
   "citycraft.problem.pipe_outside": "Outside the map",
   "citycraft.help.water": "Water",
   "citycraft.help.water.key": "F",
-  "citycraft.water.no_pump": "A pump is missing",
-  "citycraft.water.no_drain": "A drain is missing: water cannot run without it"
+  "citycraft.water.no_pump": "A pump or a tower is missing",
+  "citycraft.water.no_drain": "A drain is missing: water cannot run without it",
+  "citycraft.power.wind": "Wind: %s%% · %s kW",
+  "citycraft.build.tower": "Water tower",
+  "citycraft.build.tower.desc": "Anywhere. Draws 80 m³ a day"
 }

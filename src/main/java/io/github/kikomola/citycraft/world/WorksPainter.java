@@ -30,6 +30,7 @@ public final class WorksPainter {
         switch (building.kind()) {
             case WIND -> wind(canvas, x, y, z);
             case COAL -> coal(canvas, x, y, z);
+            case TOWER -> tower(canvas, x, y, z);
             case PUMP -> pump(canvas, x, y, z);
             case DRAIN -> drain(canvas, x, y, z);
             case FOUNTAIN -> fountain(canvas, x, y, z, landscape.water().served().contains(building.key()));
@@ -84,6 +85,20 @@ public final class WorksPainter {
                 canvas.set(x + dx, y + height, z + dz, (skylight ? Blocks.LIGHT_BLUE_STAINED_GLASS : wall ? Blocks.SMOOTH_STONE_SLAB : Blocks.GRAY_CONCRETE).defaultBlockState());
             }
         }
+    }
+
+    /** Un deposito sobre cuatro patas. */
+    private static void tower(Canvas canvas, int x, int y, int z) {
+        for (int px : new int[] {2, 5}) {
+            for (int pz : new int[] {2, 5}) {
+                box(canvas, x + px, y, z + pz, x + px, y + 8, z + pz, Blocks.SPRUCE_LOG);
+            }
+        }
+        box(canvas, x + 3, y, z + 3, x + 4, y + 8, z + 4, Blocks.LIGHT_GRAY_CONCRETE);
+        for (int dy = 9; dy <= 14; dy++) {
+            disc(canvas, x + 3.5, y + dy, z + 3.5, dy == 14 ? 2.6 : 3.6, dy == 14 ? Blocks.WAXED_COPPER_BLOCK : dy == 11 ? Blocks.WHITE_CONCRETE : Blocks.CYAN_TERRACOTTA);
+        }
+        disc(canvas, x + 3.5, y + 15, z + 3.5, 1.2, Blocks.WAXED_COPPER_BLOCK);
     }
 
     /** Caseta de bombas y dos depositos altos. Mide 16 por 16, como las dos siguientes. */
