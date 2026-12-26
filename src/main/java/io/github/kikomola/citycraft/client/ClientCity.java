@@ -14,6 +14,7 @@ import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Demand;
 import io.github.kikomola.citycraft.core.FirstStep;
+import io.github.kikomola.citycraft.core.Hitch;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.Milestone;
@@ -22,6 +23,7 @@ import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.core.Trade;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.network.Payloads;
@@ -47,7 +49,7 @@ public final class ClientCity {
     private final RoadMarks marks;
     private final UtilityScenery scenery;
     private final TrafficScenery people;
-    private final CityWorks works;
+    private final BlockLand blocks;
     private final UtilityTool utilityTool;
     private final RoadTool roadTool;
     private final ZoneTool zoneTool;
@@ -60,6 +62,7 @@ public final class ClientCity {
     private Landscape landscape;
     private Demand demand;
     private Accounts accounts;
+    private Trade trade;
     private Land land;
     private Speed speed;
     /** A que velocidad se vuelve al quitar la pausa. */
@@ -82,6 +85,10 @@ public final class ClientCity {
     private City stepCity;
     @Nullable
     private RoadNetwork start;
+    @Nullable
+    private Hitch hitch;
+    @Nullable
+    private City hitchCity;
     /** La vista que se ensena, o {@code null}, y la que se ensenara al volver a abrirlas. */
     @Nullable
     private View view;
@@ -104,7 +111,7 @@ public final class ClientCity {
         marks = new RoadMarks(this);
         scenery = new UtilityScenery(this);
         people = new TrafficScenery(this);
-        works = new CityWorks(this);
+        blocks = new BlockLand(this);
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
         zoneTool = new ZoneTool(this);
@@ -114,10 +121,6 @@ public final class ClientCity {
         sun = new SunLight(this);
         sounds = new Soundscape(this);
         count();
-        // Los chunks que ya hubieran llegado estan sin vestir.
-        city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
-        city.utilities().buildings().forEach(building -> works.rebuild(Landscape.regions(building)));
-        city.utilities().pylons().forEach(node -> works.rebuild(Landscape.regions(node)));
     }
 
     @Nullable
@@ -152,6 +155,9 @@ public final class ClientCity {
         } else if (message instanceof Payloads.SlowChange change && current != null) {
             current.city = current.city.withFill(change.fill()).withStudies(change.studies()).withFires(change.fires());
             current.look();
+        } else if (message instanceof Payloads.IndustryChange change && current != null) {
+            current.city = current.city.with(change.industry());
+            current.count();
         } else if (message instanceof Payloads.StationChange change && current != null) {
             boolean less = change.stations().size() < current.city.stations().size();
             current.city = current.city.withStations(change.stations());
@@ -181,6 +187,7 @@ public final class ClientCity {
     static void clear() {
         if (current != null) {
             current.farLand.close();
+            current.blocks.close();
             current.marks.close();
             current.scenery.close();
             current.people.close();
@@ -215,7 +222,7 @@ public final class ClientCity {
                 regions.addAll(Landscape.regions(building));
             }
         }
-        works.rebuild(regions);
+        blocks.rebuild(regions);
         sun.rebuild(regions);
         farLand.rebuild(regions);
         marks.rebuild(regions);
@@ -235,7 +242,7 @@ public final class ClientCity {
         for (int key : city.fill().keySet()) {
             Building building = city.utilities().building(key);
             if (building != null && before.stage(building) != landscape.stage(building)) {
-                works.rebuild(Landscape.regions(building));
+                blocks.rebuild(Landscape.regions(building));
                 sun.rebuild(Landscape.regions(building));
                 farLand.rebuild(Landscape.regions(building));
             }
@@ -250,6 +257,7 @@ public final class ClientCity {
             land = Land.of(city, coverage);
         }
         accounts = Accounts.of(city, land);
+        trade = Trade.of(city, coverage);
         people.refresh();
     }
 
@@ -273,6 +281,18 @@ public final class ClientCity {
             step = start == null ? null : FirstStep.of(city, landscape, start);
         }
         return step;
+    }
+
+    /** Lo que impide que llegue el primer vecino, si hace falta decirlo, o {@code null}. */
+    @Nullable
+    public Hitch hitch() {
+        if (hitchCity != city) {
+            hitchCity = city;
+            hitch = Hitch.of(city, landscape);
+        }
+        // Los primeros pasos ya dicen lo que falta por poner, pero no lo que esta puesto y no funciona.
+        boolean told = firstStep() != null && !showHelp && view == null && hitch != Hitch.STOPPED && hitch != Hitch.APART && hitch != Hitch.NO_WATER;
+        return told ? null : hitch;
     }
 
     /** Lo que se esta celebrando, o {@code null}. */
@@ -346,8 +366,8 @@ public final class ClientCity {
         return utilityTool;
     }
 
-    CityWorks works() {
-        return works;
+    BlockLand blocks() {
+        return blocks;
     }
 
     /** El sol y las luces. */
@@ -373,6 +393,11 @@ public final class ClientCity {
 
     public Accounts accounts() {
         return accounts;
+    }
+
+    /** Lo que se mueve de cada mercancia. */
+    public Trade trade() {
+        return trade;
     }
 
     /** Lo que pide la ciudad de cada zona. */
@@ -452,6 +477,11 @@ public final class ClientCity {
     /** Abre las vistas por la ultima que se miro, o las cierra. */
     public void toggleViews() {
         view = view == null ? lastView : null;
+    }
+
+    /** Si hay que ensenar lo que tiene el terreno, aunque no se haya pedido: al decidir a que se dedica un barrio. */
+    public boolean showsDeposits() {
+        return districtTool.isSpecialising();
     }
 
     /** La capa de una vista de celdas. @param only si solo se quiere uno de sus servicios */

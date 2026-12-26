@@ -11,6 +11,8 @@ import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.District;
+import io.github.kikomola.citycraft.core.Good;
+import io.github.kikomola.citycraft.core.Industry;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadOrder;
@@ -122,6 +124,31 @@ public final class Payloads {
 
         @Override
         public Type<SlowChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Servidor a cliente: lo que se ha decidido de las mercancias y lo que hay guardado. */
+    public record IndustryChange(Industry industry) implements CustomPacketPayload {
+        public static final Type<IndustryChange> TYPE = new Type<>(CityCraft.id("industry_change"));
+        public static final StreamCodec<ByteBuf, IndustryChange> CODEC = ByteBufCodecs.fromCodec(GameCodecs.INDUSTRY).map(IndustryChange::new, IndustryChange::industry);
+
+        @Override
+        public Type<IndustryChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: que parte de una materia prima se exporta, o el empeno que se pone en fabricar algo. */
+    public record SetPlan(Good good, int amount) implements CustomPacketPayload {
+        public static final Type<SetPlan> TYPE = new Type<>(CityCraft.id("set_plan"));
+        public static final StreamCodec<ByteBuf, SetPlan> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.GOOD), SetPlan::good,
+                ByteBufCodecs.VAR_INT, SetPlan::amount,
+                SetPlan::new);
+
+        @Override
+        public Type<SetPlan> type() {
             return TYPE;
         }
     }

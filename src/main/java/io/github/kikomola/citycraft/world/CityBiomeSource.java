@@ -1,5 +1,6 @@
 package io.github.kikomola.citycraft.world;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import com.mojang.serialization.MapCodec;
@@ -12,6 +13,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
@@ -49,14 +51,21 @@ public final class CityBiomeSource extends BiomeSource {
 
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
-        return Stream.of(Biomes.PLAINS, Biomes.FOREST, Biomes.LUKEWARM_OCEAN).map(biomes::getOrThrow);
+        return ALL.stream().map(biomes::getOrThrow);
+    }
+
+    /** Los que hay en el mapa. */
+    public static final List<ResourceKey<Biome>> ALL = List.of(Biomes.PLAINS, Biomes.FOREST, Biomes.LUKEWARM_OCEAN);
+
+    /** El de un sitio, en bloques. */
+    public static ResourceKey<Biome> biome(Terrain terrain, int x, int z) {
+        return terrain.isWater(x, z) ? Biomes.LUKEWARM_OCEAN : terrain.forest(x, z) > 0.4 ? Biomes.FOREST : Biomes.PLAINS;
     }
 
     @Override
     public Holder<Biome> getNoiseBiome(int quartX, int quartY, int quartZ, Climate.Sampler sampler) {
         int x = quartX * 4 + 2;
         int z = quartZ * 4 + 2;
-        return biomes.getOrThrow(terrain.isWater(x, z) ? Biomes.LUKEWARM_OCEAN
-                : terrain.forest(x, z) > 0.4 ? Biomes.FOREST : Biomes.PLAINS);
+        return biomes.getOrThrow(biome(terrain, x, z));
     }
 }

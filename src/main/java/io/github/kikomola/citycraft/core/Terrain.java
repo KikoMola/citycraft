@@ -1,5 +1,12 @@
 package io.github.kikomola.citycraft.core;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import javax.annotation.Nullable;
+
 /**
  * La forma del terreno virgen, calculada desde la semilla. Vale tambien fuera del mapa, para que alrededor de la
  * ciudad siga habiendo paisaje.
@@ -191,6 +198,108 @@ public final class Terrain {
     /** Azar entre 0 y 1 fijo por bloque, para la hierba y las flores. */
     public double scatter(int x, int z, int salt) {
         return Noise.roll(seed + 100 + salt, x, z);
+    }
+
+    // --- Yacimientos ---
+
+    /** Cuantas manchas hay de cada cosa, y lo que miden, en celdas. */
+    private static final int PATCHES = 4;
+    private static final double PATCH = 6;
+    /** Lo lejos que quedan unas de otras, y lo mas que queda la primera de donde se empieza. */
+    private static final int APART = 16;
+    private static final int NEAREST = 30;
+
+    /** Una mancha de un recurso, en celdas. */
+    private record Patch(double x, double z, double radius, double stretch, double turn) {
+        /** Lo dentro que queda un punto: 1 en el centro y 0 en el borde. */
+        double at(double px, double pz) {
+            double u = (px - x) * Math.cos(turn) + (pz - z) * Math.sin(turn);
+            double v = (pz - z) * Math.cos(turn) - (px - x) * Math.sin(turn);
+            return 1 - Math.hypot(u / stretch, v * stretch) / radius;
+        }
+    }
+
+    private final Map<Resource, List<Patch>> patches = new ConcurrentHashMap<>();
+    private final Map<Resource, float[]> deposits = new ConcurrentHashMap<>();
+
+    /**
+     * Lo rico que es un sitio en algo, de 0 a 1. Sale de la semilla y no toca el terreno, asi que vale tambien para las ciudades
+     * que ya existian.
+     */
+    public double deposit(Resource resource, int cellX, int cellZ) {
+        return Grid.contains(cellX, cellZ) ? deposits.computeIfAbsent(resource, this::survey)[Grid.index(cellX, cellZ)] : 0;
+    }
+
+    /** La media de lo que hay bajo un edificio. */
+    public double deposit(Resource resource, Building building) {
+        double sum = 0;
+        for (int x = 0; x < building.width(); x++) {
+            for (int z = 0; z < building.depth(); z++) {
+                sum += deposit(resource, building.x() + x, building.z() + z);
+            }
+        }
+        return sum / (building.width() * building.depth());
+    }
+
+    /** El recurso que mas hay en una celda, o {@code null} si no hay nada que merezca la pena. */
+    @Nullable
+    public Resource richest(int cellX, int cellZ) {
+        Resource best = null;
+        double most = Resource.LEAST;
+        for (Resource resource : Resource.values()) {
+            double here = deposit(resource, cellX, cellZ);
+            if (here >= most) {
+                best = resource;
+                most = here;
+            }
+        }
+        return best;
+    }
+
+    private float[] survey(Resource resource) {
+        float[] all = new float[Grid.SIZE * Grid.SIZE];
+        for (int x = 0; x < Grid.SIZE; x++) {
+            for (int z = 0; z < Grid.SIZE; z++) {
+                all[Grid.index(x, z)] = (float) (isDry(x, z) ? resource == Resource.SHOALS ? shoals(x, z) : patch(resource, x, z) : 0);
+            }
+        }
+        return all;
+    }
+
+    /** Se pesca desde la orilla, donde hay bastante agua cerca. */
+    private double shoals(int cellX, int cellZ) {
+        int wet = 0;
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                wet += isWater((int) Grid.center(cellX + dx), (int) Grid.center(cellZ + dz)) ? 1 : 0;
+            }
+        }
+        return Math.min(1, wet / 24.0);
+    }
+
+    private double patch(Resource resource, int cellX, int cellZ) {
+        double edge = 0.35 * detail.sample(cellX / 5.0 + resource.ordinal() * 40, cellZ / 5.0);
+        double most = patches.computeIfAbsent(resource, this::scatterPatches).stream().mapToDouble(patch -> patch.at(cellX, cellZ)).max().orElse(0) + edge;
+        double here = Noise.smooth(0, 0.5, most);
+        // Los bosques que ya se ven tambien valen.
+        return resource == Resource.FOREST ? Math.max(here, Noise.smooth(0.3, 0.8, forest(Grid.center(cellX), Grid.center(cellZ)))) : here;
+    }
+
+    /** Reparte las manchas por donde se puede edificar, con la primera no muy lejos del principio. */
+    private List<Patch> scatterPatches(Resource resource) {
+        List<Patch> found = new ArrayList<>();
+        int from = start();
+        int salt = 200 + resource.ordinal() * 10;
+        for (int i = 0; i < 400 && found.size() < PATCHES; i++) {
+            int x = 6 + (int) (Noise.roll(seed + salt, i, 1) * (Grid.SIZE - 12));
+            int z = 6 + (int) (Noise.roll(seed + salt, i, 2) * (Grid.SIZE - 12));
+            double away = Math.hypot(x - Grid.cellX(from), z - Grid.cellZ(from));
+            boolean lone = found.stream().allMatch(patch -> Math.hypot(patch.x - x, patch.z - z) >= APART);
+            if (isBuildable(x, z) && lone && (!found.isEmpty() || away < NEAREST && away > 8)) {
+                found.add(new Patch(x, z, PATCH + 2.5 * Noise.roll(seed + salt, i, 3), 1 + 0.35 * Noise.roll(seed + salt, i, 4), Math.PI * Noise.roll(seed + salt, i, 5)));
+            }
+        }
+        return List.copyOf(found);
     }
 
     // --- Resumen ---

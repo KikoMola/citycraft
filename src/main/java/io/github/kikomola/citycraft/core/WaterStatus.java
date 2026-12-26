@@ -9,12 +9,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
 /**
  * A donde llega el agua. No se guarda: se calcula con lo construido y con la electricidad. Las calles llevan tuberia
- * debajo, y un edificio se engancha a las calles a las que da y a las tuberias que lo tocan.
+ * debajo, y un edificio se engancha a las calles a las que da y a las tuberias que lo tocan. Una tuberia tambien se
+ * engancha a la calle por la que pasa al lado: quien la traza hasta la acera no ve que le falte nada.
  *
  * @param served  celdas de calle y edificios, por su clave, con agua
  * @param places  cuantas calles y edificios la piden
@@ -22,8 +24,9 @@ import javax.annotation.Nullable;
  * @param drained lo que tragan los desagues que funcionan
  * @param demand  lo que se pide, llegue o no
  * @param stopped bombas y desagues sin electricidad
+ * @param apart   bombas y desagues que funcionan, pero que no estan unidos a nadie que saque o que trague
  */
-public record WaterStatus(Set<Integer> served, int places, int supply, int drained, int demand, int stopped) {
+public record WaterStatus(Set<Integer> served, int places, int supply, int drained, int demand, int stopped, int apart) {
     /** Metros cubicos al dia que gasta una celda de calle. */
     public static final int STREET = 2;
 
@@ -41,7 +44,11 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
                 link(links, road.start(), road.end());
             }
         }
-        utilities.pipes().forEach(pipe -> link(links, pipe.from(), pipe.to()));
+        for (Span pipe : utilities.pipes()) {
+            link(links, pipe.from(), pipe.to());
+            touch(links, network, utilities, pipe.from());
+            touch(links, network, utilities, pipe.to());
+        }
         int stopped = 0;
         List<Building> pumps = new ArrayList<>();
         List<Building> drains = new ArrayList<>();
@@ -70,6 +77,7 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
         }
         Set<Integer> served = new HashSet<>();
         Set<Integer> seen = new HashSet<>();
+        Set<Integer> joined = new HashSet<>();
         for (Building pump : pumps) {
             if (seen.contains(pump.key())) {
                 continue;
@@ -79,6 +87,9 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
             List<Integer> sources = pumps.stream().map(Building::key).filter(grid::contains).toList();
             // Sin desague que se la lleve, el agua no corre.
             int left = Math.min(flow(pumps, grid), flow(drains, grid));
+            if (left > 0) {
+                joined.addAll(grid);
+            }
             for (int node : walk(sources, links).keySet()) {
                 int need = needs.getOrDefault(node, 0);
                 if (need > 0 && need <= left) {
@@ -88,12 +99,24 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
             }
         }
         return new WaterStatus(served, needs.size(), flow(pumps, null), flow(drains, null),
-                needs.values().stream().mapToInt(Integer::intValue).sum(), stopped);
+                needs.values().stream().mapToInt(Integer::intValue).sum(), stopped,
+                (int) Stream.concat(pumps.stream(), drains.stream()).filter(building -> !joined.contains(building.key())).count());
     }
 
     /** Lo que mueven los que estan en una red, o todos. */
     private static int flow(List<Building> buildings, @Nullable Set<Integer> grid) {
         return buildings.stream().filter(building -> grid == null || grid.contains(building.key())).mapToInt(building -> building.kind().flow).sum();
+    }
+
+    /** Une una punta de tuberia con las calles y los edificios que tiene al lado. */
+    private static void touch(Map<Integer, List<Integer>> links, RoadNetwork network, Utilities utilities, int end) {
+        for (int side = 0; side < 4; side++) {
+            int next = Road.node(Road.nodeX(end) + (side - 1) % 2, Road.nodeZ(end) + (side - 2) % 2);
+            Building building = utilities.at(next);
+            if (network.at(next).stream().anyMatch(road -> road.type().street) || building != null && !building.kind().isPlant()) {
+                link(links, end, next);
+            }
+        }
     }
 
     private static void attach(Map<Integer, List<Integer>> links, RoadNetwork network, Building building) {

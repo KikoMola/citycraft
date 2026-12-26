@@ -4,10 +4,14 @@ import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
 
+import javax.annotation.Nullable;
+
 /**
  * Un barrio: su nombre, que puede estar vacio, y sus normas.
+ *
+ * @param branch la especialidad de sus zonas industriales, o {@code null} si hacen de todo
  */
-public record District(String name, Set<Rule> rules) {
+public record District(String name, Set<Rule> rules, @Nullable Branch branch) {
     public static final int NAME_LENGTH = 24;
     public static final District NEW = new District("", Set.of());
 
@@ -47,12 +51,20 @@ public record District(String name, Set<Rule> rules) {
         rules = Set.copyOf(rules);
     }
 
+    public District(String name, Set<Rule> rules) {
+        this(name, rules, null);
+    }
+
+    public District specialised(@Nullable Branch now) {
+        return new District(name, rules, now);
+    }
+
     public boolean has(Rule rule) {
         return rules.contains(rule);
     }
 
     public District named(String now) {
-        return new District(now, rules);
+        return new District(now, rules, branch);
     }
 
     /** Con una norma puesta o quitada. */
@@ -67,7 +79,7 @@ public record District(String name, Set<Rule> rules) {
                 now.remove(Rule.LOW_TAX);
             }
         }
-        return new District(name, now);
+        return new District(name, now, branch);
     }
 
     public boolean isValid() {

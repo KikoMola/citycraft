@@ -5,6 +5,8 @@ import java.io.IOException;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 
+import org.joml.Matrix4f;
+
 import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.client.screen.CityScreen;
 import io.github.kikomola.citycraft.client.screen.TitleButtons;
@@ -12,12 +14,17 @@ import net.minecraft.Util;
 import io.github.kikomola.citycraft.core.Service;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.TutorialToast;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -32,6 +39,7 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.ToastAddEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -92,10 +100,17 @@ public final class ClientEvents {
         }
     }
 
+    /** "Muevete con WASD": aqui no se anda, asi que ese aviso no se quitaria nunca, y tapa los botones de arriba. */
+    @SubscribeEvent
+    static void onToast(ToastAddEvent event) {
+        if (ClientCity.current() != null && event.getToast() instanceof TutorialToast) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     static void beforeTick(ClientTickEvent.Pre event) {
         if (ClientCity.current() != null) {
-            ClientCity.current().works().tick();
             if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) {
                 ClientCity.current().scenery().tick(Minecraft.getInstance().level);
                 ClientCity.current().people().tick(Minecraft.getInstance().level);
@@ -104,12 +119,28 @@ public final class ClientEvents {
         }
     }
 
+    /** Los bloques los dibuja {@link BlockLand}, vengan o no del servidor. Los que manda se vacian, para que no salgan dos veces. */
     @SubscribeEvent
     static void onChunkLoad(ChunkEvent.Load event) {
-        ClientCity city = ClientCity.current();
-        if (city != null && event.getLevel() instanceof ClientLevel level && event.getChunk() instanceof LevelChunk chunk) {
-            city.works().dress(level, chunk);
+        if (event.getLevel() instanceof ClientLevel level && level.effects() instanceof CityEffects && event.getChunk() instanceof LevelChunk chunk) {
+            Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+            LevelChunkSection[] sections = chunk.getSections();
+            for (int i = 0; i < sections.length; i++) {
+                if (!sections[i].hasOnlyAir()) {
+                    sections[i] = new LevelChunkSection(biomes);
+                }
+            }
         }
+    }
+
+    /** De cerca no hay nada pegado a la camara, y de lejos se ve mucho mas que la distancia de renderizado. */
+    private static final float NEAR = 1;
+    private static final float FAR = 3_000;
+
+    /** Cambia hasta donde se dibuja en este fotograma. La matriz es la misma que usa Minecraft despues para todo lo demas. */
+    private static void reach(Matrix4f projection) {
+        projection.m22((FAR + NEAR) / (NEAR - FAR)).m32(2 * FAR * NEAR / (NEAR - FAR));
+        RenderSystem.setProjectionMatrix(projection, RenderSystem.getVertexSorting());
     }
 
     /** Un espectador ve a los demas jugadores, y aqui no pintan nada. */
@@ -180,14 +211,22 @@ public final class ClientEvents {
         }
         Vec3 eye = event.getCamera().getPosition();
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            reach(event.getProjectionMatrix());
+            city.blocks().prepare(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             city.farLand().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            city.blocks().drawSolid(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             city.marks().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             city.scenery().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             city.people().draw(eye, event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            city.blocks().drawClear(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             // Antes que las vistas y las herramientas, que se tienen que leer igual de noche.
             city.sun().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            if (city.showsDeposits()) {
+                city.heat(View.RESOURCES, null).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            }
             if (city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.ZONES) {
                 city.scenery().drawLayer(city.tool(), eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }

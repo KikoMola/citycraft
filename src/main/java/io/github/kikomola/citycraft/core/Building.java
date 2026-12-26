@@ -22,6 +22,11 @@ public record Building(BuildingKind kind, int x, int z, int level, int facing, b
         return new Building(kind, x, z, level, facing, true, grade);
     }
 
+    /** El mismo solar, dedicado a otra cosa. */
+    Building as(BuildingKind other) {
+        return new Building(other, x, z, level, facing, abandoned, Math.min(grade, other.grades()));
+    }
+
     Building graded(int now) {
         return new Building(kind, x, z, level, facing, abandoned, now);
     }

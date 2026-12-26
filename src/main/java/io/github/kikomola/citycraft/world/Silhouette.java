@@ -42,6 +42,8 @@ public record Silhouette(int x, int z, int width, int depth, int top, int side, 
         Sketch sketch = new Sketch(building);
         if (building.kind().zone != null) {
             ZonePainter.paint(sketch, building);
+        } else if (building.kind().isTrade()) {
+            Depots.paint(sketch, building);
         } else {
             Commons.paint(sketch, building);
         }

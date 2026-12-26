@@ -26,6 +26,16 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class UtilityTool {
     private static final int NONE = -1;
 
+    /** Las pestanas de la industria. */
+    public enum Shelf {
+        /** Lo que hace cada rama: no se construye nada. */
+        PRODUCTION, GENERAL, RAW, MATERIALS, HEAVY, GOODS, SHOPS;
+
+        public String key() {
+            return "citycraft.industry." + name().toLowerCase(Locale.ROOT);
+        }
+    }
+
     /** Lo que se puede construir. */
     public enum Mode {
         WIND(Tool.POWER, BuildingKind.WIND), COAL(Tool.POWER, BuildingKind.COAL), LINE(Tool.POWER, null),
@@ -41,25 +51,54 @@ public final class UtilityTool {
         BASKETBALL(BuildingKind.BASKETBALL), SPORTS(BuildingKind.SPORTS), TENNIS(BuildingKind.TENNIS), SKATE_PARK(BuildingKind.SKATE_PARK), CLIMBING(BuildingKind.CLIMBING),
         SWIMMING_POOL(BuildingKind.SWIMMING_POOL), GYMNASIUM(BuildingKind.GYMNASIUM), STADIUM(BuildingKind.STADIUM),
         STATUE(BuildingKind.STATUE), OBELISK(BuildingKind.OBELISK), CLOCK_TOWER(BuildingKind.CLOCK_TOWER), OLD_MILL(BuildingKind.OLD_MILL), LIGHTHOUSE(BuildingKind.LIGHTHOUSE),
-        ARCH(BuildingKind.ARCH), CASTLE(BuildingKind.CASTLE), COLOSSUS(BuildingKind.COLOSSUS);
+        ARCH(BuildingKind.ARCH), CASTLE(BuildingKind.CASTLE), COLOSSUS(BuildingKind.COLOSSUS),
+        WAREHOUSE_SMALL(Shelf.GENERAL, BuildingKind.WAREHOUSE_SMALL), WAREHOUSE(Shelf.GENERAL, BuildingKind.WAREHOUSE), WAREHOUSE_LARGE(Shelf.GENERAL, BuildingKind.WAREHOUSE_LARGE),
+        DEPOT_LOGS(Shelf.RAW, BuildingKind.DEPOT_LOGS), DEPOT_CROPS(Shelf.RAW, BuildingKind.DEPOT_CROPS), DEPOT_FISH(Shelf.RAW, BuildingKind.DEPOT_FISH), DEPOT_ORE(Shelf.RAW, BuildingKind.DEPOT_ORE),
+        DEPOT_STONE(Shelf.RAW, BuildingKind.DEPOT_STONE), DEPOT_CRUDE(Shelf.RAW, BuildingKind.DEPOT_CRUDE),
+        DEPOT_PLANKS(Shelf.MATERIALS, BuildingKind.DEPOT_PLANKS), DEPOT_FIREWOOD(Shelf.MATERIALS, BuildingKind.DEPOT_FIREWOOD), DEPOT_FLOUR(Shelf.MATERIALS, BuildingKind.DEPOT_FLOUR), DEPOT_CLOTH(Shelf.MATERIALS, BuildingKind.DEPOT_CLOTH),
+        DEPOT_FROZEN(Shelf.MATERIALS, BuildingKind.DEPOT_FROZEN), DEPOT_FISHMEAL(Shelf.MATERIALS, BuildingKind.DEPOT_FISHMEAL), DEPOT_COAL(Shelf.MATERIALS, BuildingKind.DEPOT_COAL), DEPOT_COPPER(Shelf.MATERIALS, BuildingKind.DEPOT_COPPER),
+        DEPOT_CONCRETE(Shelf.MATERIALS, BuildingKind.DEPOT_CONCRETE), DEPOT_GLASS(Shelf.MATERIALS, BuildingKind.DEPOT_GLASS),
+        DEPOT_PETROL(Shelf.HEAVY, BuildingKind.DEPOT_PETROL), DEPOT_DIESEL(Shelf.HEAVY, BuildingKind.DEPOT_DIESEL), DEPOT_STEEL(Shelf.HEAVY, BuildingKind.DEPOT_STEEL), DEPOT_CANS(Shelf.HEAVY, BuildingKind.DEPOT_CANS),
+        DEPOT_PLASTIC(Shelf.HEAVY, BuildingKind.DEPOT_PLASTIC), DEPOT_FERTILIZER(Shelf.HEAVY, BuildingKind.DEPOT_FERTILIZER), DEPOT_MACHINES(Shelf.HEAVY, BuildingKind.DEPOT_MACHINES), DEPOT_VEHICLES(Shelf.HEAVY, BuildingKind.DEPOT_VEHICLES),
+        DEPOT_BREAD(Shelf.GOODS, BuildingKind.DEPOT_BREAD), DEPOT_CANNED(Shelf.GOODS, BuildingKind.DEPOT_CANNED), DEPOT_MEALS(Shelf.GOODS, BuildingKind.DEPOT_MEALS), DEPOT_PAPER(Shelf.GOODS, BuildingKind.DEPOT_PAPER),
+        DEPOT_FURNITURE(Shelf.GOODS, BuildingKind.DEPOT_FURNITURE),
+        GROCERY(Shelf.SHOPS, BuildingKind.GROCERY), BUILDERS_YARD(Shelf.SHOPS, BuildingKind.BUILDERS_YARD), HOME_STORE(Shelf.SHOPS, BuildingKind.HOME_STORE), GAS_STATION(Shelf.SHOPS, BuildingKind.GAS_STATION),
+        GARDEN_CENTRE(Shelf.SHOPS, BuildingKind.GARDEN_CENTRE), DEALERSHIP(Shelf.SHOPS, BuildingKind.DEALERSHIP);
 
         public final Tool tool;
         @Nullable
         public final BuildingKind building;
+        /** La pestana de la industria en la que esta, si es de ella. */
+        @Nullable
+        public final Shelf shelf;
 
         Mode(Tool tool, @Nullable BuildingKind building) {
-            this.tool = tool;
-            this.building = building;
+            this(tool, building, null);
         }
 
         Mode(BuildingKind building) {
             this(Tool.SERVICES, building);
         }
 
+        Mode(Shelf shelf, BuildingKind building) {
+            this(Tool.INDUSTRY, building, shelf);
+        }
+
+        Mode(Tool tool, @Nullable BuildingKind building, @Nullable Shelf shelf) {
+            this.tool = tool;
+            this.building = building;
+            this.shelf = shelf;
+        }
+
         /** La pestana en la que esta, si tiene. */
         @Nullable
         public Service.Group group() {
             return building == null ? null : building.group();
+        }
+
+        /** Los botones que se ensenan a la vez que este: los de su pestana o los de su herramienta. */
+        public Object page() {
+            return shelf != null ? shelf : group() != null ? group() : tool;
         }
 
         public String key() {
@@ -73,8 +112,10 @@ public final class UtilityTool {
 
     private final ClientCity city;
     /** Lo ultimo elegido en cada herramienta. */
-    private final Map<Tool, Mode> modes = new EnumMap<>(Map.of(Tool.POWER, Mode.WIND, Tool.WATER, Mode.TOWER, Tool.SERVICES, Mode.LANDFILL));
+    private final Map<Tool, Mode> modes = new EnumMap<>(Map.of(Tool.POWER, Mode.WIND, Tool.WATER, Mode.TOWER, Tool.SERVICES, Mode.LANDFILL, Tool.INDUSTRY, Mode.WAREHOUSE_SMALL));
     private final Map<Service.Group, Mode> lastOf = new EnumMap<>(Service.Group.class);
+    private final Map<Shelf, Mode> lastIn = new EnumMap<>(Shelf.class);
+    private Shelf shelf = Shelf.PRODUCTION;
     @Nullable
     private Vec3 point;
     private int hover = NONE;
@@ -105,6 +146,26 @@ public final class UtilityTool {
         if (mode.group() != null) {
             lastOf.put(mode.group(), mode);
         }
+        if (mode.shelf != null) {
+            lastIn.put(mode.shelf, mode);
+        }
+    }
+
+    public Shelf shelf() {
+        return shelf;
+    }
+
+    public void setShelf(Shelf wanted) {
+        cancel();
+        shelf = wanted;
+        if (wanted != Shelf.PRODUCTION) {
+            setMode(lastIn.getOrDefault(wanted, Arrays.stream(Mode.values()).filter(mode -> mode.shelf == wanted).findFirst().orElseThrow()));
+        }
+    }
+
+    /** Si se esta decidiendo la produccion, y no colocando nada. */
+    public boolean isPlanning() {
+        return city.tool() == Tool.INDUSTRY && shelf == Shelf.PRODUCTION;
     }
 
     /** Cambia de pestana y vuelve a lo ultimo que se eligio en ella. */
@@ -125,10 +186,10 @@ public final class UtilityTool {
     @Nullable
     public BuildingDraft building() {
         Mode mode = mode();
-        if (mode.building == null || point == null) {
+        if (mode.building == null || point == null || isPlanning()) {
             return null;
         }
-        if (mode.building.service != null) {
+        if (mode.building.service != null || mode.building.isTrade()) {
             return (BuildingDraft) cached(Road.node((int) point.x / 2, (int) point.z / 2),
                     () -> BuildingDraft.towardsStreet(city.terrain(), city.city(), mode.building, point.x, point.z));
         }
@@ -170,7 +231,7 @@ public final class UtilityTool {
     }
 
     private Object cached(long key, Supplier<Object> compute) {
-        long whole = key * 64 + mode().ordinal();
+        long whole = key * 128 + mode().ordinal();
         City now = city.city();
         if (draft == null || whole != draftKey || draftCity.budget().peak() != now.budget().peak() || draftCity.money() != now.money() || draftCity.roads() != now.roads() || draftCity.utilities() != now.utilities()) {
             draft = compute.get();

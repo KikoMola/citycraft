@@ -40,6 +40,8 @@ public final class WorksPainter {
             default -> {
                 if (building.kind().service != null) {
                     ServicePainter.paint(canvas, building, landscape);
+                } else if (building.kind().isTrade()) {
+                    Depots.paint(canvas, building);
                 } else {
                     ZonePainter.paint(canvas, building);
                 }

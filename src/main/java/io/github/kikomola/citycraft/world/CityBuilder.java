@@ -1,21 +1,21 @@
 package io.github.kikomola.citycraft.world;
 
-import java.util.function.BiConsumer;
-
 import io.github.kikomola.citycraft.core.Landscape;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
 
-/** Pone las obras sobre el terreno. El mundo del servidor no las lleva: cada cliente las construye en su copia. */
+/** El mapa con las obras puestas. El mundo del servidor no las lleva: cada cliente saca de aqui los bloques que dibuja. */
 public final class CityBuilder {
+    /** Hasta donde se construye, desde el fondo del mundo. */
+    public static final int HEIGHT = Canvas.HEIGHT;
+
     private CityBuilder() {
     }
 
-    /** Compara un chunk con lo que le toca. @param change recibe cada bloque que no es el que deberia, con el que va en su lugar */
-    public static void build(Landscape landscape, LevelChunk chunk, BiConsumer<BlockPos, BlockState> change) {
-        Canvas.InMemory canvas = new Canvas.InMemory(chunk.getPos());
+    /** Los bloques de un chunk, por capas de abajo arriba y dentro de cada una por filas. No toca el mundo: vale en cualquier hilo. */
+    public static BlockState[] blocks(Landscape landscape, int chunkX, int chunkZ) {
+        Canvas.InMemory canvas = new Canvas.InMemory(new ChunkPos(chunkX, chunkZ));
         new TerrainPainter(landscape).paint(canvas);
-        canvas.compare(chunk, change);
+        return canvas.blocks;
     }
 }

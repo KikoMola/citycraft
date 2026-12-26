@@ -1,6 +1,8 @@
 package io.github.kikomola.citycraft.client.screen;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -8,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 import javax.annotation.Nullable;
 
@@ -28,6 +31,7 @@ import io.github.kikomola.citycraft.client.UtilityTool;
 import io.github.kikomola.citycraft.client.ZoneTool;
 import io.github.kikomola.citycraft.client.View;
 import io.github.kikomola.citycraft.core.Accounts;
+import io.github.kikomola.citycraft.core.Branch;
 import io.github.kikomola.citycraft.core.Budget;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingDraft;
@@ -39,13 +43,16 @@ import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Districts;
 import io.github.kikomola.citycraft.core.FirstStep;
+import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Hitch;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.Milestone;
 import io.github.kikomola.citycraft.core.PipeDraft;
 import io.github.kikomola.citycraft.core.PowerStatus;
+import io.github.kikomola.citycraft.core.Resource;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -54,6 +61,7 @@ import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Simulation;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Sun;
+import io.github.kikomola.citycraft.core.Trade;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Trams;
 import io.github.kikomola.citycraft.core.WaterStatus;
@@ -85,6 +93,7 @@ public class CityScreen extends Screen {
     private static final int POWER = 34;
     private static final int ZONE = 26;
     private static final int LINE = 21;
+    private static final int SPECIAL = 25;
     private static final int UTILITY_PANEL = 70;
     private static final int UTILITY_PANEL_WIDTH = 348;
     private static final int TAB = 20;
@@ -94,22 +103,23 @@ public class CityScreen extends Screen {
     private static final int VIEWS_Y = 26;
     private static final int VIEWS_PER_ROW = 6;
     private static final int VIEWS_WIDTH = 152;
+    private static final int LEGEND_HEIGHT = 56;
     private static final int SUN_WIDTH = 176;
     private static final int SUN_HEIGHT = 164;
     private static final int SOUND_WIDTH = 150;
     private static final int SOUND_HEIGHT = 36;
     private static final int BUDGET_WIDTH = 210;
-    private static final int BUDGET_HEIGHT = 194;
-    private static final int TAX_ROW = 14;
+    private static final int BUDGET_HEIGHT = 188;
+    private static final int TAX_ROW = 13;
     private static final int BUDGET_Y = 26;
     private static final int GOALS_WIDTH = 210;
-    private static final int GOALS_HEIGHT = 178;
-    private static final int GOAL = 11;
+    private static final int GOALS_HEIGHT = 161;
+    private static final int GOAL = 10;
     private static final int PARTY_WIDTH = 230;
     private static final int PARTY_Y = 30;
-    private static final int PRIZE = 20;
+    private static final int PRIZE = 18;
     /** Los dibujos que caben en una fila. */
-    private static final int GIFTS = 8;
+    private static final int GIFTS = 10;
     /** De lo que aun hay tiempo de arreglar. */
     private static final int SOON = 0xFFF2C230;
     private static final int GUIDE_WIDTH = 190;
@@ -124,6 +134,7 @@ public class CityScreen extends Screen {
     private static final ItemStack EMERALD = new ItemStack(Items.EMERALD);
     private static final Map<Tool, ItemStack> ICONS = new EnumMap<>(Map.of(
             Tool.WATER, new ItemStack(Items.WATER_BUCKET),
+            Tool.INDUSTRY, new ItemStack(Items.BARREL),
             Tool.BULLDOZE, new ItemStack(Items.IRON_PICKAXE)));
 
     private static final Map<Zone, Integer> ZONE_COLORS = new EnumMap<>(Map.of(Zone.RES_LOW, 0xFF7ED957, Zone.RES_HIGH, 0xFF3FBF55, Zone.COM_LOW, 0xFF63C5F2,
@@ -141,6 +152,11 @@ public class CityScreen extends Screen {
     /** Las pestanas de los servicios. */
     private final Map<Service.Group, UiButton> tabs = new EnumMap<>(Service.Group.class);
     private final Map<UtilityTool.Mode, UiButton> utilities = new EnumMap<>(UtilityTool.Mode.class);
+    /** Las pestanas de la industria, y lo que hace cada rama. */
+    private final Map<UtilityTool.Shelf, UiButton> shelves = new EnumMap<>(UtilityTool.Shelf.class);
+    private IndustryPanel industry = new IndustryPanel(Branch.LOGGING);
+    /** A que se puede dedicar un barrio; la que no tiene clave es la de hacer de todo. */
+    private final Map<Optional<Branch>, UiButton> specialities = new HashMap<>();
     /** Por zona; la que no tiene clave es la de quitar. */
     private final Map<Optional<Zone>, UiButton> zones = new HashMap<>();
     /** Las pestanas de las zonas y de los barrios, y los botones de estos. */
@@ -257,6 +273,7 @@ public class CityScreen extends Screen {
         }
         roadButtons(city.roadTool());
         utilityButtons(city.utilityTool());
+        industryButtons(city.utilityTool());
         zoneButtons(city.zoneTool());
         districtButtons(city.districtTool());
         busButtons(city.busTool());
@@ -394,13 +411,13 @@ public class CityScreen extends Screen {
             }
         }
         for (Loan loan : Loan.values()) {
-            UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 172, 62, 16, Component.literal(Ui.number(loan.amount)), false,
+            UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 167, 62, 16, Component.literal(Ui.number(loan.amount)), false,
                     () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.of(loan))));
             Component terms = Component.translatable("citycraft.budget.terms", Ui.number(loan.payment), loan.days);
             button.setTooltip(Tooltip.create(loan.from == Milestone.HAMLET ? terms : locked(terms, loan.from)));
             loans.put(loan, addRenderableWidget(button));
         }
-        repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 172, BUDGET_WIDTH - 16, 16, Component.empty(), false,
+        repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 167, BUDGET_WIDTH - 16, 16, Component.empty(), false,
                 () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.empty()))));
         menu = addRenderableWidget(new UiButton(width / 2 - 60, height / 2 + 14, 120, 20, Component.translatable("citycraft.broke.menu"), true, this::openMenu));
     }
@@ -477,7 +494,7 @@ public class CityScreen extends Screen {
         }
         Map<Object, Integer> next = new HashMap<>();
         for (UtilityTool.Mode mode : UtilityTool.Mode.values()) {
-            int x = utilityPanelX() + 6 + (next.merge(mode.group() == null ? mode.tool : mode.group(), 1, Integer::sum) - 1) * (buttonWidth(mode) + 3);
+            int x = utilityPanelX() + 6 + (next.merge(mode.page(), 1, Integer::sum) - 1) * (buttonWidth(mode) + 3);
             UiButton button = UiButton.icon(x, utilityPanelY() + 28, buttonWidth(mode), ROAD_HEIGHT, Component.translatable(mode.key()),
                     (g, fx, fy, w, h, color) -> {
                         utilityIcon(g, mode, fx + (w - 16) / 2, fy + (h - 16) / 2);
@@ -496,7 +513,39 @@ public class CityScreen extends Screen {
 
     /** En las pestanas con muchas cosas, los botones son mas estrechos. */
     private static int buttonWidth(UtilityTool.Mode mode) {
-        return mode.building != null && mode.building.service == Service.LEISURE ? ZONE : POWER;
+        return mode.shelf != null || mode.building != null && mode.building.service == Service.LEISURE ? ZONE : POWER;
+    }
+
+    private void industryButtons(UtilityTool tool) {
+        for (UtilityTool.Shelf shelf : UtilityTool.Shelf.values()) {
+            UiButton tab = UiButton.icon(utilityPanelX() + 6 + shelf.ordinal() * (TAB + 3), utilityPanelY() - TAB - 1, TAB, TAB, Component.translatable(shelf.key()),
+                    (g, fx, fy, w, h, color) -> g.renderItem(shelfIcon(shelf), fx + (w - 16) / 2, fy + (h - 16) / 2), () -> tool.setShelf(shelf));
+            tab.setTooltip(Tooltip.create(tab.getMessage()));
+            shelves.put(shelf, addRenderableWidget(tab));
+        }
+        industry = new IndustryPanel(industry.chosen());
+        industry.place(utilityPanelX(), productionY()).forEach(this::addRenderableWidget);
+    }
+
+    private static ItemStack shelfIcon(UtilityTool.Shelf shelf) {
+        return switch (shelf) {
+            case PRODUCTION -> IndustryPanel.icon(Good.MACHINES);
+            case GENERAL -> IndustryPanel.icon(BuildingKind.WAREHOUSE_SMALL);
+            case RAW -> IndustryPanel.icon(Good.LOGS);
+            case MATERIALS -> IndustryPanel.icon(Good.PLANKS);
+            case HEAVY -> IndustryPanel.icon(Good.STEEL);
+            case GOODS -> IndustryPanel.icon(Good.BREAD);
+            case SHOPS -> EMERALD;
+        };
+    }
+
+    private int productionY() {
+        return height - BAR - TOOL - 8 - IndustryPanel.HEIGHT - 4;
+    }
+
+    /** Donde empieza el panel de la herramienta que se tiene, sin sus pestanas. */
+    private int panelTop(ClientCity city) {
+        return city.utilityTool().isPlanning() ? productionY() : utilityPanelY();
     }
 
     private void zoneButtons(ZoneTool tool) {
@@ -512,17 +561,22 @@ public class CityScreen extends Screen {
     }
 
     private void districtButtons(DistrictTool tool) {
-        for (int i = 0; i < 2; i++) {
-            boolean district = i == 1;
-            UiButton tab = UiButton.icon(utilityPanelX() + 6 + i * (TAB + 3), utilityPanelY() - TAB - 1, TAB, TAB, Component.translatable(district ? "citycraft.districts" : "citycraft.tool.zones"),
+        for (DistrictTool.Page page : DistrictTool.Page.values()) {
+            boolean district = page == DistrictTool.Page.RULES;
+            UiButton tab = UiButton.icon(utilityPanelX() + 6 + page.ordinal() * (TAB + 3), utilityPanelY() - TAB - 1, TAB, TAB,
+                    Component.translatable(page == DistrictTool.Page.BRANCHES ? "citycraft.specialities" : district ? "citycraft.districts" : "citycraft.tool.zones"),
                     (g, fx, fy, w, h, color) -> {
+                        if (page == DistrictTool.Page.BRANCHES) {
+                            g.renderItem(IndustryPanel.icon(Branch.LOGGING), fx + (w - 16) / 2, fy + (h - 16) / 2);
+                            return;
+                        }
                         for (int part = 0; part < 4; part++) {
                             int left = fx + w / 2 - 5 + part % 2 * 6;
                             int top = fy + h / 2 - 5 + part / 2 * 6;
                             int paint = 0xFF000000 | (district ? DistrictTool.color(part < 3 ? 0 : 1) : new int[] {0x7ED957, 0x63C5F2, 0xF2C230, 0x3FBF55}[part]);
                             g.fill(left, top, left + (district ? 6 : 5), top + (district ? 6 : 5), paint);
                         }
-                    }, () -> tool.setOpen(district));
+                    }, () -> tool.setPage(page));
             tab.setTooltip(Tooltip.create(tab.getMessage()));
             areas.add(addRenderableWidget(tab));
         }
@@ -549,6 +603,22 @@ public class CityScreen extends Screen {
                     (g, fx, fy, w, h, color) -> ruleIcon(g, rule, fx + (w - 16) / 2, fy + (h - 16) / 2), () -> tool.toggle(rule));
             button.setTooltip(Tooltip.create(Component.translatable("citycraft.district.rule", button.getMessage(), Component.translatable("citycraft.district." + rule.id() + ".desc", ruleFigures(rule)))));
             rules.put(rule, addRenderableWidget(button));
+        }
+        for (int i = 0; i <= Branch.values().length; i++) {
+            Branch branch = i == 0 ? null : Branch.values()[i - 1];
+            UiButton button = UiButton.icon(x + i * (SPECIAL + 3), y + 43, SPECIAL, ROAD_HEIGHT, branch == null ? Component.translatable("citycraft.branch.none") : IndustryPanel.name(branch),
+                    (g, fx, fy, w, h, color) -> {
+                        if (branch == null) {
+                            zoneIcon(g, Zone.INDUSTRY, fx + w / 2, fy + h / 2);
+                            return;
+                        }
+                        g.renderItem(IndustryPanel.icon(branch), fx + (w - 16) / 2, fy + (h - 16) / 2);
+                        if (!ClientCity.current().city().budget().reached(branch.from)) {
+                            IndustryPanel.shade(g, fx, fy, w, h);
+                        }
+                    }, () -> tool.specialise(branch));
+            button.setTooltip(Tooltip.create(branch == null ? Component.translatable("citycraft.branch.none.desc") : IndustryPanel.describe(branch)));
+            specialities.put(Optional.ofNullable(branch), addRenderableWidget(button));
         }
         removeDistrict = addRenderableWidget(new UiButton(x + UTILITY_PANEL_WIDTH - 16 - 88, y + 45, 88, 18, Component.translatable("citycraft.district.remove"), false, tool::remove));
         districtName = new EditBox(font, x + 4, y + 7, NAME_WIDTH - 8, 10, Component.translatable("citycraft.district.rename"));
@@ -593,10 +663,16 @@ public class CityScreen extends Screen {
         Ui.panel(g, x, y, UTILITY_PANEL_WIDTH, UTILITY_PANEL);
         if (district == null) {
             Ui.heading(g, Component.translatable(tool.chosen() == Districts.NONE ? "citycraft.district.none" : "citycraft.district.new"), x + 8, y + 7);
-            g.drawString(font, Component.translatable(tool.chosen() == Districts.NONE ? "citycraft.district.none.desc" : "citycraft.district.new.desc"), x + 8, y + 50, Ui.MUTED, false);
+            g.drawString(font, Component.translatable(tool.chosen() == Districts.NONE ? "citycraft.district.none.desc"
+                    : tool.isSpecialising() ? "citycraft.specialities.desc" : "citycraft.district.new.desc"), x + 8, y + 50, Ui.MUTED, false);
             return;
         }
         Ui.box(g, x + 7, y + 4, NAME_WIDTH, 14, districtName.isFocused() ? Ui.HOVER : Ui.RAISED, districtName.isFocused() ? Ui.ACCENT : Ui.LINE);
+        if (tool.isSpecialising()) {
+            Component name = district.branch() == null ? Component.translatable("citycraft.branch.none") : IndustryPanel.name(district.branch());
+            g.drawString(font, name, x + UTILITY_PANEL_WIDTH - 8 - font.width(name), y + 7, district.branch() == null ? Ui.MUTED : Ui.TEXT, false);
+            return;
+        }
         int people = city.city().utilities().buildings().stream().filter(building -> city.city().districts().at(building.key()) == tool.chosen() && city.city().life().containsKey(building.key()))
                 .mapToInt(building -> city.city().life().get(building.key()).people()).sum();
         figure(g, "district.people", people, x + UTILITY_PANEL_WIDTH - 8, y + 7, 1, false);
@@ -742,7 +818,7 @@ public class CityScreen extends Screen {
         budget.setSelected(city.showBudget());
         eye.setSelected(city.view() != null);
         sun.setSelected(city.showSun());
-        closeGuide.visible = city.firstStep() != null && city.view() == null && !city.showHelp();
+        closeGuide.visible = city.firstStep() != null && city.view() == null && !city.showsDeposits() && !city.showHelp() && !city.utilityTool().isPlanning();
         openGuide.visible = city.showHelp() && !SunOptions.GUIDE.get() && !city.city().budget().reached(Milestone.VILLAGE);
         sound.setSelected(city.showSound());
         volume.visible = city.showSound();
@@ -753,7 +829,7 @@ public class CityScreen extends Screen {
         shadows.setSelected(SunOptions.SHADOWS.get());
         nightLights.setSelected(SunOptions.LIGHTS.get());
         views.forEach((view, button) -> {
-            button.visible = city.view() != null && !smallViews;
+            button.visible = showsViews(city) && !smallViews && !city.showsDeposits();
             button.setSelected(view == city.view());
         });
         boolean broke = city.city().budget().broke();
@@ -805,7 +881,7 @@ public class CityScreen extends Screen {
         corner.setSelected(road.corner());
         UtilityTool utility = city.utilityTool();
         utilities.forEach((mode, button) -> {
-            button.visible = city.tool() == mode.tool && mode.group() == utility.mode().group();
+            button.visible = city.tool() == mode.tool && mode.page().equals(utility.mode().page()) && !utility.isPlanning();
             button.active = mode.building == null || city.city().budget().reached(mode.building.from);
             button.setSelected(mode == utility.mode());
         });
@@ -813,6 +889,12 @@ public class CityScreen extends Screen {
             button.visible = city.tool() == Tool.SERVICES;
             button.setSelected(group == utility.mode().group());
         });
+        shelves.forEach((shelf, button) -> {
+            button.visible = city.tool() == Tool.INDUSTRY;
+            button.setSelected(shelf == utility.shelf());
+            button.setY(panelTop(city) - TAB - 1);
+        });
+        industry.update(utility.isPlanning());
         zones.forEach((zone, button) -> {
             button.visible = city.tool() == Tool.ZONES && !city.districtTool().isOpen();
             button.setSelected(zone.orElse(null) == city.zoneTool().zone());
@@ -820,7 +902,7 @@ public class CityScreen extends Screen {
         DistrictTool barrio = city.districtTool();
         for (int i = 0; i < areas.size(); i++) {
             areas.get(i).visible = city.tool() == Tool.ZONES;
-            areas.get(i).setSelected(barrio.isOpen() == (i == 1));
+            areas.get(i).setSelected(barrio.page().ordinal() == i);
         }
         districts.forEach((id, button) -> {
             button.visible = barrio.isOpen();
@@ -828,10 +910,15 @@ public class CityScreen extends Screen {
         });
         District chosen = barrio.isOpen() ? barrio.district() : null;
         rules.forEach((rule, button) -> {
-            button.visible = chosen != null;
+            button.visible = chosen != null && !barrio.isSpecialising();
             button.setSelected(chosen != null && chosen.has(rule));
         });
-        removeDistrict.visible = chosen != null;
+        specialities.forEach((branch, button) -> {
+            button.visible = chosen != null && barrio.isSpecialising();
+            button.active = branch.isEmpty() || city.city().budget().reached(branch.get().from);
+            button.setSelected(chosen != null && chosen.branch() == branch.orElse(null));
+        });
+        removeDistrict.visible = chosen != null && !barrio.isSpecialising();
         if (chosen == null) {
             stopNaming();
         } else if (!districtName.isFocused() && !districtName.getValue().equals(chosen.name())) {
@@ -881,7 +968,11 @@ public class CityScreen extends Screen {
         if (closeGuide.visible) {
             guide(g, city, city.firstStep());
         }
-        if (city.view() != null) {
+        if (barrio.isSpecialising()) {
+            Ui.panel(g, 4, VIEWS_Y, VIEWS_WIDTH, LEGEND_HEIGHT);
+            Ui.heading(g, Component.translatable("citycraft.view.resources"), 12, VIEWS_Y + 7);
+            resources(g, VIEWS_Y + 20);
+        } else if (showsViews(city)) {
             viewPanel(g, city, city.view());
         }
         if (city.showBudget()) {
@@ -902,6 +993,8 @@ public class CityScreen extends Screen {
         }
         if (city.tool() == Tool.ROADS) {
             roadPanel(g, road);
+        } else if (utility.isPlanning()) {
+            industry.draw(g, city, UTILITY_PANEL_WIDTH);
         } else if (isUtility(city.tool())) {
             utilityPanel(g, city);
         } else if (barrio.isOpen()) {
@@ -922,7 +1015,13 @@ public class CityScreen extends Screen {
         if (city.reached() != null) {
             party(g, city, city.reached());
         }
-        if (free && inspected != null) {
+        List<Component> hint = utility.isPlanning() ? industry.hint(city, mouseX, mouseY) : List.of();
+        if (!hint.isEmpty()) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 400);
+            card(g, hint, 0, mouseX, mouseY);
+            g.pose().popPose();
+        } else if (free && inspected != null) {
             inspection(g, city, mouseX, mouseY);
         } else if (free) {
             label(g, city, mouseX, mouseY);
@@ -994,19 +1093,33 @@ public class CityScreen extends Screen {
             bad = coverage.wanting(service) > 0;
             state = coverage.missing(service) > 0 ? Component.translatable("citycraft.services." + service.id() + ".missing", coverage.missing(service))
                     : Component.translatable("citycraft.services." + service.id() + ".all");
+        } else if (mode.building != null && mode.building.isTrade()) {
+            Trade trade = city.trade();
+            if (mode.building.holds > 0) {
+                figure(g, "industry.holds", mode.building.holds, x + 8, y + 56, 0, false);
+            } else {
+                figure(g, "industry.buyers", mode.building.serves, x + 8, y + 56, 0, false);
+            }
+            if (mode.building.only != null) {
+                Component kept = Component.translatable("citycraft.industry.kept.tip", IndustryPanel.amount(city.city().industry().stock(mode.building.only)), Ui.number(trade.room(mode.building.only) / 100));
+                g.drawString(font, kept, x + UTILITY_PANEL_WIDTH / 2 - font.width(kept) / 2, y + 56, Ui.TEXT, false);
+            }
+            figure(g, "budget.daily", -mode.building.upkeep, right, y + 56, 1, false);
+            return;
         } else {
             WaterStatus water = city.landscape().water();
             figure(g, "water.supply", water.supply(), x + 8, y + 56, 0, water.demand() > water.supply());
             figure(g, "water.drained", water.drained(), x + UTILITY_PANEL_WIDTH / 2, y + 56, 0.5F, water.demand() > water.drained());
             figure(g, "water.demand", water.demand(), right, y + 56, 1, false);
-            bad = water.dry() > 0 || water.stopped() > 0 || water.supply() == 0 || water.drained() == 0;
+            bad = water.dry() > 0 || water.stopped() > 0 || water.apart() > 0 || water.supply() == 0 || water.drained() == 0;
             state = water.stopped() > 0 ? Component.translatable("citycraft.water.stopped", water.stopped())
                     : water.supply() == 0 ? Component.translatable("citycraft.water.no_pump")
                     : water.drained() == 0 ? Component.translatable("citycraft.water.no_drain")
+                    : water.apart() > 0 ? Component.translatable("citycraft.water.apart", water.apart())
                     : bad ? Component.translatable("citycraft.water.dry", water.dry()) : Component.translatable("citycraft.water.all");
         }
         // Al lado de los botones, como va la red.
-        int left = x + 12 + (int) utilities.keySet().stream().filter(other -> other.tool == mode.tool && other.group() == mode.group()).count() * (buttonWidth(mode) + 3);
+        int left = x + 12 + (int) utilities.keySet().stream().filter(other -> other.page().equals(mode.page())).count() * (buttonWidth(mode) + 3);
         int row = y + 30;
         for (FormattedCharSequence line : font.split(state, right - left)) {
             g.drawString(font, line, left, row, bad ? Ui.BAD : Ui.MUTED, false);
@@ -1113,6 +1226,20 @@ public class CityScreen extends Screen {
                 lines.add(Component.translatable(kind.zone.group == Zone.Group.HOMES ? "citycraft.building.homes" : "citycraft.building.jobs", inspected.room()));
                 lines.add(Component.translatable("citycraft.building.grade", inspected.grade(), kind.grades()));
             }
+            if (kind.branch() != null) {
+                lines.add(kind.extracts() ? Component.translatable("citycraft.building.extracts", IndustryPanel.name(kind.branch().raw()))
+                        : Component.translatable("citycraft.building.makes", IndustryPanel.names(kind.branch().products())));
+            }
+            if (kind.only != null) {
+                lines.add(Component.translatable("citycraft.industry.kept.tip", IndustryPanel.amount(city.city().industry().stock(kind.only)), Ui.number(city.trade().room(kind.only) / 100)));
+            } else if (kind.holds > 0) {
+                lines.add(Component.translatable("citycraft.industry.holds", Ui.number(kind.holds)));
+                Arrays.stream(Good.values()).filter(good -> city.city().industry().stock(good) >= 100).sorted(Comparator.comparingInt(good -> -city.city().industry().stock(good))).limit(5)
+                        .forEach(good -> lines.add(Component.translatable("citycraft.building.stock", IndustryPanel.name(good), IndustryPanel.amount(city.city().industry().stock(good)))));
+            }
+            for (Good good : kind.sells) {
+                lines.add(Component.translatable("citycraft.building.sells", IndustryPanel.name(good), IndustryPanel.amount(city.trade().of(good).sold())));
+            }
             if (kind.isPlant()) {
                 lines.add(Component.translatable("citycraft.power.output", Ui.number(inspected.power(city.terrain()))));
             }
@@ -1205,9 +1332,9 @@ public class CityScreen extends Screen {
             g.drawString(font, tax, x + 113 - font.width(tax) / 2, row, now.tax(group) > 12 ? Ui.BAD : Ui.TEXT, false);
             amount(g, accounts.tax(group), right, row);
         }
-        int row = BUDGET_Y + 80;
-        long[] costs = {accounts.power(), accounts.water(), accounts.services(), accounts.roads(), accounts.transport(), accounts.loan(), accounts.interest()};
-        String[] names = {"power", "water", "services", "roads", "transport", "loan", "interest"};
+        int row = BUDGET_Y + 75;
+        long[] costs = {accounts.power(), accounts.water(), accounts.services(), accounts.roads(), accounts.transport(), accounts.loan() + accounts.interest(), -accounts.trade()};
+        String[] names = {"power", "water", "services", "roads", "transport", "debt", "trade"};
         for (int i = 0; i < costs.length; i++) {
             g.drawString(font, Component.translatable("citycraft.budget." + names[i]), x + 8, row, Ui.MUTED, false);
             amount(g, -costs[i], right, row);
@@ -1217,12 +1344,17 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable("citycraft.budget.total"), x + 8, row + 6, Ui.TEXT, false);
         amount(g, accounts.balance(), right, row + 6);
         g.drawString(font, now.loan() == null ? Component.translatable("citycraft.budget.borrow")
-                : Component.translatable("citycraft.budget.days", Math.ceilDiv(now.loanTurns(), Calendar.TURNS_PER_DAY)), x + 8, BUDGET_Y + 161, Ui.MUTED, false);
+                : Component.translatable("citycraft.budget.days", Math.ceilDiv(now.loanTurns(), Calendar.TURNS_PER_DAY)), x + 8, BUDGET_Y + 156, Ui.MUTED, false);
     }
 
     private void amount(GuiGraphics g, long amount, int right, int y) {
         String text = signed(amount);
         g.drawString(font, text, right - font.width(text), y, amount > 0 ? Ui.MONEY : amount < 0 ? Ui.BAD : Ui.MUTED, false);
+    }
+
+    /** Las vistas dejan sitio a la produccion si se pisan. */
+    private boolean showsViews(ClientCity city) {
+        return city.view() != null && (!city.utilityTool().isPlanning() || utilityPanelX() >= 4 + VIEWS_WIDTH || productionY() - TAB - 1 > VIEWS_Y + viewPanelHeight());
     }
 
     private int viewRows() {
@@ -1246,12 +1378,17 @@ public class CityScreen extends Screen {
             case POLLUTION -> List.of(Component.translatable("citycraft.view.homes", city.land().averagePollution()));
             case POWER -> List.of(Component.translatable("citycraft.power.dark", city.landscape().power().dark()));
             case WATER -> List.of(Component.translatable("citycraft.water.dry", city.landscape().water().dry()));
+            case RESOURCES -> List.<Component>of();
             case EDUCATION -> List.of(Component.translatable("citycraft.view.studies", 100 * city.city().studies() / City.EDUCATED));
             default -> List.of(Component.translatable("citycraft.view.served", Ui.number(city.landscape().coverage().given(view.services.getFirst())),
                     Ui.number(city.landscape().coverage().asked(view.services.getFirst()))));
         };
         for (int i = 0; i < figures.size(); i++) {
             g.drawString(font, figures.get(i), 12, y + 11 + i * 10, Ui.MUTED, false);
+        }
+        if (view == View.RESOURCES) {
+            resources(g, y + 13);
+            return;
         }
         int bar = y + 34;
         for (int i = 0; i < VIEWS_WIDTH - 16; i++) {
@@ -1269,6 +1406,16 @@ public class CityScreen extends Screen {
         g.drawString(font, high, VIEWS_WIDTH - 4 - font.width(high), bar + 6, Ui.MUTED, false);
     }
 
+    /** De que color va cada recurso. */
+    private void resources(GuiGraphics g, int y) {
+        for (Resource resource : Resource.values()) {
+            int left = 12 + resource.ordinal() % 2 * 64;
+            int top = y + resource.ordinal() / 2 * 11;
+            g.fill(left, top, left + 7, top + 7, 0xFF000000 | resource.color);
+            g.drawString(font, Component.translatable("citycraft.resource." + resource.id()), left + 11, top, Ui.TEXT, false);
+        }
+    }
+
     private static void viewIcon(GuiGraphics g, View view, int x, int y) {
         switch (view) {
             case TRAFFIC -> Ui.icon(g, Ui.CAR, x + 3, y + 4, 0xFFF2D13C);
@@ -1283,6 +1430,7 @@ public class CityScreen extends Screen {
             case EDUCATION -> Ui.icon(g, Ui.CAP, x + 1, y + 3, 0xFFF2C94C);
             case FIRE -> Ui.icon(g, Ui.HELMET, x + 3, y + 4, 0xFFFF6A4D);
             case LEISURE -> Ui.icon(g, Ui.TREE, x + 3, y + 3, 0xFF7ED957);
+            case RESOURCES -> g.renderItem(IndustryPanel.icon(Good.ORE), x, y);
         }
     }
 
@@ -1321,6 +1469,10 @@ public class CityScreen extends Screen {
         }
         int sure = texts.size();
         city.city().filling(coverage).stream().sorted().forEach(service -> texts.add(Component.translatable("citycraft.warning." + service.id() + ".filling")));
+        Hitch hitch = city.hitch();
+        if (hitch != null) {
+            texts.add(Component.translatable("citycraft.hitch." + hitch.id()));
+        }
         int x = 4;
         int y = 4;
         for (Component text : texts) {
@@ -1408,7 +1560,7 @@ public class CityScreen extends Screen {
     }
 
     private static boolean isUtility(Tool tool) {
-        return tool == Tool.POWER || tool == Tool.WATER || tool == Tool.SERVICES;
+        return tool == Tool.POWER || tool == Tool.WATER || tool == Tool.SERVICES || tool == Tool.INDUSTRY;
     }
 
     private static void utilityIcon(GuiGraphics g, UtilityTool.Mode mode, int x, int y) {
@@ -1462,6 +1614,7 @@ public class CityScreen extends Screen {
             case ARCH -> Ui.icon(g, Ui.ARCH, x + 2, y + 2, 0xFFE8D9A8);
             case CASTLE -> Ui.icon(g, Ui.CASTLE, x + 2, y + 3, 0xFFE8D9A8);
             case COLOSSUS -> Ui.icon(g, Ui.COLOSSUS, x + 2, y + 2, 0xFFE8D9A8);
+            default -> g.renderItem(IndustryPanel.icon(mode.building), x, y);
         }
     }
 
@@ -1644,7 +1797,7 @@ public class CityScreen extends Screen {
         for (Milestone milestone : Milestone.values()) {
             boolean done = milestone.compareTo(now) <= 0;
             if (milestone == now) {
-                g.fill(x + 4, y - 2, right + 4, y + GOAL - 2, Ui.RAISED);
+                g.fill(x + 4, y - 1, right + 4, y + GOAL - 1, Ui.RAISED);
             }
             g.fill(x + 9, y + 1, x + 14, y + 6, done ? Ui.MONEY : Ui.LINE);
             g.drawString(font, name(milestone), x + 20, y, done ? Ui.TEXT : Ui.MUTED, false);
@@ -1662,12 +1815,12 @@ public class CityScreen extends Screen {
         g.fill(x + 8, y, right, y + 3, Ui.DARK);
         g.fill(x + 8, y, x + 8 + (right - x - 8) * Math.min(people, next.population) / next.population, y + 3, Ui.ACCENT);
         g.drawString(font, Component.translatable("citycraft.milestones.progress", Ui.number(people), Ui.number(next.population)), x + 8, y + 7, Ui.MUTED, false);
-        y += 22;
+        y += 19;
         Ui.heading(g, Component.translatable("citycraft.milestones.next", name(next)), x + 8, y);
         prize(g, next, right, y);
         gifts(g, next, x + 8, y + 12);
         if (next.population == Budget.GROWN) {
-            g.drawString(font, Component.translatable("citycraft.milestones.risk"), x + 8, y + 34 + moreGifts(next), Ui.BAD, false);
+            g.drawString(font, Component.translatable("citycraft.milestones.risk"), x + 8, y + 33 + moreGifts(next), Ui.BAD, false);
         }
     }
 
@@ -1700,34 +1853,41 @@ public class CityScreen extends Screen {
 
     /** Lo que ocupan de mas esos dibujos cuando no caben en una fila. */
     private static int moreGifts(Milestone milestone) {
-        return Math.max(0, milestone.buildings().size() + milestone.loans().size() - 1) / GIFTS * (PRIZE + 2);
+        long depots = milestone.buildings().stream().filter(kind -> kind.only != null).count();
+        long all = milestone.buildings().size() - depots + (depots > 0 ? 1 : 0) + Arrays.stream(Branch.values()).filter(branch -> branch.from == milestone).count() + milestone.loans().size();
+        return (int) Math.max(0, all - 1) / GIFTS * (PRIZE + 1);
     }
 
     /** Los dibujos de lo que se puede construir desde un objetivo. */
     private void gifts(GuiGraphics g, Milestone milestone, int x, int y) {
-        int left = x;
+        List<Good> depots = milestone.buildings().stream().map(kind -> kind.only).filter(Objects::nonNull).toList();
+        int count = 0;
         for (UtilityTool.Mode mode : UtilityTool.Mode.values()) {
-            if (milestone.buildings().contains(mode.building)) {
-                if (x >= left + GIFTS * (PRIZE + 2)) {
-                    x = left;
-                    y += PRIZE + 2;
-                }
-                Ui.box(g, x, y, PRIZE, PRIZE, Ui.RAISED, Ui.LINE);
-                utilityIcon(g, mode, x + 2, y + 2);
-                gifts.put(new int[] {x, y}, Component.translatable(mode.key()));
-                x += PRIZE + 2;
+            if (mode.building != null && mode.building.only == null && milestone.buildings().contains(mode.building)) {
+                gift(g, x, y, count++, Component.translatable(mode.key()), (left, top) -> utilityIcon(g, mode, left, top));
+            }
+        }
+        // Los almacenes de cada cosa van juntos, que son muchos
+        if (!depots.isEmpty()) {
+            gift(g, x, y, count++, Component.translatable("citycraft.milestones.depots", IndustryPanel.names(depots)), (left, top) -> g.renderItem(IndustryPanel.icon(depots.getFirst()), left, top));
+        }
+        for (Branch branch : Branch.values()) {
+            if (branch.from == milestone) {
+                gift(g, x, y, count++, Component.translatable("citycraft.milestones.branch", IndustryPanel.name(branch)), (left, top) -> g.renderItem(IndustryPanel.icon(branch), left, top));
             }
         }
         for (Loan loan : milestone.loans()) {
-            if (x >= left + GIFTS * (PRIZE + 2)) {
-                x = left;
-                y += PRIZE + 2;
-            }
-            Ui.box(g, x, y, PRIZE, PRIZE, Ui.RAISED, Ui.LINE);
-            g.renderItem(EMERALD, x + 2, y + 2);
-            gifts.put(new int[] {x, y}, Component.translatable("citycraft.milestones.loan", Ui.number(loan.amount)));
-            x += PRIZE + 2;
+            gift(g, x, y, count++, Component.translatable("citycraft.milestones.loan", Ui.number(loan.amount)), (left, top) -> g.renderItem(EMERALD, left, top));
         }
+    }
+
+    /** @param index que hueco le toca, contando por filas */
+    private void gift(GuiGraphics g, int x, int y, int index, Component what, BiConsumer<Integer, Integer> icon) {
+        int left = x + index % GIFTS * (PRIZE + 1);
+        int top = y + index / GIFTS * (PRIZE + 1);
+        Ui.box(g, left, top, PRIZE, PRIZE, Ui.RAISED, Ui.LINE);
+        icon.accept(left + 1, top + 1);
+        gifts.put(new int[] {left, top}, what);
     }
 
     private static Component name(Milestone milestone) {
@@ -1862,7 +2022,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "services", "bus", "bulldoze", "budget", "goals", "views", "sun", "hide", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "services", "industry", "bus", "bulldoze", "budget", "goals", "views", "sun", "hide", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         // En una columna si cabe encima de las herramientas, y si no, en dos.
@@ -1964,6 +2124,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_U -> city.toggleTool(Tool.TRANSPORT);
             case GLFW.GLFW_KEY_P -> city.toggleTool(Tool.POWER);
             case GLFW.GLFW_KEY_G -> city.toggleTool(Tool.SERVICES);
+            case GLFW.GLFW_KEY_I -> city.toggleTool(Tool.INDUSTRY);
             case GLFW.GLFW_KEY_F -> city.toggleTool(Tool.WATER);
             case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
             case GLFW.GLFW_KEY_V -> city.roadTool().setOver(!city.roadTool().over());
@@ -2013,7 +2174,7 @@ public class CityScreen extends Screen {
         }
         Tool tool = city.tool();
         int half = tool == null ? 0 : (tool == Tool.ROADS ? roadPanelWidth() : tool == Tool.BULLDOZE ? toolPanelWidth(tool) : UTILITY_PANEL_WIDTH) / 2;
-        int top = tool == null ? height : tool == Tool.ROADS ? roadPanelY() - TAB - 1 : tool == Tool.BULLDOZE ? toolPanelY() : utilityPanelY() - TAB - 1;
+        int top = tool == null ? height : tool == Tool.ROADS ? roadPanelY() - TAB - 1 : tool == Tool.BULLDOZE ? toolPanelY() : panelTop(city) - TAB - 1;
         if (tool != null && width / 2 + half > left && top < bottom) {
             if (tool == lastTool) {
                 city.dropTool();
@@ -2030,8 +2191,8 @@ public class CityScreen extends Screen {
         ClientCity city = ClientCity.current();
         boolean overPanel = city != null && city.tool() == Tool.ROADS && mouseX >= roadPanelX() && mouseX < roadPanelX() + roadPanelWidth()
                 && mouseY >= roadPanelY() - TAB || city != null && (isUtility(city.tool()) || city.tool() == Tool.ZONES || city.tool() == Tool.TRANSPORT) && mouseX >= utilityPanelX()
-                && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY() - (city.tool() == Tool.SERVICES || city.tool() == Tool.TRANSPORT || city.tool() == Tool.ZONES ? TAB : 0);
-        overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
+                && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= panelTop(city) - (city.tool() == Tool.SERVICES || city.tool() == Tool.INDUSTRY || city.tool() == Tool.TRANSPORT || city.tool() == Tool.ZONES ? TAB : 0);
+        overPanel |= city != null && showsViews(city) && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
         overPanel |= city != null && city.showSun() && mouseX >= width - 4 - SUN_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SUN_HEIGHT;
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
         overPanel |= closeGuide != null && closeGuide.visible && mouseX >= 4 && mouseX < 4 + GUIDE_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + GUIDE_HEIGHT;

@@ -10,11 +10,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Terrain;
@@ -72,7 +74,12 @@ class DesignTest {
     }
 
     private static List<BuildingKind> kinds() {
-        return Zone.SHOWN.stream().map(BuildingKind::of).toList();
+        return Stream.concat(Zone.SHOWN.stream().map(BuildingKind::of), special().stream()).toList();
+    }
+
+    /** Las industrias especializadas. */
+    private static List<BuildingKind> special() {
+        return Arrays.stream(BuildingKind.values()).filter(kind -> kind.branch() != null).toList();
     }
 
     /** Un edificio de cada forma y de cada color. */
@@ -124,8 +131,8 @@ class DesignTest {
                 }
             }
         }
-        // Treinta de cada cosa, quince fabricas, veinticinco oficinas y los de la 0.1.
-        assertEquals(4 * 30 + 15 + 25 + 5 * 9, drawings);
+        // Treinta de cada cosa, quince fabricas, veinticinco oficinas, los de la 0.1 y la industria especializada.
+        assertEquals(4 * 30 + 15 + 25 + 5 * 9 + (12 * 2 + 5 * 3) * 3, drawings);
     }
 
     /** Miren hacia donde miren, tienen los mismos bloques. */
@@ -158,6 +165,27 @@ class DesignTest {
         }
     }
 
+    /** Los almacenes y las tiendas: caben, son distintos y de lejos se ven. */
+    @Test
+    void depotsAndShopsFitTheirLot() {
+        List<BuildingKind> depots = Arrays.stream(BuildingKind.values()).filter(BuildingKind::isTrade).toList();
+        assertEquals(3 + Good.values().length + 6, depots.size());
+        Set<Map<Integer, BlockState>> seen = new HashSet<>();
+        for (BuildingKind kind : depots) {
+            for (int i = 0; i < 16; i++) {
+                Building building = new Building(kind, 20 + i / 4, 20, GROUND, i % 4, false);
+                Paper paper = new Paper(building);
+                Depots.paint(paper, building);
+                assertEquals(0, paper.outside, kind.id());
+                assertTrue(paper.top > 3 && paper.top < TALLEST, kind.id() + " " + paper.top);
+                assertTrue(Silhouette.of(building).size() > 1);
+                if (i == 0) {
+                    assertTrue(seen.add(paper.blocks), kind.id());
+                }
+            }
+        }
+    }
+
     /** En lo mas alto del mapa caben enteros, y abandonados tambien se pintan. */
     @Test
     void theyFitInTheWorld() {
@@ -172,9 +200,16 @@ class DesignTest {
     /** De lejos son unas pocas cajas, que tapan el solar justo. */
     @Test
     void silhouettesAreSmall() {
+        assertTrue(boxes(Zone.SHOWN.stream().map(BuildingKind::of).toList()) < 30);
+        // La industria especializada tiene mucho mas en el patio, pero son pocos edificios
+        assertTrue(boxes(special()) < 55, "cajas por edificio: " + boxes(special()));
+    }
+
+    /** Cuantas cajas tiene cada edificio, de media. */
+    private static int boxes(List<BuildingKind> kinds) {
         int boxes = 0;
         int count = 0;
-        for (BuildingKind kind : kinds()) {
+        for (BuildingKind kind : kinds) {
             for (Building building : samples(kind, 2, 1, false)) {
                 List<Silhouette> parts = Silhouette.of(building);
                 assertEquals(kind.width * kind.depth * Grid.CELL * Grid.CELL, parts.stream().mapToInt(part -> part.width() * part.depth()).sum());
@@ -183,6 +218,6 @@ class DesignTest {
                 count++;
             }
         }
-        assertTrue(boxes / count < 30, "cajas por edificio: " + boxes / count);
+        return boxes / count;
     }
 }

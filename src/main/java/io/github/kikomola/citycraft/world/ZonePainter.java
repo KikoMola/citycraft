@@ -25,6 +25,12 @@ final class ZonePainter extends Plan {
             case GALLERY -> Galleries.paint(canvas, building, design);
             case CULTURE_CENTRE -> Museums.paint(canvas, building, design);
             case OFFICE -> Offices.paint(canvas, building, design);
+            case LOGGING_CAMP, SAWMILL, PAPER_MILL -> Woods.paint(canvas, building, design);
+            case FARM, GRAIN_MILL, FOOD_FACTORY -> Fields.paint(canvas, building, design);
+            case FISHERY, FISH_PLANT -> Harbours.paint(canvas, building, design);
+            case MINE, ORE_PLANT, QUARRY, CEMENT_WORKS -> Pits.paint(canvas, building, design);
+            case OIL_FIELD, REFINERY, CHEMICAL_PLANT -> Oils.paint(canvas, building, design);
+            case STEELWORKS, MACHINE_WORKS -> Metals.paint(canvas, building, design);
             default -> {
                 if (design < OLD) {
                     first(canvas, building);

@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.core;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,7 +27,8 @@ public final class Utilities {
     public Utilities(Collection<Building> buildings, Collection<Span> spans, Collection<Span> pipes) {
         this.spans = Set.copyOf(spans);
         this.pipes = Set.copyOf(pipes);
-        for (Building building : buildings) {
+        // Siempre en el mismo orden, para que dos partidas iguales lo recorran igual.
+        for (Building building : buildings.stream().sorted(Comparator.comparingInt(Building::key)).toList()) {
             this.buildings.put(building.key(), building);
             for (int x = 0; x < building.width(); x++) {
                 for (int z = 0; z < building.depth(); z++) {

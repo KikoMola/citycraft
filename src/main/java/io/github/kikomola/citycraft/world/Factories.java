@@ -5,7 +5,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /** La industria de la 0.2: cinco por nivel, de los humos a los laboratorios. Todas miden 24 por 16, con la calle en v = 0. */
-final class Factories extends Plan {
+final class Factories extends Yard {
     private Factories(Canvas canvas, Building building) {
         super(canvas, building);
     }
@@ -30,29 +30,6 @@ final class Factories extends Plan {
             case 32 -> factories.biotech();
             case 33 -> factories.hangar();
             default -> factories.farm();
-        }
-    }
-
-    /** Un camion aparcado hacia el fondo. */
-    private void truck(int u, int v, Block tone) {
-        box(u, 0, v, u + 2, 0, v + 5, Blocks.BLACK_CONCRETE);
-        box(u, 1, v + 2, u + 2, 3, v + 5, Blocks.WHITE_CONCRETE);
-        box(u, 1, v, u + 2, 2, v + 1, tone);
-        box(u, 2, v, u + 2, 2, v, Blocks.GRAY_STAINED_GLASS);
-    }
-
-    /** Una chimenea con sus franjas. */
-    private void stack(int u, int v, int height, Block block) {
-        box(u, 0, v, u + 2, height, v + 2, block);
-        box(u, height - 4, v, u + 2, height - 3, v + 2, Blocks.WHITE_CONCRETE);
-        box(u, height - 2, v, u + 2, height - 1, v + 2, Blocks.RED_CONCRETE);
-        set(u + 1, height, v + 1, Blocks.BLACK_CONCRETE);
-    }
-
-    private void gate(int u0, int u1, int v, int height) {
-        box(u0, 0, v, u1, height - 1, v, Blocks.IRON_BLOCK);
-        for (int y = 1; y < height; y += 2) {
-            box(u0, y, v, u1, y, v, Blocks.LIGHT_GRAY_CONCRETE);
         }
     }
 
@@ -145,12 +122,6 @@ final class Factories extends Plan {
         round(15, 2, 4.6, 1.6, 2, steel);
         skin(19, 0, 1, 23, 3, 5, holes(Blocks.WHITE_CONCRETE, GLASS, 4, 1));
         box(19, 4, 1, 23, 4, 5, steel);
-    }
-
-    private void heap(double u, double v, double radius, int height, Block block) {
-        for (int y = 0; y < height; y++) {
-            round(u, y, v, radius * (1 - y / (double) height), y, block);
-        }
     }
 
     /** Una hilatura antigua: cuatro plantas de ladrillo, torre de escalera y deposito. */

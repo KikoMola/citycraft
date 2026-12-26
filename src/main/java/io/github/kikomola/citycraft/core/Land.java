@@ -143,6 +143,10 @@ public final class Land {
                 && now.districts() == city.districts();
     }
 
+    Coverage coverage() {
+        return coverage;
+    }
+
     public double pollution(int cellX, int cellZ) {
         return pollution[Grid.index(cellX, cellZ)];
     }

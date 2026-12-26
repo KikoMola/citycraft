@@ -30,7 +30,7 @@ class FiresTest {
     private static Coverage coverage(City city) {
         Set<Integer> all = new HashSet<>();
         city.utilities().buildings().forEach(building -> all.add(building.key()));
-        return Coverage.of(city.roads(), city.utilities(), new PowerStatus(Set.of(), all, 0, 0, 0), new WaterStatus(all, 0, 0, 0, 0, 0), Set.of(), city.needs());
+        return Coverage.of(city.roads(), city.utilities(), new PowerStatus(Set.of(), all, 0, 0, 0), new WaterStatus(all, 0, 0, 0, 0, 0, 0), Set.of(), city.needs());
     }
 
     private static City after(City city, int days) {
