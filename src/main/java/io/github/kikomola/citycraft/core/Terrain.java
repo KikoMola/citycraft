@@ -34,6 +34,7 @@ public final class Terrain {
     private final Noise detail;
     private final Noise path;
     private final Noise woods;
+    private final Noise breeze;
     private final double pondX;
     private final double pondZ;
     /** Alturas ya calculadas dentro del mapa; 0 es que aun no. Que dos hilos calculen la misma no hace dano. */
@@ -47,6 +48,7 @@ public final class Terrain {
         this.detail = new Noise(this.seed + 2);
         this.path = new Noise(this.seed + 3);
         this.woods = new Noise(this.seed + 4);
+        this.breeze = new Noise(this.seed + 10);
         this.pondX = SIDE * (0.25 + 0.5 * Noise.roll(this.seed, 2, 2));
         this.pondZ = SIDE * (0.68 + 0.12 * Noise.roll(this.seed, 3, 3));
     }
@@ -127,6 +129,13 @@ public final class Terrain {
             return Math.min(land, 61.9 - depth * (1 - t * t));
         }
         return Noise.lerp(Noise.smooth(0, bank, distance - half), Math.min(land, 61.9), land);
+    }
+
+    // --- Viento ---
+
+    /** Cuanto sopla en un sitio, de 0 a 1. Va por zonas amplias, que no tienen que ver con el relieve. */
+    public double wind(double x, double z) {
+        return Noise.smooth(-0.32, 0.36, breeze.fbm(x / 210, z / 210, 2));
     }
 
     // --- Superficie ---

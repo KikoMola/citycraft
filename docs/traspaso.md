@@ -37,6 +37,23 @@ Decisiones que conviene tomar pronto, porque lo condicionan todo. Elige una con 
 - **El estado manda y los bloques lo siguen.** Una sola fuente de verdad en `core`; los bloques se calculan a partir de
   ella.
 
+## Segundo bloque
+
+Lo que ha decidido el dueño, en el orden en que se hace. Cada punto va en su rama y con su PR.
+
+1. **Viento y torre de agua.** Los aerogeneradores dependen del viento de cada zona, no de la altura, con su vista. La
+   torre de agua sirve para empezar sin bomba.
+2. **Zonas y edificios que crecen.** Residencial y comercial de baja y de alta densidad, e industria. **Un solo edificio
+   por zona**: las variantes y los niveles, cuando el juego funcione. Crecen con calle, luz, agua y demanda, y se
+   abandonan si algo falta mucho tiempo. Tres barras de demanda, que se irán equilibrando.
+3. **Presupuesto.** Impuesto por zona, gasto mensual y préstamo. Quedarse en negativo tiene que tener castigo, para que
+   la gente gestione bien: perder la partida, pero solo cuando la ciudad haya avanzado.
+4. **Carreteras.** Con y sin aparcamiento a los lados, con carril bus, y rampas y pasos elevados para la autopista.
+5. **Tráfico y autobús.** El autobús va siempre por el carril bus si lo hay. Vecinos: cifras y algún aldeano paseando,
+   que seguir a cada uno baja el rendimiento.
+
+Que las calles lleven la tubería debajo le ha gustado: no se toca.
+
 ## Decidido en la fase 1
 
 - **Cuadrícula de celdas de 8 bloques** (`core/Grid`), media chunk: una celda es una calle de dos carriles con aceras o

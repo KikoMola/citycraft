@@ -18,6 +18,7 @@ import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Span;
+import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.world.WorksPainter;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -56,6 +57,9 @@ final class UtilityScenery implements AutoCloseable {
         this.city = city;
         this.wires = new TiledMesh(this::wires);
     }
+
+    /** El viento de todo el mapa. No cambia nunca. */
+    private TiledMesh wind;
 
     void rebuild(Collection<Long> regions) {
         wires.rebuild(regions);
@@ -129,12 +133,13 @@ final class UtilityScenery implements AutoCloseable {
         RenderSystem.enableCull();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
-        double turn = Util.getMillis() % 3_600_000L / 1000.0 * 1.3;
+        double seconds = Util.getMillis() % 3_600_000L / 1000.0;
         for (Building building : city.city().utilities().buildings()) {
             if (building.kind() == BuildingKind.WIND) {
                 Vec3 hub = new Vec3(building.centerX(), building.level() + 1 + WorksPainter.HUB, building.centerZ() + 2.4).subtract(eye);
+                double wind = city.terrain().wind(building.centerX(), building.centerZ());
                 for (int blade = 0; blade < 3; blade++) {
-                    blade(out, hub, turn + building.x() * 0.7 + blade * Math.PI * 2 / 3);
+                    blade(out, hub, seconds * (0.3 + 2.2 * wind) + building.x() * 0.7 + blade * Math.PI * 2 / 3);
                 }
             }
         }
@@ -182,7 +187,10 @@ final class UtilityScenery implements AutoCloseable {
 
     /** @param tool la electricidad o el agua */
     void drawLayer(Tool tool, Vec3 eye, Matrix4f modelView, Matrix4f projection) {
-        TiledMesh layer = layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> cells(out, tile, key)));
+        if (city.utilityTool().showsWind() && wind == null) {
+            wind = new TiledMesh(this::wind);
+        }
+        TiledMesh layer = city.utilityTool().showsWind() ? wind : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> cells(out, tile, key)));
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
@@ -224,9 +232,25 @@ final class UtilityScenery implements AutoCloseable {
         }
     }
 
+    /** De nada, donde no sopla, a blanco azulado donde mas. */
+    private void wind(BufferBuilder out, int tile) {
+        if (tile == TiledMesh.OUTER) {
+            return;
+        }
+        Landscape landscape = city.landscape();
+        for (int x = TiledMesh.tileX(tile); x < TiledMesh.tileX(tile) + TiledMesh.SIDE; x += Grid.CELL) {
+            for (int z = TiledMesh.tileZ(tile); z < TiledMesh.tileZ(tile) + TiledMesh.SIDE; z += Grid.CELL) {
+                double wind = landscape.terrain().wind(x + Grid.CELL / 2.0, z + Grid.CELL / 2.0);
+                int color = (int) (0x18 + 0xB0 * wind) << 24 | (wind < 0.33 ? 0x3E6FA3 : wind < 0.66 ? 0x63B7D8 : 0xD9F6FF);
+                float y = (float) Math.max(landscape.terrain().standY(x + 4, z + 4), Terrain.WATER_Y + 1) + 0.6F;
+                quad(out, new Vec3(x, y, z), new Vec3(x, y, z + Grid.CELL), new Vec3(x + Grid.CELL, y, z + Grid.CELL), new Vec3(x + Grid.CELL, y, z), color);
+            }
+        }
+    }
+
     /** Si un edificio necesita la corriente, o tiene que ver con el agua. */
     private static boolean consumes(Building building, Tool tool) {
-        return tool == Tool.POWER ? building.kind().load > 0 : building.power() == 0;
+        return tool == Tool.POWER ? building.kind().load > 0 : !building.kind().isPlant();
     }
 
     private static boolean served(Landscape landscape, Building building, int cell, Set<Integer> served, Tool tool) {
@@ -266,6 +290,9 @@ final class UtilityScenery implements AutoCloseable {
     @Override
     public void close() {
         wires.close();
+        if (wind != null) {
+            wind.close();
+        }
         closeLayers();
     }
 }

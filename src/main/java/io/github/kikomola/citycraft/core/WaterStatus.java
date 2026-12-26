@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import javax.annotation.Nullable;
+
 /**
  * A donde llega el agua. No se guarda: se calcula con lo construido y con la electricidad. Las calles llevan tuberia
  * debajo, y un edificio se engancha a las calles a las que da y a las tuberias que lo tocan.
@@ -39,20 +41,20 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
         utilities.pipes().forEach(pipe -> link(links, pipe.from(), pipe.to()));
         int stopped = 0;
         List<Building> pumps = new ArrayList<>();
-        Set<Integer> drains = new HashSet<>();
-        for (Building building : utilities.buildings().stream().filter(building -> building.kind().power(0) == 0)
+        List<Building> drains = new ArrayList<>();
+        for (Building building : utilities.buildings().stream().filter(building -> !building.kind().isPlant())
                 .sorted((one, other) -> Integer.compare(one.key(), other.key())).toList()) {
             attach(links, network, building);
             boolean works = power.served().contains(building.key());
             switch (building.kind()) {
-                case PUMP -> {
+                case PUMP, TOWER -> {
                     if (works) {
                         pumps.add(building);
                     }
                 }
                 case DRAIN -> {
                     if (works) {
-                        drains.add(building.key());
+                        drains.add(building);
                     }
                 }
                 default -> needs.put(building.key(), FOUNTAIN);
@@ -69,7 +71,7 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
             seen.addAll(grid);
             List<Integer> sources = pumps.stream().map(Building::key).filter(grid::contains).toList();
             // Sin desague que se la lleve, el agua no corre.
-            int left = Math.min(sources.size(), (int) drains.stream().filter(grid::contains).count()) * BuildingKind.FLOW;
+            int left = Math.min(flow(pumps, grid), flow(drains, grid));
             for (int node : walk(sources, links).keySet()) {
                 int need = needs.getOrDefault(node, 0);
                 if (need > 0 && need <= left) {
@@ -78,8 +80,13 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
                 }
             }
         }
-        return new WaterStatus(served, needs.size(), pumps.size() * BuildingKind.FLOW, drains.size() * BuildingKind.FLOW,
+        return new WaterStatus(served, needs.size(), flow(pumps, null), flow(drains, null),
                 needs.values().stream().mapToInt(Integer::intValue).sum(), stopped);
+    }
+
+    /** Lo que mueven los que estan en una red, o todos. */
+    private static int flow(List<Building> buildings, @Nullable Set<Integer> grid) {
+        return buildings.stream().filter(building -> grid == null || grid.contains(building.key())).mapToInt(building -> building.kind().flow).sum();
     }
 
     private static void attach(Map<Integer, List<Integer>> links, RoadNetwork network, Building building) {

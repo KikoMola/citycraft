@@ -35,7 +35,7 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
         return places - served.size();
     }
 
-    static PowerStatus of(RoadNetwork network, Utilities utilities) {
+    static PowerStatus of(Terrain terrain, RoadNetwork network, Utilities utilities) {
         Map<Integer, Integer> needs = new HashMap<>();
         for (Road road : network.roads()) {
             if (road.type().buildable) {
@@ -52,7 +52,7 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
         Set<Integer> served = new HashSet<>();
         int supply = 0;
         for (Map<Integer, Integer> grid : grids(utilities)) {
-            int left = grid.keySet().stream().map(utilities::building).filter(Objects::nonNull).mapToInt(Building::power).sum();
+            int left = grid.keySet().stream().map(utilities::building).filter(Objects::nonNull).mapToInt(building -> building.power(terrain)).sum();
             supply += left;
             Map<Integer, Consumer> reached = new HashMap<>();
             grid.forEach((node, hops) -> {
@@ -89,13 +89,13 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
         }
         List<Map<Integer, Integer>> grids = new ArrayList<>();
         Set<Integer> seen = new HashSet<>();
-        for (int plant : utilities.buildings().stream().filter(building -> building.power() > 0).map(Building::key).sorted().toList()) {
+        for (int plant : utilities.buildings().stream().filter(building -> building.kind().isPlant()).map(Building::key).sorted().toList()) {
             if (seen.contains(plant)) {
                 continue;
             }
             Set<Integer> members = walk(List.of(plant), wires).keySet();
             seen.addAll(members);
-            grids.add(walk(members.stream().filter(node -> utilities.building(node) != null && utilities.building(node).power() > 0).toList(), wires));
+            grids.add(walk(members.stream().filter(node -> utilities.building(node) != null && utilities.building(node).kind().isPlant()).toList(), wires));
         }
         return grids;
     }

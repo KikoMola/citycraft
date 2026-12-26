@@ -70,7 +70,7 @@ public final class Landscape {
         this.terrain = terrain;
         this.network = network;
         this.utilities = utilities;
-        this.power = PowerStatus.of(network, utilities);
+        this.power = PowerStatus.of(terrain, network, utilities);
         this.water = WaterStatus.of(network, utilities, power);
         for (Building building : utilities.buildings()) {
             regions(building).forEach(region -> lots.computeIfAbsent(region, key -> new ArrayList<>()).add(building));

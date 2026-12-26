@@ -83,6 +83,16 @@ class WaterTest {
     }
 
     @Test
+    void towersNeedNoShore() {
+        Town town = new Town();
+        town.city = town.city.pipe(town.drain.key(), town.street());
+        assertTrue(town.water().served().isEmpty());
+        town.city = town.city.place(PLAINS, BuildingKind.TOWER, town.streetX + 4, town.row - 1);
+        assertEquals(0, town.water().dry());
+        assertEquals(BuildingKind.TOWER.flow + BuildingKind.PUMP.flow, town.water().supply());
+    }
+
+    @Test
     void pipesRunUnderEverythingAndSkipStreets() {
         Town town = new Town();
         PipeDraft along = PipeDraft.of(town.city, Road.node(town.streetX, town.row), town.street());

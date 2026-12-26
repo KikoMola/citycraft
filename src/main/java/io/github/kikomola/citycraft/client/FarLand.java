@@ -135,6 +135,10 @@ final class FarLand implements AutoCloseable {
                 box(out, x + 20, y, z + 18, 3, 3, y + WorksPainter.CHIMNEY, 0x96614F);
                 box(out, x + 20, y, z + 3, 9, 9, y + 16, 0x7D7D73);
             }
+            case TOWER -> {
+                box(out, x + 2, y, z + 2, 4, 4, y + 9, 0x6B5233);
+                box(out, x + 1, y + 9, z + 1, 6, 6, y + 15, 0x575B5B);
+            }
             case PUMP -> {
                 box(out, x + 1, y, z + 2, 7, 12, y + 6, 0xD1B1A1);
                 box(out, x + 9, y, z + 2, 5, 5, y + 8, 0x3AAFD9);

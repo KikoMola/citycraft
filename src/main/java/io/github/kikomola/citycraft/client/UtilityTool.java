@@ -25,7 +25,7 @@ public final class UtilityTool {
     /** Lo que se puede construir. */
     public enum Mode {
         WIND(Tool.POWER, BuildingKind.WIND), COAL(Tool.POWER, BuildingKind.COAL), LINE(Tool.POWER, null),
-        PUMP(Tool.WATER, BuildingKind.PUMP), DRAIN(Tool.WATER, BuildingKind.DRAIN), FOUNTAIN(Tool.WATER, BuildingKind.FOUNTAIN), PIPE(Tool.WATER, null);
+        TOWER(Tool.WATER, BuildingKind.TOWER), PUMP(Tool.WATER, BuildingKind.PUMP), DRAIN(Tool.WATER, BuildingKind.DRAIN), FOUNTAIN(Tool.WATER, BuildingKind.FOUNTAIN), PIPE(Tool.WATER, null);
 
         public final Tool tool;
         @Nullable
@@ -47,7 +47,7 @@ public final class UtilityTool {
 
     private final ClientCity city;
     /** Lo ultimo elegido en cada herramienta. */
-    private final Map<Tool, Mode> modes = new EnumMap<>(Map.of(Tool.POWER, Mode.WIND, Tool.WATER, Mode.PUMP));
+    private final Map<Tool, Mode> modes = new EnumMap<>(Map.of(Tool.POWER, Mode.WIND, Tool.WATER, Mode.TOWER));
     @Nullable
     private Vec3 point;
     private int hover = NONE;
@@ -95,6 +95,11 @@ public final class UtilityTool {
         return (BuildingDraft) cached(Road.node(x, z), () -> BuildingDraft.near(city.terrain(), city.city(), mode.building, x, z));
     }
 
+    /** Si se esta buscando sitio para un aerogenerador: entonces se ensena el viento. */
+    public boolean showsWind() {
+        return city.tool() == Tool.POWER && mode() == Mode.WIND;
+    }
+
     /** El tendido que se construiria ahora. */
     @Nullable
     public LineDraft line() {
@@ -110,7 +115,7 @@ public final class UtilityTool {
     }
 
     private Object cached(long key, Supplier<Object> compute) {
-        long whole = key * 8 + mode().ordinal();
+        long whole = key * 16 + mode().ordinal();
         City now = city.city();
         if (draft == null || whole != draftKey || draftCity.money() != now.money() || draftCity.roads() != now.roads() || draftCity.utilities() != now.utilities()) {
             draft = compute.get();

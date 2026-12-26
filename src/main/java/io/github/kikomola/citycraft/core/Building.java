@@ -35,8 +35,8 @@ public record Building(BuildingKind kind, int x, int z, int level) {
         return Math.hypot(dx, dz);
     }
 
-    public int power() {
-        return kind.power(level);
+    public int power(Terrain terrain) {
+        return kind.power(terrain, x, z);
     }
 
     public long refund() {
