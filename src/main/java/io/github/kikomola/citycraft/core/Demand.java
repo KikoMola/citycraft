@@ -13,6 +13,9 @@ public record Demand(int homes, int shops, int industry, int jobs) {
     private static final int PIONEERS = 60;
     /** Cuantos empleos hacen falta por cada cien vecinos, y cuantos sostienen en tiendas y en fabricas. */
     private static final int WORKERS = 50;
+    /** Lo que quita o pone cada punto de impuesto, y lo que quita estar en numeros rojos. */
+    private static final int TAX = 5;
+    private static final int RED = 30;
     private static final int SHOP_JOBS = 22;
     private static final int INDUSTRY_JOBS = 34;
 
@@ -32,17 +35,27 @@ public record Demand(int homes, int shops, int industry, int jobs) {
             }
         }
         int population = city.population();
-        int workers = population * WORKERS / 100;
+        int workers = workers(population);
         int jobs = shopJobs + industryJobs;
         int empty = housing - population;
-        int homes = Math.max(0, PIONEERS - population / 4) + (jobs - workers) * 150 / (30 + workers) - empty * 120 / (30 + population);
-        int shops = missing(population * SHOP_JOBS / 100, shopJobs);
-        int industry = missing(12 + population * INDUSTRY_JOBS / 100, industryJobs);
+        int homes = Math.max(0, PIONEERS - population / 4) + (jobs - workers) * 150 / (30 + workers) - empty * 120 / (30 + population) + mood(city, Zone.Group.HOMES);
+        int shops = missing(population * SHOP_JOBS / 100, shopJobs, mood(city, Zone.Group.SHOPS));
+        int industry = missing(12 + population * INDUSTRY_JOBS / 100, industryJobs, mood(city, Zone.Group.INDUSTRY));
         return new Demand(Math.clamp(homes, 0, 100), shops, industry, jobs);
     }
 
-    private static int missing(int wanted, int have) {
-        return Math.clamp((wanted - have) * 200L / (12 + wanted), 0, 100);
+    private static int missing(int wanted, int have, int mood) {
+        // Un impuesto bajo no levanta tiendas donde no hacen falta.
+        return wanted <= have ? 0 : Math.clamp((wanted - have) * 200L / (12 + wanted) + mood, 0, 100);
+    }
+
+    static int workers(int population) {
+        return population * WORKERS / 100;
+    }
+
+    /** Lo que animan o desaniman los impuestos y las cuentas. */
+    private static int mood(City city, Zone.Group group) {
+        return (Budget.FAIR_TAX - city.budget().tax(group)) * TAX - (city.budget().redDays() > 0 ? RED : 0);
     }
 
     public int of(Zone.Group group) {

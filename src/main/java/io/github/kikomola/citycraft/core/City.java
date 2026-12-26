@@ -17,13 +17,15 @@ import javax.annotation.Nullable;
  * @param utilities  los edificios, el tendido y las tuberias
  * @param zones      las celdas reservadas
  * @param life       lo que pasa dentro de cada edificio de una zona, por su clave
+ * @param budget     los impuestos, el prestamo y los numeros rojos
  */
-public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities, Zones zones, Map<Integer, Life> life) {
+public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities, Zones zones, Map<Integer, Life> life,
+                   Budget budget) {
     public static final long STARTING_MONEY = 70_000;
 
     /** Una ciudad recien fundada, solo con la autopista que la une con el resto del mundo. */
     public static City found(Terrain terrain) {
-        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of());
+        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START);
     }
 
     public Calendar date() {
@@ -32,20 +34,49 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Una ciudad sin zonas ni vecinos. */
     public City(long step, long money, int population, RoadNetwork roads, Utilities utilities) {
-        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of());
+        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START);
     }
 
     /** Pasa un instante, sin que ocurra nada mas: de eso se encarga {@link Simulation}. */
     City next() {
-        return new City(step + 1, money, population, roads, utilities, zones, life);
+        return new City(step + 1, money, population, roads, utilities, zones, life, budget);
     }
 
     City with(Utilities now, Map<Integer, Life> lives, int people) {
-        return new City(step, money, people, roads, now, zones, lives);
+        return new City(step, money, people, roads, now, zones, lives, budget);
+    }
+
+    /** Con otras cifras. */
+    public City with(long nowStep, long nowMoney, int people, Budget nowBudget) {
+        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget);
+    }
+
+    /** Con otras obras. */
+    public City with(RoadNetwork network, Utilities now) {
+        return new City(step, money, population, network, now, zones, life, budget);
+    }
+
+    public City with(Zones painted) {
+        return new City(step, money, population, roads, utilities, painted, life, budget);
+    }
+
+    /** Cambia un impuesto. Devuelve la misma ciudad si no vale. */
+    public City tax(Zone.Group group, int percent) {
+        return percent < 0 || percent > Budget.MAX_TAX || percent == budget.tax(group) ? this : with(step, money, population, budget.tax(group, percent));
+    }
+
+    /** Pide un prestamo. Devuelve la misma ciudad si no se lo dan: solo hay uno a la vez. */
+    public City borrow(Loan loan) {
+        return budget.loan() != null || budget.peak() < loan.population ? this : with(step, money + loan.amount, population, budget.borrow(loan));
+    }
+
+    /** Acaba de pagar el prestamo. Devuelve la misma ciudad si no lo hay o no llega el dinero. */
+    public City repay() {
+        return budget.loan() == null || money < budget.owed() ? this : with(step, money - budget.owed(), population, budget.borrow(null));
     }
 
     private City pay(long cost, RoadNetwork network, Utilities now) {
-        return new City(step, money - cost, population, network, now, zones, life);
+        return new City(step, money - cost, population, network, now, zones, life, budget);
     }
 
     /** Reserva las celdas de un rectangulo. Devuelve la misma ciudad si no cambia ninguna. @param zone {@code null} para quitarla */
@@ -55,7 +86,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         }
         Set<Integer> cells = Zones.inside(zone == null ? zones.cells() : Zones.available(terrain, roads, utilities), from, to);
         Zones painted = zones.paint(cells, zone);
-        return painted == zones ? this : new City(step, money, population, roads, utilities, painted, life);
+        return painted == zones ? this : with(painted);
     }
 
     /** Construye una carretera. Devuelve la misma ciudad si no se puede. */

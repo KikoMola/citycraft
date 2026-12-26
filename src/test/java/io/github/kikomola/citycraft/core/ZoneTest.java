@@ -54,7 +54,7 @@ class ZoneTest {
         return city;
     }
 
-    private static City zoned() {
+    static City zoned() {
         City city = town();
         city = city.paint(PLAINS, Zone.RES_LOW, Road.node(X, Z), Road.node(X + 26, Z + 5));
         city = city.paint(PLAINS, Zone.RES_HIGH, Road.node(X, Z + 6), Road.node(X + 26, Z + 9));

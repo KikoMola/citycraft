@@ -13,6 +13,8 @@ import java.util.Map;
 public final class Simulation {
     /** Edificios que salen al dia por zona, en centesimas, con la demanda al maximo. */
     private static final int GROWTH = 60;
+    /** El impuesto a partir del cual los vecinos empiezan a marcharse. */
+    private static final int HIGH_TAX = 12;
 
     private final Terrain terrain;
 
@@ -29,7 +31,7 @@ public final class Simulation {
     }
 
     public City advance(City city, int steps) {
-        for (int i = 0; i < steps; i++) {
+        for (int i = 0; i < steps && !city.budget().broke(); i++) {
             city = city.next();
             if (city.step() % Calendar.STEPS_PER_DAY == 0) {
                 city = day(city);
@@ -53,7 +55,21 @@ public final class Simulation {
 
     private City day(City city) {
         look(city);
-        return grow(live(city));
+        return books(grow(live(city)));
+    }
+
+    /** Cobra y paga lo del dia. */
+    private static City books(City city) {
+        long money = city.money() + Accounts.of(city).today((int) (Math.floorMod(Calendar.days(city.step()) - 1, Calendar.DAYS_PER_MONTH)) + 1);
+        if (!city.budget().isGrown() && money < -Budget.TOWN_DEBT) {
+            money = Math.min(-Budget.TOWN_DEBT, Math.max(money, city.money()));
+        }
+        return city.with(city.step(), money, city.population(), city.budget().day(money, city.population()));
+    }
+
+    /** Los vecinos que admiten una vivienda: con impuestos muy altos se va parte de la gente. */
+    private static int capacity(City city, BuildingKind kind) {
+        return kind.room * Math.min(100, 100 - (city.budget().homes() - HIGH_TAX) * 10) / 100;
     }
 
     /** Los vecinos entran y salen, y lo que lleva mucho tiempo sin algo se abandona. */
@@ -73,7 +89,8 @@ public final class Simulation {
             int people = now.people();
             if (building.kind().zone.group == Zone.Group.HOMES) {
                 int step = Math.max(1, building.kind().room / 10);
-                people = trouble > Life.PATIENCE ? Math.max(0, people - step) : well ? Math.min(building.kind().room, people + step) : people;
+                int most = capacity(city, building.kind());
+                people = trouble > Life.PATIENCE ? Math.max(0, people - step) : people > most ? Math.max(most, people - step) : well ? Math.min(most, people + step) : people;
             }
             if (building.abandoned() && trouble > Life.COLLAPSE) {
                 fallen.add(key);

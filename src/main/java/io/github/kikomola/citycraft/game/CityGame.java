@@ -6,6 +6,7 @@ import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.Simulation;
 import io.github.kikomola.citycraft.core.Speed;
@@ -63,7 +64,7 @@ public final class CityGame extends SavedData {
         City city = GameCodecs.CITY.parse(NbtOps.INSTANCE, tag.get("city")).getOrThrow();
         if (!tag.getCompound("city").contains("network")) {
             // Las ciudades de antes de las carreteras no tenian autopista.
-            city = new City(city.step(), city.money(), city.population(), City.found(terrain).roads(), Utilities.EMPTY);
+            city = city.with(City.found(terrain).roads(), Utilities.EMPTY);
         }
         return new CityGame(setup, terrain, city);
     }
@@ -92,6 +93,9 @@ public final class CityGame extends SavedData {
 
     /** @return si ha cambiado */
     boolean setSpeed(Speed wanted) {
+        if (city.budget().broke()) {
+            return false;
+        }
         boolean changed = speed != wanted;
         speed = wanted;
         return changed;
@@ -124,12 +128,21 @@ public final class CityGame extends SavedData {
         return change(city.paint(terrain, zone, from, to));
     }
 
+    boolean tax(Zone.Group group, int percent) {
+        return change(city.tax(group, percent));
+    }
+
+    /** @param loan {@code null} para acabar de pagar el que haya */
+    boolean bank(@Nullable Loan loan) {
+        return change(loan == null ? city.repay() : city.borrow(loan));
+    }
+
     boolean clear(int cell) {
         return change(city.clear(cell));
     }
 
     private boolean change(City next) {
-        boolean changed = next != city;
+        boolean changed = next != city && !city.budget().broke();
         if (changed) {
             city = next;
             setDirty();
@@ -145,6 +158,9 @@ public final class CityGame extends SavedData {
         City before = city;
         city = simulation.advance(city, speed.stepsPerTick);
         setDirty();
+        if (city.budget().broke()) {
+            speed = Speed.PAUSED;
+        }
         return Calendar.days(before.step()) != Calendar.days(city.step()) || before.money() != city.money()
                 || before.population() != city.population();
     }

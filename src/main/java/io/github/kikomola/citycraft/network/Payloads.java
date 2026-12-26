@@ -4,9 +4,11 @@ import java.util.List;
 import java.util.Optional;
 
 import io.github.kikomola.citycraft.CityCraft;
+import io.github.kikomola.citycraft.core.Budget;
 import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -42,12 +44,13 @@ public final class Payloads {
     }
 
     /** Servidor a cliente: las cifras que cambian con el tiempo. */
-    public record Pulse(long step, long money, int population, Speed speed) implements CustomPacketPayload {
+    public record Pulse(long step, long money, int population, Budget budget, Speed speed) implements CustomPacketPayload {
         public static final Type<Pulse> TYPE = new Type<>(CityCraft.id("pulse"));
         public static final StreamCodec<ByteBuf, Pulse> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, Pulse::step,
                 ByteBufCodecs.VAR_LONG, Pulse::money,
                 ByteBufCodecs.VAR_INT, Pulse::population,
+                ByteBufCodecs.fromCodec(GameCodecs.BUDGET), Pulse::budget,
                 SPEED, Pulse::speed,
                 Pulse::new);
 
@@ -64,6 +67,31 @@ public final class Payloads {
 
         @Override
         public Type<SetSpeed> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: cambiar un impuesto. */
+    public record SetTax(Zone.Group group, int percent) implements CustomPacketPayload {
+        public static final Type<SetTax> TYPE = new Type<>(CityCraft.id("set_tax"));
+        public static final StreamCodec<ByteBuf, SetTax> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.ZONE_GROUP), SetTax::group,
+                ByteBufCodecs.VAR_INT, SetTax::percent,
+                SetTax::new);
+
+        @Override
+        public Type<SetTax> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: pedir un prestamo, o acabar de pagar el que hay si no se dice cual. */
+    public record Bank(Optional<Loan> loan) implements CustomPacketPayload {
+        public static final Type<Bank> TYPE = new Type<>(CityCraft.id("bank"));
+        public static final StreamCodec<ByteBuf, Bank> CODEC = ByteBufCodecs.optional(ByteBufCodecs.fromCodec(GameCodecs.LOAN)).map(Bank::new, Bank::loan);
+
+        @Override
+        public Type<Bank> type() {
             return TYPE;
         }
     }
