@@ -15,6 +15,7 @@ import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Demand;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Land;
+import io.github.kikomola.citycraft.core.Milestone;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Span;
@@ -23,6 +24,7 @@ import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.network.Payloads;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -32,6 +34,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Lo que sabe este cliente de la ciudad en la que esta. Solo pide cosas al servidor y dibuja lo que le cuenta. */
 public final class ClientCity {
+    /** Lo que se celebra cada objetivo, en milisegundos. */
+    private static final long PARTY = 12_000;
     @Nullable
     private static ClientCity current;
 
@@ -62,6 +66,11 @@ public final class ClientCity {
     private boolean showHelp;
     private boolean showBudget;
     private boolean showSun;
+    private boolean showGoals;
+    /** Lo que se acaba de alcanzar, y hasta cuando se celebra. */
+    @Nullable
+    private Milestone reached;
+    private long party;
     /** La vista que se ensena, o {@code null}, y la que se ensenara al volver a abrirlas. */
     @Nullable
     private View view;
@@ -109,9 +118,11 @@ public final class ClientCity {
             clear();
             current = new ClientCity(welcome);
         } else if (message instanceof Payloads.Pulse pulse && current != null) {
+            Milestone before = current.city.budget().milestone();
             current.city = current.city.with(pulse.step(), pulse.money(), pulse.population(), pulse.budget()).withJam(pulse.jam());
             current.look();
             current.speed = pulse.speed();
+            current.celebrate(before, pulse.budget().milestone());
         } else if (message instanceof Payloads.RoadChange change && current != null) {
             current.change(current.city.roads().apply(change.patch()), current.city.utilities());
             current.sound(!change.patch().removed().isEmpty());
@@ -218,6 +229,24 @@ public final class ClientCity {
         }
         accounts = Accounts.of(city, land);
         people.refresh();
+    }
+
+    private void celebrate(Milestone before, Milestone now) {
+        if (now.compareTo(before) > 0) {
+            reached = now;
+            party = Util.getMillis() + PARTY;
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1, 0.8F));
+        }
+    }
+
+    /** Lo que se esta celebrando, o {@code null}. */
+    @Nullable
+    public Milestone reached() {
+        return Util.getMillis() < party ? reached : null;
+    }
+
+    public void stopParty() {
+        party = 0;
     }
 
     private void sound(boolean demolished) {
@@ -365,6 +394,7 @@ public final class ClientCity {
         showHelp = !showHelp;
         showBudget = false;
         showSun = false;
+        showGoals = false;
     }
 
     @Nullable
@@ -415,6 +445,19 @@ public final class ClientCity {
         showBudget = !showBudget;
         showHelp = false;
         showSun = false;
+        showGoals = false;
+    }
+
+    /** Si estan abiertos los objetivos. */
+    public boolean showGoals() {
+        return showGoals;
+    }
+
+    public void toggleGoals() {
+        showGoals = !showGoals;
+        showBudget = false;
+        showSun = false;
+        showHelp = false;
     }
 
     /** Si esta abierto el menu del sol. */
@@ -426,5 +469,6 @@ public final class ClientCity {
         showSun = !showSun;
         showBudget = false;
         showHelp = false;
+        showGoals = false;
     }
 }

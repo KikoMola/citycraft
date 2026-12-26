@@ -174,7 +174,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Pide un prestamo. Devuelve la misma ciudad si no se lo dan: solo hay uno a la vez. */
     public City borrow(Loan loan) {
-        return budget.loan() != null || budget.peak() < loan.population ? this : with(step, money + loan.amount, population, budget.borrow(loan));
+        return budget.loan() != null || !budget.reached(loan.from) ? this : with(step, money + loan.amount, population, budget.borrow(loan));
     }
 
     /** Acaba de pagar el prestamo. Devuelve la misma ciudad si no lo hay o no llega el dinero. */

@@ -92,6 +92,25 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
    - Las **luces y las sombras** tienen que responder a donde esté el sol. Ventanas y farolas encendidas de noche, solo
      como decoración y con opción de quitarlas.
 
+## Quinto bloque
+
+Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
+
+1. **Objetivos de ciudad.** Hecho. Hitos por población que dan dinero y desbloquean edificios, en lugar de los límites
+   sueltos de antes.
+2. **Barrios.** Pintar una zona, ponerle nombre y darle tres o cuatro normas propias.
+3. **Rotondas y semáforos.** Las rotondas son **prefabricadas**: el dueño no quiere que se tracen, porque en bloques es
+   complicado. Un par de modelos listos para colocar. Los semáforos salen solos en los cruces grandes.
+4. **Sonido.** Tráfico, pájaros, obras y sirenas según lo que se tenga cerca, con sonidos de Minecraft y su volumen.
+5. **Equilibrio y primeros pasos.** Una guía corta para la primera ciudad y un repaso de la dificultad.
+
+## Decidido en los objetivos
+
+- **`core/Milestone`** sale del máximo de vecinos que ha tenido la ciudad (`Budget.peak`), así que no se guarda y no se
+  pierde al encoger. Lo que abre cada uno está en `BuildingKind.from` y `Loan.from`.
+- El premio se da en `Simulation.books` al pasar de uno a otro. Una partida que ya lo había pasado no lo cobra.
+- Se puede quebrar desde `Milestone.CITY`. Un servicio nunca se echa en falta antes de poder construirse: hay una prueba.
+
 ## Decidido en la fase 1
 
 - **Cuadrícula de celdas de 8 bloques** (`core/Grid`), media chunk: una celda es una calle de dos carriles con aceras o
@@ -208,7 +227,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 ## Decidido en los servicios
 
 - **`core/Service`** es cada servicio, con su pestaña (`Group`). Un edificio público es un `BuildingKind` con su servicio,
-  cuántos atiende, hasta dónde llega y desde cuántos vecinos se puede construir.
+  cuántos atiende, hasta dónde llega y desde qué objetivo se puede construir.
 - **`core/Coverage`** dice a quién atiende cada uno. No se guarda. Cuenta plazas, no vecinos de verdad, así solo cambia con
   las obras. Un edificio sin la luz o el agua que pide no atiende. Uno que no atiende a nadie (`serves` a 0), como la
   cárcel, ayuda a los de su servicio a los que llega.

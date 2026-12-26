@@ -21,29 +21,29 @@ public enum BuildingKind {
     STORE(2, 2, Zone.COM_HIGH, 80, 18, 30),
     FACTORY(3, 2, Zone.INDUSTRY, 60, 20, 20),
     /** Se va llenando, y cuando no le cabe mas deja de recoger. */
-    LANDFILL(4, 4, 4_000, 75, 10, 0, Service.GARBAGE, 1_200, 60, 0),
-    RECYCLER(3, 3, 14_000, 225, 80, 10, Service.GARBAGE, 900, 45, 300),
+    LANDFILL(4, 4, 4_000, 75, 10, 0, Service.GARBAGE, 1_200, 60, Milestone.HAMLET),
+    RECYCLER(3, 3, 14_000, 225, 80, 10, Service.GARBAGE, 900, 45, Milestone.TOWN),
     /** Quema basura y da luz: poca, pero desde el primer dia. */
-    INCINERATOR(3, 3, 9_000, 175, 0, 0, Service.GARBAGE, 600, 45, 0),
-    STATION(2, 2, 3_500, 90, 25, 8, Service.POLICE, 500, 22, 0),
-    HEADQUARTERS(3, 3, 16_000, 325, 90, 25, Service.POLICE, 2_600, 45, 300),
+    INCINERATOR(3, 3, 9_000, 175, 0, 0, Service.GARBAGE, 600, 45, Milestone.HAMLET),
+    STATION(2, 2, 3_500, 90, 25, 8, Service.POLICE, 500, 22, Milestone.VILLAGE),
+    HEADQUARTERS(3, 3, 16_000, 325, 90, 25, Service.POLICE, 2_600, 45, Milestone.CITY),
     /** No vigila a nadie, pero descarga a las comisarias. */
-    PRISON(5, 4, 28_000, 450, 120, 60, Service.POLICE, 0, 200, 1_000),
-    CLINIC(2, 2, 4_000, 100, 25, 12, Service.HEALTH, 400, 20, 0),
-    HEALTH_CENTRE(3, 2, 12_000, 250, 60, 30, Service.HEALTH, 1_200, 32, 300),
-    HOSPITAL(4, 3, 40_000, 750, 250, 120, Service.HEALTH, 5_000, 80, 1_000),
+    PRISON(5, 4, 28_000, 450, 120, 60, Service.POLICE, 0, 200, Milestone.BIG_CITY),
+    CLINIC(2, 2, 4_000, 100, 25, 12, Service.HEALTH, 400, 20, Milestone.VILLAGE),
+    HEALTH_CENTRE(3, 2, 12_000, 250, 60, 30, Service.HEALTH, 1_200, 32, Milestone.TOWN),
+    HOSPITAL(4, 3, 40_000, 750, 250, 120, Service.HEALTH, 5_000, 80, Milestone.BIG_CITY),
     /** Se llena, como el vertedero. */
-    CEMETERY(4, 3, 3_500, 40, 0, 0, Service.BURIAL, 1_500, 60, 0),
-    CREMATORIUM(2, 2, 8_000, 130, 60, 4, Service.BURIAL, 2_500, 60, 300),
-    NURSERY(2, 2, 3_000, 75, 20, 8, Service.NURSERY, 500, 16, 0),
-    PRIMARY_SCHOOL(3, 2, 7_000, 160, 40, 16, Service.PRIMARY, 900, 24, 0),
-    SECONDARY_SCHOOL(3, 3, 18_000, 350, 80, 30, Service.SECONDARY, 2_200, 38, 300),
-    UNIVERSITY(5, 4, 60_000, 1_100, 250, 80, Service.UNIVERSITY, 8_000, 100, 1_000),
-    FIRE_STATION(2, 2, 3_800, 100, 20, 12, Service.FIRE, 700, 24, 0),
-    FIRE_HEADQUARTERS(3, 3, 17_000, 350, 80, 40, Service.FIRE, 3_200, 48, 300),
-    PLAYGROUND(2, 2, 1_800, 20, 0, 0, Service.LEISURE, 300, 14, 0),
-    PARK(4, 4, 6_000, 60, 0, 6, Service.LEISURE, 1_500, 28, 0),
-    SPORTS(4, 3, 9_000, 100, 40, 6, Service.LEISURE, 2_500, 40, 300);
+    CEMETERY(4, 3, 3_500, 40, 0, 0, Service.BURIAL, 1_500, 60, Milestone.HAMLET),
+    CREMATORIUM(2, 2, 8_000, 130, 60, 4, Service.BURIAL, 2_500, 60, Milestone.TOWN),
+    NURSERY(2, 2, 3_000, 75, 20, 8, Service.NURSERY, 500, 16, Milestone.VILLAGE),
+    PRIMARY_SCHOOL(3, 2, 7_000, 160, 40, 16, Service.PRIMARY, 900, 24, Milestone.VILLAGE),
+    SECONDARY_SCHOOL(3, 3, 18_000, 350, 80, 30, Service.SECONDARY, 2_200, 38, Milestone.TOWN),
+    UNIVERSITY(5, 4, 60_000, 1_100, 250, 80, Service.UNIVERSITY, 8_000, 100, Milestone.BIG_CITY),
+    FIRE_STATION(2, 2, 3_800, 100, 20, 12, Service.FIRE, 700, 24, Milestone.VILLAGE),
+    FIRE_HEADQUARTERS(3, 3, 17_000, 350, 80, 40, Service.FIRE, 3_200, 48, Milestone.CITY),
+    PLAYGROUND(2, 2, 1_800, 20, 0, 0, Service.LEISURE, 300, 14, Milestone.VILLAGE),
+    PARK(4, 4, 6_000, 60, 0, 6, Service.LEISURE, 1_500, 28, Milestone.VILLAGE),
+    SPORTS(4, 3, 9_000, 100, 40, 6, Service.LEISURE, 2_500, 40, Milestone.TOWN);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -78,23 +78,23 @@ public enum BuildingKind {
     /** Vecinos y empleos a los que puede atender, y hasta que distancia por las calles, en celdas. */
     public final int serves;
     public final int reach;
-    /** Los vecinos que ha tenido que tener la ciudad para que se pueda construir. */
-    public final int grown;
+    /** Lo que tiene que haber llegado a ser la ciudad para que se pueda construir. */
+    public final Milestone from;
 
     BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water) {
-        this(width, depth, cost, upkeep, site, load, flow, water, null, 0, null, 0, 0, 0);
+        this(width, depth, cost, upkeep, site, load, flow, water, null, 0, null, 0, 0, Milestone.HAMLET);
     }
 
     BuildingKind(int width, int depth, Zone zone, int load, int water, int room) {
-        this(width, depth, 0, 0, Site.ZONE, load, 0, water, zone, room, null, 0, 0, 0);
+        this(width, depth, 0, 0, Site.ZONE, load, 0, water, zone, room, null, 0, 0, Milestone.HAMLET);
     }
 
-    BuildingKind(int width, int depth, int cost, int upkeep, int load, int water, Service service, int serves, int reach, int grown) {
-        this(width, depth, cost, upkeep, Site.STREET, load, 0, water, null, 0, service, serves, reach, grown);
+    BuildingKind(int width, int depth, int cost, int upkeep, int load, int water, Service service, int serves, int reach, Milestone from) {
+        this(width, depth, cost, upkeep, Site.STREET, load, 0, water, null, 0, service, serves, reach, from);
     }
 
     BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water, @Nullable Zone zone, int room,
-                 @Nullable Service service, int serves, int reach, int grown) {
+                 @Nullable Service service, int serves, int reach, Milestone from) {
         this.width = width;
         this.depth = depth;
         this.cost = cost;
@@ -108,7 +108,7 @@ public enum BuildingKind {
         this.service = service;
         this.serves = serves;
         this.reach = reach;
-        this.grown = grown;
+        this.from = from;
     }
 
     public String id() {

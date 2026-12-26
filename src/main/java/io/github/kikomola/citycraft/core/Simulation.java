@@ -91,6 +91,7 @@ public final class Simulation {
         if (!city.budget().isGrown() && money < -Budget.TOWN_DEBT) {
             money = Math.min(-Budget.TOWN_DEBT, Math.max(money, city.money()));
         }
+        money += Milestone.prizes(city.budget().peak(), city.population());
         return city.with(city.step(), money, city.population(), city.budget().turn(money, city.population()));
     }
 

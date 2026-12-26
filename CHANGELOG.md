@@ -53,13 +53,13 @@
 - Un botón con todas las vistas: tráfico, valor del suelo, contaminación, electricidad, agua y servicios.
 - Servicios: cada edificio público atiende a un máximo de vecinos y empleos, yendo por las calles y empezando por los más
   cercanos. Antes de colocarlo se ve hasta dónde llegaría. Hacen falta desde los 200 vecinos.
-- Basura: vertedero, que con los años se llena; incineradora, que da 600 kW pero ensucia; y planta de reciclaje, desde
-  los 300 vecinos. Si nadie la recoge, baja el valor del suelo y, a los dos meses, los edificios empiezan a vaciarse.
-- Policía: comisaría de barrio; central, desde los 300 vecinos; y cárcel, desde los 1.000, con la que las comisarías
+- Basura: vertedero, que con los años se llena; incineradora, que da 600 kW pero ensucia; y planta de reciclaje, para
+  las villas. Si nadie la recoge, baja el valor del suelo y, a los cuatro días, los edificios empiezan a vaciarse.
+- Policía: comisaría de barrio; central, para las ciudades; y cárcel, para las grandes, con la que las comisarías
   atienden a la mitad más, aunque baja el valor de lo que tiene alrededor.
-- Salud: clínica, centro de salud (300 vecinos) y hospital (1.000) para quien vive en la ciudad, y cementerio, que se
-  llena, y crematorio (300). Si nadie entierra a los muertos, a los tres meses las casas empiezan a vaciarse.
-- Educación: escuela infantil, primaria, instituto (300 vecinos) y universidad (1.000). Los vecinos aprenden poco a poco,
+- Salud: clínica, centro de salud y hospital para quien vive en la ciudad, y cementerio, que se
+  llena, y crematorio. Si nadie entierra a los muertos, a los seis días las casas empiezan a vaciarse.
+- Educación: escuela infantil, primaria, instituto y universidad. Los vecinos aprenden poco a poco,
   y con estudios pagan hasta un 25 % más y los comercios rinden hasta un 30 % más.
 - Tranvía rojo, bajo y articulado, que va por las calles. Tres carreteras nuevas: avenida con doble vía en medio, calle
   con vía única en medio y calle con vía a un lado y aparcamiento al otro.
@@ -70,13 +70,16 @@
   estudios. En cada nivel cabe más gente, y las fábricas ensucian menos. Hace falta que sobren luz y agua. Al dejar el
   ratón sobre un edificio se ve su nivel y lo que le falta para el siguiente.
 - Tres edificios distintos en cada zona, y cada uno cambia con el nivel.
-- Incendios, pocos y solo desde los 200 vecinos, y bomberos: parque pequeño y central (300 vecinos). Con ellos cerca, el
+- Incendios, pocos y solo desde los 200 vecinos, y bomberos: parque pequeño y central. Con ellos cerca, el
   fuego se apaga sin daños; sin ellos se pierde el edificio y puede arder el de al lado. El aviso lleva la cámara al fuego.
-- Parque infantil, parque con estanque y campo de deportes (300 vecinos), que suben el valor de los barrios.
+- Parque infantil, parque con estanque y campo de deportes, que suben el valor de los barrios.
 - Un día dura 30 segundos a velocidad normal, y las cuentas van por días. La ciudad crece y gana al mismo ritmo que antes.
   En las partidas ya empezadas cambia la fecha.
 - Luz y sombras de verdad: cada edificio da la suya según dónde esté el sol. Por defecto está fijo. Un menú (tecla L) deja
   moverlo a mano, hasta hacerlo de noche, o que siga la hora de la ciudad.
 - De noche se encienden ventanas, farolas y faros. Las sombras y las luces se pueden quitar.
 - F1 quita los paneles, para hacer fotos.
+- Objetivos: de aldea a metrópolis, en siete pasos. Cada uno da dinero y abre edificios nuevos, y sustituyen a los límites
+  de vecinos que tenía cada edificio. Se ven con la tecla O o al hacer clic en los vecinos.
+- Al cambiar el tamaño de la ventana, los botones de las líneas y de los impuestos siguen funcionando.
 - Logo del mod.

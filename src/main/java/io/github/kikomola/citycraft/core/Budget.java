@@ -21,7 +21,7 @@ public record Budget(int homes, int shops, int industry, @Nullable Loan loan, in
     public static final Budget START = new Budget(FAIR_TAX, FAIR_TAX, FAIR_TAX, null, 0, 0, 0, false);
 
     /** Los vecinos con los que una ciudad ya no es un pueblo: desde ahi se puede perder. */
-    public static final int GROWN = 500;
+    public static final int GROWN = Milestone.CITY.population;
     /** Dias seguidos en numeros rojos que aguanta. */
     public static final int RED_DAYS = 12;
     /** Lo mas que puede deber un pueblo: del resto se hace cargo el estado. */
@@ -33,6 +33,15 @@ public record Budget(int homes, int shops, int industry, @Nullable Loan loan, in
             case SHOPS -> shops;
             case INDUSTRY -> industry;
         };
+    }
+
+    /** Lo que ha llegado a ser la ciudad. */
+    public Milestone milestone() {
+        return Milestone.at(peak);
+    }
+
+    public boolean reached(Milestone milestone) {
+        return peak >= milestone.population;
     }
 
     /** Si la ciudad ya se puede perder. */
