@@ -69,7 +69,7 @@ public final class Land {
             } else if (kind == BuildingKind.FOUNTAIN) {
                 stamp(nice, x, z, 9, 16);
             } else if (kind.service == Service.LEISURE) {
-                stamp(nice, x, z, 4 + kind.width * 1.5, kind == BuildingKind.PARK ? 16 : 9);
+                stamp(nice, x, z, (kind.group() == Service.Group.MONUMENTS ? 6 : 4) + kind.width * 1.5, kind.beauty());
             } else if (kind == BuildingKind.PRISON) {
                 stamp(nice, x, z, 9, -14); // nadie la quiere cerca
             }

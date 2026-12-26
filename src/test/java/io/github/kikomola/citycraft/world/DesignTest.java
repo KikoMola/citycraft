@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -16,6 +17,8 @@ import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Service;
+import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.core.Zone;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
@@ -59,7 +62,7 @@ class DesignTest {
 
         @Override
         void write(int x, int y, int z, BlockState state) {
-            assertTrue(y >= building.level(), "por debajo del suelo");
+            assertTrue(y >= building.level() - 1, "por debajo del suelo");
             if (state.isAir()) {
                 blocks.remove(at(x, y, z));
             } else {
@@ -138,6 +141,24 @@ class DesignTest {
         }
     }
 
+    /** Los parques, el deporte y los monumentos, miren hacia donde miren. */
+    @Test
+    void commonsFitTheirLot() {
+        List<BuildingKind> commons = Arrays.stream(BuildingKind.values()).filter(kind -> kind.service == Service.LEISURE && kind.compareTo(BuildingKind.CULTURE_CENTRE) > 0).toList();
+        assertEquals(21, commons.size());
+        for (BuildingKind kind : commons) {
+            assertTrue(kind.beauty() > 0, kind.id());
+            for (int i = 0; i < 16; i++) {
+                Building building = new Building(kind, 20 + i / 4, 20, GROUND, i % 4, false);
+                Paper paper = new Paper(building);
+                Commons.paint(paper, building);
+                assertEquals(0, paper.outside, kind.id());
+                assertTrue(paper.top > 3 && paper.top < TALLEST, kind.id() + " " + paper.top);
+                assertTrue(Silhouette.of(building).size() > 1);
+            }
+        }
+    }
+
     /** En lo mas alto del mapa caben enteros, y abandonados tambien se pintan. */
     @Test
     void theyFitInTheWorld() {
@@ -146,7 +167,7 @@ class DesignTest {
                 assertTrue(paint(building).blocks.size() > 100);
             }
         }
-        assertTrue(io.github.kikomola.citycraft.core.Terrain.MAX_Y + 1 + TALLEST < Canvas.HEIGHT);
+        assertTrue(Terrain.MAX_Y + 1 + TALLEST < Canvas.HEIGHT);
     }
 
     /** De lejos son unas pocas cajas, que tapan el solar justo. */

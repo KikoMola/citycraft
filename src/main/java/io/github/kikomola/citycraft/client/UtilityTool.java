@@ -36,7 +36,12 @@ public final class UtilityTool {
         CEMETERY(BuildingKind.CEMETERY), CREMATORIUM(BuildingKind.CREMATORIUM),
         NURSERY(BuildingKind.NURSERY), PRIMARY_SCHOOL(BuildingKind.PRIMARY_SCHOOL), SECONDARY_SCHOOL(BuildingKind.SECONDARY_SCHOOL), UNIVERSITY(BuildingKind.UNIVERSITY),
         FIRE_STATION(BuildingKind.FIRE_STATION), FIRE_HEADQUARTERS(BuildingKind.FIRE_HEADQUARTERS),
-        PLAYGROUND(BuildingKind.PLAYGROUND), PARK(BuildingKind.PARK), SPORTS(BuildingKind.SPORTS);
+        PLAYGROUND(BuildingKind.PLAYGROUND), PARK(BuildingKind.PARK), SQUARE(BuildingKind.SQUARE), ROSE_GARDEN(BuildingKind.ROSE_GARDEN), DOG_PARK(BuildingKind.DOG_PARK),
+        POND(BuildingKind.POND), ZEN_GARDEN(BuildingKind.ZEN_GARDEN), BOTANIC(BuildingKind.BOTANIC),
+        BASKETBALL(BuildingKind.BASKETBALL), SPORTS(BuildingKind.SPORTS), TENNIS(BuildingKind.TENNIS), SKATE_PARK(BuildingKind.SKATE_PARK), CLIMBING(BuildingKind.CLIMBING),
+        SWIMMING_POOL(BuildingKind.SWIMMING_POOL), GYMNASIUM(BuildingKind.GYMNASIUM), STADIUM(BuildingKind.STADIUM),
+        STATUE(BuildingKind.STATUE), OBELISK(BuildingKind.OBELISK), CLOCK_TOWER(BuildingKind.CLOCK_TOWER), OLD_MILL(BuildingKind.OLD_MILL), LIGHTHOUSE(BuildingKind.LIGHTHOUSE),
+        ARCH(BuildingKind.ARCH), CASTLE(BuildingKind.CASTLE), COLOSSUS(BuildingKind.COLOSSUS);
 
         public final Tool tool;
         @Nullable
@@ -54,7 +59,7 @@ public final class UtilityTool {
         /** La pestana en la que esta, si tiene. */
         @Nullable
         public Service.Group group() {
-            return building == null || building.service == null ? null : building.service.group;
+            return building == null ? null : building.group();
         }
 
         public String key() {

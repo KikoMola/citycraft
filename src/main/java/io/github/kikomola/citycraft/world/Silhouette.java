@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 
 /**
- * Un edificio de zona a grandes rasgos, para verlo de lejos: unas cuantas cajas sacadas de sus propios bloques. Asi cada
+ * Un edificio de zona, o un sitio de todos, a grandes rasgos, para verlo de lejos: unas cuantas cajas sacadas de sus propios bloques. Asi cada
  * forma nueva se ve bien de lejos sin tener que dibujarla dos veces.
  *
  * @param x    desde la esquina noroeste del solar, en bloques
@@ -40,7 +40,11 @@ public record Silhouette(int x, int z, int width, int depth, int top, int side, 
 
     private static List<Silhouette> trace(Building building) {
         Sketch sketch = new Sketch(building);
-        ZonePainter.paint(sketch, building);
+        if (building.kind().zone != null) {
+            ZonePainter.paint(sketch, building);
+        } else {
+            Commons.paint(sketch, building);
+        }
         int wide = building.width() * Grid.CELL / CELL;
         int deep = building.depth() * Grid.CELL / CELL;
         Silhouette[] cells = new Silhouette[wide * deep];

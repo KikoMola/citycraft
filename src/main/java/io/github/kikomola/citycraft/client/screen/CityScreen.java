@@ -107,6 +107,8 @@ public class CityScreen extends Screen {
     private static final int PARTY_WIDTH = 230;
     private static final int PARTY_Y = 30;
     private static final int PRIZE = 20;
+    /** Los dibujos que caben en una fila. */
+    private static final int GIFTS = 8;
     /** De lo que aun hay tiempo de arreglar. */
     private static final int SOON = 0xFFF2C230;
     private static final int GUIDE_WIDTH = 190;
@@ -474,8 +476,8 @@ public class CityScreen extends Screen {
         }
         Map<Object, Integer> next = new HashMap<>();
         for (UtilityTool.Mode mode : UtilityTool.Mode.values()) {
-            int x = utilityPanelX() + 6 + (next.merge(mode.group() == null ? mode.tool : mode.group(), 1, Integer::sum) - 1) * (POWER + 3);
-            UiButton button = UiButton.icon(x, utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
+            int x = utilityPanelX() + 6 + (next.merge(mode.group() == null ? mode.tool : mode.group(), 1, Integer::sum) - 1) * (buttonWidth(mode) + 3);
+            UiButton button = UiButton.icon(x, utilityPanelY() + 28, buttonWidth(mode), ROAD_HEIGHT, Component.translatable(mode.key()),
                     (g, fx, fy, w, h, color) -> {
                         utilityIcon(g, mode, fx + (w - 16) / 2, fy + (h - 16) / 2);
                         if (mode.building != null && !ClientCity.current().city().budget().reached(mode.building.from)) {
@@ -489,6 +491,11 @@ public class CityScreen extends Screen {
                     : locked(button.getMessage(), mode.building.from)));
             utilities.put(mode, addRenderableWidget(button));
         }
+    }
+
+    /** En las pestanas con muchas cosas, los botones son mas estrechos. */
+    private static int buttonWidth(UtilityTool.Mode mode) {
+        return mode.building != null && mode.building.service == Service.LEISURE ? ZONE : POWER;
     }
 
     private void zoneButtons(ZoneTool tool) {
@@ -996,7 +1003,7 @@ public class CityScreen extends Screen {
                     : bad ? Component.translatable("citycraft.water.dry", water.dry()) : Component.translatable("citycraft.water.all");
         }
         // Al lado de los botones, como va la red.
-        int left = x + 12 + (int) utilities.keySet().stream().filter(other -> other.tool == mode.tool && other.group() == mode.group()).count() * (POWER + 3);
+        int left = x + 12 + (int) utilities.keySet().stream().filter(other -> other.tool == mode.tool && other.group() == mode.group()).count() * (buttonWidth(mode) + 3);
         int row = y + 30;
         for (FormattedCharSequence line : font.split(state, right - left)) {
             g.drawString(font, line, left, row, bad ? Ui.BAD : Ui.MUTED, false);
@@ -1284,6 +1291,8 @@ public class CityScreen extends Screen {
             case EDUCATION -> Ui.icon(g, Ui.CAP, centerX - 7, centerY - 5, 0xFFF2C94C);
             case FIRE -> Ui.icon(g, Ui.HELMET, centerX - 5, centerY - 4, 0xFFFF6A4D);
             case LEISURE -> Ui.icon(g, Ui.TREE, centerX - 5, centerY - 5, 0xFF7ED957);
+            case SPORT -> Ui.icon(g, Ui.BALL, centerX - 5, centerY - 5, 0xFFFFA552);
+            case MONUMENTS -> Ui.icon(g, Ui.ARCH, centerX - 6, centerY - 5, 0xFFE8D9A8);
         }
     }
 
@@ -1428,7 +1437,28 @@ public class CityScreen extends Screen {
             case FIRE_HEADQUARTERS -> Ui.icon(g, Ui.ENGINES, x + 2, y + 3, 0xFFFF6A4D);
             case PLAYGROUND -> Ui.icon(g, Ui.SWING, x + 3, y + 4, 0xFF7ED957);
             case PARK -> Ui.icon(g, Ui.TREE, x + 3, y + 3, 0xFF7ED957);
-            case SPORTS -> Ui.icon(g, Ui.BALL, x + 3, y + 3, 0xFF7ED957);
+            case SPORTS -> Ui.icon(g, Ui.BALL, x + 3, y + 3, 0xFFFFA552);
+            case SQUARE -> Ui.icon(g, Ui.SQUARE, x + 2, y + 3, 0xFF7ED957);
+            case ROSE_GARDEN -> Ui.icon(g, Ui.ROSE, x + 3, y + 2, 0xFFFF9AC0);
+            case DOG_PARK -> Ui.icon(g, Ui.PAW, x + 2, y + 3, 0xFF7ED957);
+            case POND -> Ui.icon(g, Ui.BOAT, x + 2, y + 2, 0xFF6CC8F5);
+            case ZEN_GARDEN -> Ui.icon(g, Ui.PAGODA, x + 2, y + 2, 0xFFFF6A4D);
+            case BOTANIC -> Ui.icon(g, Ui.GREENHOUSE, x + 2, y + 2, 0xFF7ED957);
+            case BASKETBALL -> Ui.icon(g, Ui.HOOP, x + 2, y + 3, 0xFFFFA552);
+            case TENNIS -> Ui.icon(g, Ui.RACKET, x + 2, y + 2, 0xFFFFA552);
+            case SKATE_PARK -> Ui.icon(g, Ui.SKATE, x + 2, y + 3, 0xFFFFA552);
+            case CLIMBING -> Ui.icon(g, Ui.MOUNTAIN, x + 2, y + 3, 0xFFFFA552);
+            case SWIMMING_POOL -> Ui.icon(g, Ui.SWIM, x + 2, y + 2, 0xFF6CC8F5);
+            case GYMNASIUM -> Ui.icon(g, Ui.DUMBBELL, x + 2, y + 4, 0xFFFFA552);
+            case STADIUM -> Ui.icon(g, Ui.STADIUM, x + 2, y + 3, 0xFFFFA552);
+            case STATUE -> Ui.icon(g, Ui.STATUE, x + 2, y + 2, 0xFFE8D9A8);
+            case OBELISK -> Ui.icon(g, Ui.OBELISK, x + 3, y + 2, 0xFFE8D9A8);
+            case CLOCK_TOWER -> Ui.icon(g, Ui.CLOCK, x + 2, y + 3, 0xFFE8D9A8);
+            case OLD_MILL -> Ui.icon(g, Ui.MILL, x + 2, y + 2, 0xFFE8D9A8);
+            case LIGHTHOUSE -> Ui.icon(g, Ui.LIGHTHOUSE, x + 2, y + 2, 0xFFE8D9A8);
+            case ARCH -> Ui.icon(g, Ui.ARCH, x + 2, y + 2, 0xFFE8D9A8);
+            case CASTLE -> Ui.icon(g, Ui.CASTLE, x + 2, y + 3, 0xFFE8D9A8);
+            case COLOSSUS -> Ui.icon(g, Ui.COLOSSUS, x + 2, y + 2, 0xFFE8D9A8);
         }
     }
 
@@ -1596,12 +1626,16 @@ public class CityScreen extends Screen {
     }
 
     /** Los objetivos, y lo que trae el siguiente. */
+    private static int goalsHeight(Milestone now) {
+        return GOALS_HEIGHT + (now.next() == null ? 0 : moreGifts(now.next()));
+    }
+
     private void goalsPanel(GuiGraphics g, ClientCity city) {
         int x = width - 4 - GOALS_WIDTH;
         int right = x + GOALS_WIDTH - 8;
         int y = BUDGET_Y + 7;
         Milestone now = city.city().budget().milestone();
-        Ui.panel(g, x, BUDGET_Y, GOALS_WIDTH, GOALS_HEIGHT);
+        Ui.panel(g, x, BUDGET_Y, GOALS_WIDTH, goalsHeight(now));
         Ui.heading(g, Component.translatable("citycraft.milestones"), x + 8, y);
         y += 14;
         for (Milestone milestone : Milestone.values()) {
@@ -1630,7 +1664,7 @@ public class CityScreen extends Screen {
         prize(g, next, right, y);
         gifts(g, next, x + 8, y + 12);
         if (next.population == Budget.GROWN) {
-            g.drawString(font, Component.translatable("citycraft.milestones.risk"), x + 8, y + 34, Ui.BAD, false);
+            g.drawString(font, Component.translatable("citycraft.milestones.risk"), x + 8, y + 34 + moreGifts(next), Ui.BAD, false);
         }
     }
 
@@ -1653,7 +1687,7 @@ public class CityScreen extends Screen {
     }
 
     private static int partyHeight(Milestone reached) {
-        return reached.buildings().isEmpty() ? 44 : 80;
+        return reached.buildings().isEmpty() ? 44 : 80 + moreGifts(reached);
     }
 
     private void prize(GuiGraphics g, Milestone milestone, int right, int y) {
@@ -1661,10 +1695,20 @@ public class CityScreen extends Screen {
         g.drawString(font, prize, right - font.width(prize), y, Ui.MONEY, false);
     }
 
+    /** Lo que ocupan de mas esos dibujos cuando no caben en una fila. */
+    private static int moreGifts(Milestone milestone) {
+        return Math.max(0, milestone.buildings().size() + milestone.loans().size() - 1) / GIFTS * (PRIZE + 2);
+    }
+
     /** Los dibujos de lo que se puede construir desde un objetivo. */
     private void gifts(GuiGraphics g, Milestone milestone, int x, int y) {
+        int left = x;
         for (UtilityTool.Mode mode : UtilityTool.Mode.values()) {
             if (milestone.buildings().contains(mode.building)) {
+                if (x >= left + GIFTS * (PRIZE + 2)) {
+                    x = left;
+                    y += PRIZE + 2;
+                }
                 Ui.box(g, x, y, PRIZE, PRIZE, Ui.RAISED, Ui.LINE);
                 utilityIcon(g, mode, x + 2, y + 2);
                 gifts.put(new int[] {x, y}, Component.translatable(mode.key()));
@@ -1672,6 +1716,10 @@ public class CityScreen extends Screen {
             }
         }
         for (Loan loan : milestone.loans()) {
+            if (x >= left + GIFTS * (PRIZE + 2)) {
+                x = left;
+                y += PRIZE + 2;
+            }
             Ui.box(g, x, y, PRIZE, PRIZE, Ui.RAISED, Ui.LINE);
             g.renderItem(EMERALD, x + 2, y + 2);
             gifts.put(new int[] {x, y}, Component.translatable("citycraft.milestones.loan", Ui.number(loan.amount)));
@@ -1940,7 +1988,7 @@ public class CityScreen extends Screen {
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
         overPanel |= closeGuide != null && closeGuide.visible && mouseX >= 4 && mouseX < 4 + GUIDE_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + GUIDE_HEIGHT;
         overPanel |= city != null && city.showSound() && mouseX >= width - 4 - SOUND_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SOUND_HEIGHT;
-        overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + GOALS_HEIGHT;
+        overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + goalsHeight(city.city().budget().milestone());
         return mouseY >= height - BAR || overPanel || overParty(mouseX, mouseY) || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }
 
