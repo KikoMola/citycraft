@@ -19,6 +19,7 @@ import com.mojang.math.Axis;
 import io.github.kikomola.citycraft.client.BusTool;
 import io.github.kikomola.citycraft.client.CityCamera;
 import io.github.kikomola.citycraft.client.ClientCity;
+import io.github.kikomola.citycraft.client.DistrictTool;
 import io.github.kikomola.citycraft.client.RoadTool;
 import io.github.kikomola.citycraft.client.SunOptions;
 import io.github.kikomola.citycraft.client.Tool;
@@ -35,6 +36,8 @@ import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Coverage;
+import io.github.kikomola.citycraft.core.District;
+import io.github.kikomola.citycraft.core.Districts;
 import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.LineDraft;
@@ -58,12 +61,14 @@ import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -80,6 +85,8 @@ public class CityScreen extends Screen {
     private static final int UTILITY_PANEL = 70;
     private static final int UTILITY_PANEL_WIDTH = 300;
     private static final int TAB = 20;
+    private static final int SWATCH = 18;
+    private static final int NAME_WIDTH = 150;
     private static final int DATE_WIDTH = 82;
     private static final int VIEWS_Y = 26;
     private static final int VIEWS_PER_ROW = 6;
@@ -99,6 +106,9 @@ public class CityScreen extends Screen {
     private static final double DRAG_TURN = 0.5;
     private static final double KEY_TURN = 100;
     private static final ItemStack COAL = new ItemStack(Items.COAL);
+    private static final Map<District.Rule, ItemStack> RULE_ICONS = new EnumMap<>(Map.of(
+            District.Rule.CLEAN, new ItemStack(Items.OAK_SAPLING),
+            District.Rule.CARE, new ItemStack(Items.POPPY)));
     private static final ItemStack EMERALD = new ItemStack(Items.EMERALD);
     private static final Map<Tool, ItemStack> ICONS = new EnumMap<>(Map.of(
             Tool.WATER, new ItemStack(Items.WATER_BUCKET),
@@ -120,6 +130,17 @@ public class CityScreen extends Screen {
     private final Map<UtilityTool.Mode, UiButton> utilities = new EnumMap<>(UtilityTool.Mode.class);
     /** Por zona; la que no tiene clave es la de quitar. */
     private final Map<Optional<Zone>, UiButton> zones = new HashMap<>();
+    /** Las pestanas de las zonas y de los barrios, y los botones de estos. */
+    private final List<UiButton> areas = new ArrayList<>();
+    private final Map<Integer, UiButton> districts = new HashMap<>();
+    private final Map<District.Rule, UiButton> rules = new EnumMap<>(District.Rule.class);
+    private UiButton removeDistrict;
+    private EditBox districtName;
+    /** El barrio al que se le esta cambiando el nombre. */
+    private int naming;
+    /** Donde va el nombre de cada barrio sobre el mapa, y de que barrios salio. */
+    private final Map<Integer, Vec3> places = new HashMap<>();
+    private Districts placed;
     /** Los botones del presupuesto. */
     private final Map<Loan, UiButton> loans = new EnumMap<>(Loan.class);
     private final List<UiButton> taxes = new ArrayList<>();
@@ -180,6 +201,7 @@ public class CityScreen extends Screen {
         lines.clear();
         rides.clear();
         taxes.clear();
+        areas.clear();
         drawnFor = city.city().budget().milestone();
         int x = 4;
         for (Speed speed : Speed.values()) {
@@ -204,6 +226,7 @@ public class CityScreen extends Screen {
         roadButtons(city.roadTool());
         utilityButtons(city.utilityTool());
         zoneButtons(city.zoneTool());
+        districtButtons(city.districtTool());
         busButtons(city.busTool());
         tramButtons(city.tramTool());
         budgetButtons();
@@ -428,6 +451,138 @@ public class CityScreen extends Screen {
         }
     }
 
+    private void districtButtons(DistrictTool tool) {
+        for (int i = 0; i < 2; i++) {
+            boolean district = i == 1;
+            UiButton tab = UiButton.icon(utilityPanelX() + 6 + i * (TAB + 3), utilityPanelY() - TAB - 1, TAB, TAB, Component.translatable(district ? "citycraft.districts" : "citycraft.tool.zones"),
+                    (g, fx, fy, w, h, color) -> {
+                        for (int part = 0; part < 4; part++) {
+                            int left = fx + w / 2 - 5 + part % 2 * 6;
+                            int top = fy + h / 2 - 5 + part / 2 * 6;
+                            int paint = 0xFF000000 | (district ? DistrictTool.color(part < 3 ? 0 : 1) : new int[] {0x7ED957, 0x63C5F2, 0xF2C230, 0x3FBF55}[part]);
+                            g.fill(left, top, left + (district ? 6 : 5), top + (district ? 6 : 5), paint);
+                        }
+                    }, () -> tool.setOpen(district));
+            tab.setTooltip(Tooltip.create(tab.getMessage()));
+            areas.add(addRenderableWidget(tab));
+        }
+        int x = utilityPanelX() + 8;
+        int y = utilityPanelY();
+        for (int i = 0; i <= Districts.MOST; i++) {
+            int id = i < Districts.MOST ? i : Districts.NONE;
+            UiButton button = UiButton.icon(x + i * (SWATCH + 3), y + 21, SWATCH, SWATCH, Component.translatable(id == Districts.NONE ? "citycraft.district.none" : "citycraft.district.name", id + 1),
+                    (g, fx, fy, w, h, color) -> {
+                        if (id == Districts.NONE) {
+                            Ui.icon(g, Ui.CROSS, fx + (w - Ui.CROSS[0].length()) / 2, fy + (h - Ui.CROSS.length) / 2, Ui.BAD);
+                        } else {
+                            boolean used = ClientCity.current().city().districts().all().containsKey(id);
+                            g.fill(fx + 4, fy + 4, fx + w - 4, fy + h - 4, 0xFF000000 | DistrictTool.color(id));
+                            if (!used) {
+                                g.fill(fx + 6, fy + 6, fx + w - 6, fy + h - 6, Ui.RAISED);
+                            }
+                        }
+                    }, () -> tool.choose(id));
+            districts.put(id, addRenderableWidget(button));
+        }
+        for (District.Rule rule : District.Rule.values()) {
+            UiButton button = UiButton.icon(x + rule.ordinal() * (POWER + 3), y + 43, POWER, ROAD_HEIGHT, Component.translatable("citycraft.district." + rule.id()),
+                    (g, fx, fy, w, h, color) -> ruleIcon(g, rule, fx + (w - 16) / 2, fy + (h - 16) / 2), () -> tool.toggle(rule));
+            button.setTooltip(Tooltip.create(Component.translatable("citycraft.district.rule", button.getMessage(), Component.translatable("citycraft.district." + rule.id() + ".desc", ruleFigures(rule)))));
+            rules.put(rule, addRenderableWidget(button));
+        }
+        removeDistrict = addRenderableWidget(new UiButton(x + UTILITY_PANEL_WIDTH - 16 - 88, y + 45, 88, 18, Component.translatable("citycraft.district.remove"), false, tool::remove));
+        districtName = new EditBox(font, x + 4, y + 7, NAME_WIDTH - 8, 10, Component.translatable("citycraft.district.rename"));
+        districtName.setBordered(false);
+        districtName.setMaxLength(District.NAME_LENGTH);
+        districtName.setTextColor(Ui.TEXT);
+        addRenderableWidget(districtName);
+    }
+
+    /** Las cifras que dice la explicacion de cada norma. */
+    private static Object[] ruleFigures(District.Rule rule) {
+        return switch (rule) {
+            case LOW_BUILDINGS -> new Object[0];
+            case LOW_TAX -> new Object[] {100 - rule.tax};
+            case HIGH_TAX -> new Object[] {rule.tax - 100};
+            case CLEAN -> new Object[] {100 - District.CLEAN_TAX};
+            case CARE -> new Object[] {District.CARE_COST};
+        };
+    }
+
+    private static void ruleIcon(GuiGraphics g, District.Rule rule, int x, int y) {
+        ItemStack stack = RULE_ICONS.get(rule);
+        if (stack != null) {
+            g.renderItem(stack, x, y);
+        } else if (rule == District.Rule.LOW_BUILDINGS) {
+            zoneIcon(g, Zone.RES_LOW, x + 8, y + 8);
+        } else {
+            boolean up = rule == District.Rule.HIGH_TAX;
+            g.renderItem(EMERALD, x - 5, y);
+            for (int i = 0; i < 5; i++) {
+                int row = up ? y + 4 + i : y + 12 - i;
+                g.fill(x + 15 - i, row, x + 16 + i, row + 1, up ? Ui.BAD : Ui.MONEY);
+            }
+        }
+    }
+
+    private void districtPanel(GuiGraphics g, ClientCity city) {
+        DistrictTool tool = city.districtTool();
+        District district = tool.district();
+        int x = utilityPanelX();
+        int y = utilityPanelY();
+        Ui.panel(g, x, y, UTILITY_PANEL_WIDTH, UTILITY_PANEL);
+        if (district == null) {
+            Ui.heading(g, Component.translatable(tool.chosen() == Districts.NONE ? "citycraft.district.none" : "citycraft.district.new"), x + 8, y + 7);
+            g.drawString(font, Component.translatable(tool.chosen() == Districts.NONE ? "citycraft.district.none.desc" : "citycraft.district.new.desc"), x + 8, y + 50, Ui.MUTED, false);
+            return;
+        }
+        Ui.box(g, x + 7, y + 4, NAME_WIDTH, 14, districtName.isFocused() ? Ui.HOVER : Ui.RAISED, districtName.isFocused() ? Ui.ACCENT : Ui.LINE);
+        int people = city.city().utilities().buildings().stream().filter(building -> city.city().districts().at(building.key()) == tool.chosen() && city.city().life().containsKey(building.key()))
+                .mapToInt(building -> city.city().life().get(building.key()).people()).sum();
+        figure(g, "district.people", people, x + UTILITY_PANEL_WIDTH - 8, y + 7, 1, false);
+    }
+
+    /** El nombre de cada barrio, sobre el mapa. */
+    private void districtNames(GuiGraphics g, ClientCity city) {
+        Districts now = city.city().districts();
+        if (placed != now) {
+            placed = now;
+            places.clear();
+            now.all().keySet().forEach(id -> {
+                List<Integer> cells = now.cells(id);
+                if (!cells.isEmpty()) {
+                    double x = cells.stream().mapToInt(Road::nodeX).average().orElse(0);
+                    double z = cells.stream().mapToInt(Road::nodeZ).average().orElse(0);
+                    double wx = (x + 0.5) * Grid.CELL;
+                    double wz = (z + 0.5) * Grid.CELL;
+                    places.put(id, new Vec3(wx, city.landscape().standY(wx, wz), wz));
+                }
+            });
+        }
+        places.forEach((id, place) -> {
+            Vec2 at = city.camera().project(place, aspect());
+            if (at.x < 0 || at.x > 1 || at.y < 0 || at.y > 1) {
+                return;
+            }
+            Component name = DistrictTool.name(id, now.all().get(id));
+            int w = font.width(name) + 12;
+            int x = Math.round(at.x * width) - w / 2;
+            int y = Math.round(at.y * height) - 8;
+            Ui.box(g, x, y, w, 15, Ui.PANEL, 0xFF000000 | DistrictTool.color(id));
+            g.drawString(font, name, x + 6, y + 4, Ui.TEXT, false);
+        });
+    }
+
+    /** Deja de escribir el nombre y lo manda. @return si se estaba escribiendo */
+    private boolean stopNaming() {
+        if (districtName == null || !districtName.isFocused()) {
+            return false;
+        }
+        ClientCity.current().districtTool().rename(naming, districtName.getValue());
+        setFocused(null);
+        return true;
+    }
+
     private static String zoneKey(@Nullable Zone zone) {
         return "citycraft.zone." + (zone == null ? "none" : zone.id());
     }
@@ -507,6 +662,7 @@ public class CityScreen extends Screen {
             city.busTool().hover(null);
             city.tramTool().hover(null);
             city.zoneTool().hover(null);
+            city.districtTool().hover(null);
             city.utilityTool().hover(null);
             city.roadTool().hover(null);
             return;
@@ -580,9 +736,31 @@ public class CityScreen extends Screen {
             button.setSelected(group == utility.mode().group());
         });
         zones.forEach((zone, button) -> {
-            button.visible = city.tool() == Tool.ZONES;
+            button.visible = city.tool() == Tool.ZONES && !city.districtTool().isOpen();
             button.setSelected(zone.orElse(null) == city.zoneTool().zone());
         });
+        DistrictTool barrio = city.districtTool();
+        for (int i = 0; i < areas.size(); i++) {
+            areas.get(i).visible = city.tool() == Tool.ZONES;
+            areas.get(i).setSelected(barrio.isOpen() == (i == 1));
+        }
+        districts.forEach((id, button) -> {
+            button.visible = barrio.isOpen();
+            button.setSelected(id == barrio.chosen());
+        });
+        District chosen = barrio.isOpen() ? barrio.district() : null;
+        rules.forEach((rule, button) -> {
+            button.visible = chosen != null;
+            button.setSelected(chosen != null && chosen.has(rule));
+        });
+        removeDistrict.visible = chosen != null;
+        if (chosen == null) {
+            stopNaming();
+        } else if (!districtName.isFocused() && !districtName.getValue().equals(chosen.name())) {
+            districtName.setValue(chosen.name());
+        }
+        districtName.visible = chosen != null;
+        districtName.setHint(Component.translatable("citycraft.district.name", barrio.chosen() + 1).withColor(Ui.MUTED));
         TramTool tram = city.tramTool();
         for (int i = 0; i < rides.size(); i++) {
             rides.get(i).visible = city.tool() == Tool.TRANSPORT;
@@ -604,7 +782,8 @@ public class CityScreen extends Screen {
         boolean free = !overHud(mouseX, mouseY);
         bus.hover(free && busOpen ? pick(city) : null);
         tram.hover(free && tram.isOpen() ? pick(city) : null);
-        city.zoneTool().hover(free && city.tool() == Tool.ZONES ? pick(city) : null);
+        barrio.hover(free && barrio.isOpen() ? pick(city) : null);
+        city.zoneTool().hover(free && city.tool() == Tool.ZONES && !barrio.isOpen() ? pick(city) : null);
         inspect(free && city.tool() == null && !broke ? pick(city) : null, city);
         utility.hover(free && isUtility(city.tool()) ? pick(city) : null);
         road.hover(free && (city.tool() == Tool.ROADS || city.tool() == Tool.BULLDOZE) ? pick(city) : null);
@@ -616,6 +795,9 @@ public class CityScreen extends Screen {
         int trayWidth = count * (TOOL + 3) + 5;
         if (!broke) {
             Ui.panel(g, (width - trayWidth) / 2, height - BAR - TOOL - 8, trayWidth, TOOL + 9);
+        }
+        if (barrio.isOpen()) {
+            districtNames(g, city);
         }
         warnings(g, city);
         if (city.view() != null) {
@@ -638,6 +820,8 @@ public class CityScreen extends Screen {
             roadPanel(g, road);
         } else if (isUtility(city.tool())) {
             utilityPanel(g, city);
+        } else if (barrio.isOpen()) {
+            districtPanel(g, city);
         } else if (city.tool() == Tool.ZONES) {
             zonePanel(g, city);
         } else if (tram.isOpen()) {
@@ -894,6 +1078,10 @@ public class CityScreen extends Screen {
                 lines.add(Component.translatable("citycraft.building.no_water"));
                 problems++;
             }
+        }
+        int district = city.city().districts().at(inspected.key());
+        if (district != Districts.NONE) {
+            lines.add(1, DistrictTool.name(district, city.city().districts().all().get(district)));
         }
         if (fire) {
             lines.add(Component.translatable("citycraft.building.fire"));
@@ -1514,6 +1702,9 @@ public class CityScreen extends Screen {
         long now = Util.getMillis();
         double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
+        if (districtName != null && districtName.isFocused()) {
+            return;
+        }
         double right = axis(minecraft.options.keyLeft, GLFW.GLFW_KEY_LEFT, minecraft.options.keyRight, GLFW.GLFW_KEY_RIGHT);
         double ahead = axis(minecraft.options.keyDown, GLFW.GLFW_KEY_DOWN, minecraft.options.keyUp, GLFW.GLFW_KEY_UP);
         if (right != 0 || ahead != 0) {
@@ -1547,9 +1738,17 @@ public class CityScreen extends Screen {
         if (city.city().budget().broke() && key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_N) {
             return false;
         }
+        if (districtName.isFocused()) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                stopNaming();
+            } else {
+                districtName.keyPressed(key, scanCode, modifiers);
+            }
+            return true;
+        }
         switch (key) {
             case GLFW.GLFW_KEY_ESCAPE -> {
-                if (city.roadTool().cancel() || city.utilityTool().cancel() || city.zoneTool().cancel() || city.busTool().cancel()) {
+                if (city.roadTool().cancel() || city.utilityTool().cancel() || city.zoneTool().cancel() || city.districtTool().cancel() || city.busTool().cancel()) {
                     return true;
                 }
                 if (city.tool() != null) {
@@ -1596,7 +1795,7 @@ public class CityScreen extends Screen {
         ClientCity city = ClientCity.current();
         boolean overPanel = city != null && city.tool() == Tool.ROADS && mouseX >= roadPanelX() && mouseX < roadPanelX() + roadPanelWidth()
                 && mouseY >= roadPanelY() || city != null && (isUtility(city.tool()) || city.tool() == Tool.ZONES || city.tool() == Tool.TRANSPORT) && mouseX >= utilityPanelX()
-                && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY() - (city.tool() == Tool.SERVICES || city.tool() == Tool.TRANSPORT ? TAB : 0);
+                && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY() - (city.tool() == Tool.SERVICES || city.tool() == Tool.TRANSPORT || city.tool() == Tool.ZONES ? TAB : 0);
         overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
         overPanel |= city != null && city.showSun() && mouseX >= width - 4 - SUN_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SUN_HEIGHT;
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
@@ -1615,8 +1814,14 @@ public class CityScreen extends Screen {
             ClientCity.current().stopParty();
             return true;
         }
+        stopNaming();
         if (super.mouseClicked(mouseX, mouseY, button)) {
-            setFocused(null); // que Espacio no repulse el boton
+            if (districtName.isMouseOver(mouseX, mouseY)) {
+                setFocused(districtName);
+                naming = ClientCity.current().districtTool().chosen();
+            } else {
+                setFocused(null); // que Espacio no repulse el boton
+            }
             return true;
         }
         dragging = !overHud(mouseX, mouseY);
@@ -1637,6 +1842,8 @@ public class CityScreen extends Screen {
                 city.roadTool().press();
             } else if (isUtility(city.tool())) {
                 city.utilityTool().press();
+            } else if (city.districtTool().isOpen()) {
+                city.districtTool().press();
             } else if (city.tool() == Tool.ZONES) {
                 city.zoneTool().press();
             } else if (city.tramTool().isOpen()) {
@@ -1660,9 +1867,13 @@ public class CityScreen extends Screen {
         } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && isUtility(city.tool()) && dragging) {
             city.utilityTool().release();
         } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && city.tool() == Tool.ZONES && dragging) {
-            city.zoneTool().release();
+            if (city.districtTool().isOpen()) {
+                city.districtTool().release();
+            } else {
+                city.zoneTool().release();
+            }
         } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && dragging && !moved && !city.roadTool().cancel()
-                && !city.utilityTool().cancel() && !city.zoneTool().cancel() && !city.busTool().cancel()) {
+                && !city.utilityTool().cancel() && !city.zoneTool().cancel() && !city.districtTool().cancel() && !city.busTool().cancel()) {
             city.dropTool();
         }
         wrecking = false;

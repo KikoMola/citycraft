@@ -98,7 +98,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 
 1. **Objetivos de ciudad.** Hecho. Hitos por población que dan dinero y desbloquean edificios, en lugar de los límites
    sueltos de antes.
-2. **Barrios.** Pintar una zona, ponerle nombre y darle tres o cuatro normas propias.
+2. **Barrios.** Hecho. Pintar una zona, ponerle nombre y darle tres o cuatro normas propias.
 3. **Rotondas y semáforos.** Las rotondas son **prefabricadas**: el dueño no quiere que se tracen, porque en bloques es
    complicado. Un par de modelos listos para colocar. Los semáforos salen solos en los cruces grandes.
 4. **Sonido.** Tráfico, pájaros, obras y sirenas según lo que se tenga cerca, con sonidos de Minecraft y su volumen.
@@ -110,6 +110,15 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
   pierde al encoger. Lo que abre cada uno está en `BuildingKind.from` y `Loan.from`.
 - El premio se da en `Simulation.books` al pasar de uno a otro. Una partida que ya lo había pasado no lo cobra.
 - Se puede quebrar desde `Milestone.CITY`. Un servicio nunca se echa en falta antes de poder construirse: hay una prueba.
+
+## Decidido en los barrios
+
+- **`core/Districts`** guarda el número de barrio de cada celda y la lista de barrios. Un edificio es del barrio en el que
+  tiene la esquina (`Building.key`). Un barrio existe desde que se pinta la primera celda hasta que se borra.
+- **`core/District.Rule`** son las normas, con sus cifras. Actúan en `Accounts` (impuestos y cuidado), `Land` (valor y
+  suciedad) y `Simulation.grow` (torres). Las torres que ya hay se quedan.
+- Se pintan con la herramienta de zonas, en su segunda pestaña (`client/DistrictTool`). El nombre se manda al dejar de
+  escribir, y mientras se escribe las teclas no hacen nada más.
 
 ## Decidido en la fase 1
 

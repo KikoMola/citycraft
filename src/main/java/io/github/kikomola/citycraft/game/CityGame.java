@@ -7,6 +7,7 @@ import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.Simulation;
@@ -127,6 +128,18 @@ public final class CityGame extends SavedData {
     /** @param zone {@code null} para quitarla */
     boolean paint(@Nullable Zone zone, int from, int to) {
         return change(city.paint(terrain, zone, from, to));
+    }
+
+    boolean paintDistrict(int id, int from, int to) {
+        return change(city.paintDistrict(id, from, to));
+    }
+
+    boolean setDistrict(int id, District district) {
+        return change(city.setDistrict(id, district));
+    }
+
+    boolean removeDistrict(int id) {
+        return change(city.removeDistrict(id));
     }
 
     boolean tax(Zone.Group group, int percent) {

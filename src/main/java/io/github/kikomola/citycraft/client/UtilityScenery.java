@@ -14,6 +14,7 @@ import org.joml.Matrix4f;
 
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.Districts;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.PowerStatus;
@@ -64,6 +65,7 @@ final class UtilityScenery implements AutoCloseable {
 
     /** El viento de todo el mapa. No cambia nunca. */
     private TiledMesh wind;
+    private TiledMesh districts;
 
     void rebuild(Collection<Long> regions) {
         wires.rebuild(regions);
@@ -83,7 +85,17 @@ final class UtilityScenery implements AutoCloseable {
         }
     }
 
+    void refreshDistricts(Collection<Integer> cells) {
+        if (districts != null) {
+            districts.rebuild(cells.stream().map(cell -> Landscape.regions(cell)).flatMap(Collection::stream).toList());
+        }
+    }
+
     private void closeLayers() {
+        if (districts != null) {
+            districts.close();
+            districts = null;
+        }
         layers.values().forEach(TiledMesh::close);
         layers.clear();
     }
@@ -284,7 +296,11 @@ final class UtilityScenery implements AutoCloseable {
         if (city.utilityTool().showsWind() && wind == null) {
             wind = new TiledMesh(this::wind);
         }
-        TiledMesh layer = city.utilityTool().showsWind() ? wind : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> {
+        boolean showsDistricts = tool == Tool.ZONES && city.districtTool().isOpen();
+        if (showsDistricts && districts == null) {
+            districts = new TiledMesh(this::districts);
+        }
+        TiledMesh layer = city.utilityTool().showsWind() ? wind : showsDistricts ? districts : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> {
             if (key == Tool.ZONES) {
                 zones(out, tile);
             } else {
@@ -333,6 +349,19 @@ final class UtilityScenery implements AutoCloseable {
     }
 
     /** Las celdas reservadas, con su color, y las que se pueden reservar. */
+    private void districts(BufferBuilder out, int tile) {
+        for (int dx = 0; dx < TiledMesh.SIDE / Grid.CELL && tile != TiledMesh.OUTER; dx++) {
+            for (int dz = 0; dz < TiledMesh.SIDE / Grid.CELL; dz++) {
+                int x = TiledMesh.tileX(tile) / Grid.CELL + dx;
+                int z = TiledMesh.tileZ(tile) / Grid.CELL + dz;
+                int id = city.city().districts().at(Road.node(x, z));
+                if (id != Districts.NONE) {
+                    cell(out, city.landscape(), x, z, 0x90000000 | DistrictTool.color(id));
+                }
+            }
+        }
+    }
+
     private void zones(BufferBuilder out, int tile) {
         Set<Integer> available = city.zoneTool().available();
         for (int dx = 0; dx < TiledMesh.SIDE / Grid.CELL && tile != TiledMesh.OUTER; dx++) {

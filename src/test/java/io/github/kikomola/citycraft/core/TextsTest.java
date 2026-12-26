@@ -92,6 +92,9 @@ class TextsTest {
         for (Zone zone : Zone.values()) {
             keys.addAll(List.of("zone." + zone.id(), "zone." + zone.id() + ".desc", "demand." + zone.group.name().toLowerCase(Locale.ROOT)));
         }
+        for (District.Rule rule : District.Rule.values()) {
+            keys.addAll(List.of("district." + rule.id(), "district." + rule.id() + ".desc"));
+        }
         for (Milestone milestone : Milestone.values()) {
             keys.addAll(List.of("milestone." + milestone.id(), "milestone." + milestone.id() + ".reached"));
         }

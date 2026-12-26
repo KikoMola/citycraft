@@ -10,6 +10,7 @@ import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadOrder;
@@ -263,6 +264,60 @@ public final class Payloads {
 
         @Override
         public Type<Paint> type() {
+            return TYPE;
+        }
+    }
+
+    /** Servidor a cliente: las celdas que cambian de barrio, y todos los barrios. */
+    public record DistrictChange(List<Integer> patch, Map<Integer, District> all) implements CustomPacketPayload {
+        public static final Type<DistrictChange> TYPE = new Type<>(CityCraft.id("district_change"));
+        public static final StreamCodec<ByteBuf, DistrictChange> CODEC = StreamCodec.composite(
+                NUMBERS, DistrictChange::patch,
+                ByteBufCodecs.fromCodec(GameCodecs.DISTRICT_LIST), DistrictChange::all,
+                DistrictChange::new);
+
+        @Override
+        public Type<DistrictChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: pintar un barrio en un rectangulo, o quitar los que haya. */
+    public record PaintDistrict(int id, int from, int to) implements CustomPacketPayload {
+        public static final Type<PaintDistrict> TYPE = new Type<>(CityCraft.id("paint_district"));
+        public static final StreamCodec<ByteBuf, PaintDistrict> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, PaintDistrict::id,
+                ByteBufCodecs.INT, PaintDistrict::from,
+                ByteBufCodecs.INT, PaintDistrict::to,
+                PaintDistrict::new);
+
+        @Override
+        public Type<PaintDistrict> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: el nombre y las normas de un barrio. */
+    public record SetDistrict(int id, District district) implements CustomPacketPayload {
+        public static final Type<SetDistrict> TYPE = new Type<>(CityCraft.id("set_district"));
+        public static final StreamCodec<ByteBuf, SetDistrict> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SetDistrict::id,
+                ByteBufCodecs.fromCodec(GameCodecs.DISTRICT), SetDistrict::district,
+                SetDistrict::new);
+
+        @Override
+        public Type<SetDistrict> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: borrar un barrio. */
+    public record RemoveDistrict(int id) implements CustomPacketPayload {
+        public static final Type<RemoveDistrict> TYPE = new Type<>(CityCraft.id("remove_district"));
+        public static final StreamCodec<ByteBuf, RemoveDistrict> CODEC = ByteBufCodecs.VAR_INT.map(RemoveDistrict::new, RemoveDistrict::id);
+
+        @Override
+        public Type<RemoveDistrict> type() {
             return TYPE;
         }
     }
