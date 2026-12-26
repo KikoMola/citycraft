@@ -101,7 +101,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 2. **Barrios.** Hecho. Pintar una zona, ponerle nombre y darle tres o cuatro normas propias.
 3. **Rotondas y semáforos.** Hecho. Las rotondas son **prefabricadas**: el dueño no quiere que se tracen, porque en bloques es
    complicado. Un par de modelos listos para colocar. Los semáforos salen solos en los cruces grandes.
-4. **Sonido.** Tráfico, pájaros, obras y sirenas según lo que se tenga cerca, con sonidos de Minecraft y su volumen.
+4. **Sonido.** Hecho. Tráfico, pájaros, obras y sirenas según lo que se tenga cerca, con sonidos de Minecraft y su volumen.
 5. **Equilibrio y primeros pasos.** Una guía corta para la primera ciudad y un repaso de la dificultad.
 
 ## Decidido en los objetivos
@@ -131,6 +131,14 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
   solo se llega por ellas, y nada pasa por dentro ni por encima.
 - **Semáforos** (`RoadNetwork.hasLights`): donde a una avenida se le une otra calle. En `Traffic` quitan un cuarto de lo que
   cabe al llegar; las rotondas, nada. Las luces son del cliente (`TrafficScenery.light`), con el reloj de los tranvías.
+
+## Decidido en el sonido
+
+- **`core/Ambience`** dice cuánto se oye cada cosa, de 0 a 1, según lo que hay bajo la cámara y su distancia. Los sonidos
+  (`client/Soundscape`) son de Minecraft y van pegados a la cámara, que está demasiado alta para los que tienen sitio.
+- En pausa callan los coches, las obras y las sirenas; los pájaros y el agua, no.
+- Se puede comprobar sin altavoces: `herramientas/cliente.sh` graba lo que suena a un WAV. Los pájaros son un loro agudo, y
+  su archivo es muy flojo: por eso su volumen es más alto que el de lo demás.
 
 ## Decidido en la fase 1
 

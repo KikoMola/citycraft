@@ -99,6 +99,7 @@ public final class ClientEvents {
             if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) {
                 ClientCity.current().scenery().tick(Minecraft.getInstance().level);
                 ClientCity.current().people().tick(Minecraft.getInstance().level);
+                ClientCity.current().sounds().tick();
             }
         }
     }

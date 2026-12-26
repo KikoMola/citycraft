@@ -436,5 +436,9 @@
   "citycraft.road.roundabout_fountain.desc": "Large, two lanes",
   "citycraft.road.roundabout_trees": "Grove roundabout",
   "citycraft.road.roundabout_trees.desc": "Large, two lanes",
-  "citycraft.roundabouts": "Roundabouts"
+  "citycraft.roundabouts": "Roundabouts",
+  "citycraft.sound": "Sound",
+  "citycraft.sound.volume": "The city",
+  "citycraft.sound.off": "Muted",
+  "citycraft.sound.percent": "%s%%"
 }
