@@ -81,7 +81,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             int to = path.get(i + 1);
             Road road = Road.between(from, to, order.type());
             Road old = network.road(road.key());
-            if (old != null && (old.equals(road) || old.type() == road.type() && !road.type().isOneWay())) {
+            if (old != null && (old.equals(road) || old.type() == road.type() && !road.type().hasSides())) {
                 continue; // ya esta hecho
             }
             if (old != null && (old.type() == RoadType.HIGHWAY || old.type().half > road.type().half)) {

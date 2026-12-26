@@ -31,11 +31,17 @@ public enum RoadType {
     /** Un carril para todos y otro, el de la derecha, para el autobus. */
     ONE_WAY_BUS(ONE_WAY_DOUBLE, Extra.BUS, 60, 3, 0, 3, 4, 4),
     /** El carril con el que se entra y se sale de la autopista. */
-    RAMP(1, 0, false, true, 60, 0, 3, 3, 4, 2);
+    RAMP(1, 0, false, true, 60, 0, 3, 3, 4, 2),
+    /** Una avenida con dos vias de tranvia en medio. */
+    AVENUE_TRAM(AVENUE, Extra.TRAM, 280, 0, 10, 0, 4, 12, 12),
+    /** Una calle con una sola via de tranvia en medio. */
+    STREET_TRAM(STREET, Extra.TRAM, 150, 0, 5, 0, 2, 9, 12),
+    /** Una calle con una sola via a la derecha, segun se traza, y aparcamiento a la izquierda. */
+    STREET_TRAM_SIDE(STREET, Extra.TRAM_SIDE, 160, 0, 3, 3, 6, 9, 12);
 
-    /** Lo que puede llevar una carretera junto a la acera. */
+    /** Lo que puede llevar una carretera ademas de sus carriles. */
     public enum Extra {
-        NONE, PARKING, BUS;
+        NONE, PARKING, BUS, TRAM, TRAM_SIDE;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -60,7 +66,7 @@ public enum RoadType {
     /** La misma carretera sin nada de mas, y lo que lleva. */
     public final RoadType base;
     public final Extra extra;
-    /** De donde a donde va el aparcamiento o el carril bus: a los dos lados, o solo a la derecha si es de un sentido. */
+    /** De donde a donde va el aparcamiento, el carril bus o la via: a los dos lados, o solo a la derecha si los tiene distintos. */
     public final int extraFrom;
     public final int extraTo;
 
@@ -82,12 +88,16 @@ public enum RoadType {
     }
 
     RoadType(RoadType base, Extra extra, int cost, int asphalt, int extraFrom, int extraTo, int sidewalk, int half) {
+        this(base, extra, cost, base.median, asphalt, extraFrom, extraTo, sidewalk, half);
+    }
+
+    RoadType(RoadType base, Extra extra, int cost, int median, int asphalt, int extraFrom, int extraTo, int sidewalk, int half) {
         this.ahead = base.ahead;
         this.back = base.back;
         this.street = true;
         this.buildable = true;
         this.cost = cost;
-        this.median = base.median;
+        this.median = median;
         this.asphalt = asphalt;
         this.sidewalk = sidewalk;
         this.half = half;
@@ -133,6 +143,8 @@ public enum RoadType {
             case ONE_WAY_PARKING -> new double[] {-1};
             case ONE_WAY_BUS -> new double[] {-1.5};
             case RAMP -> LANES[2];
+            case AVENUE_TRAM -> new double[] {5.5, 8.5};
+            case STREET_TRAM -> new double[] {3.5};
             default -> LANES[base.ordinal()];
         };
     }
@@ -149,13 +161,31 @@ public enum RoadType {
 
     /** Lo que hay que cruzar a pie en una esquina: alli no se aparca, y la acera avanza. */
     public int crossing() {
-        return extra == Extra.BUS ? Math.max(asphalt, extraTo) : asphalt;
+        return extra == Extra.BUS || extra == Extra.TRAM_SIDE ? Math.max(asphalt, extraTo) : asphalt;
     }
 
-    /** Si a cierta distancia del eje va el aparcamiento o el carril bus. @param side a la derecha del que circula; negativo, a la izquierda */
+    /** Si por ella pasa el tranvia. */
+    public boolean hasTram() {
+        return extra == Extra.TRAM || extra == Extra.TRAM_SIDE;
+    }
+
+    /** Si no es igual por los dos lados, y entonces cuenta en que sentido se trazo. */
+    public boolean hasSides() {
+        return isOneWay() || extra == Extra.TRAM_SIDE;
+    }
+
+    /** Si a cierta distancia del eje va el aparcamiento, el carril bus o la via. @param side a la derecha del que circula; negativo, a la izquierda */
     boolean hasExtra(double side) {
-        double from = isOneWay() ? side : Math.abs(side);
-        return extra != Extra.NONE && from >= extraFrom && from < extraTo;
+        return at(side) != Extra.NONE;
+    }
+
+    /** Lo que hay a cierta distancia del eje, ademas de carriles y aceras. */
+    Extra at(double side) {
+        if (extra == Extra.TRAM_SIDE && side < 0) {
+            return -side > extraFrom && -side <= extraTo ? Extra.PARKING : Extra.NONE;
+        }
+        double from = hasSides() ? side : Math.abs(side);
+        return extra == Extra.NONE || from < extraFrom || from >= extraTo ? Extra.NONE : extra == Extra.TRAM_SIDE ? Extra.TRAM : extra;
     }
 
     public String id() {

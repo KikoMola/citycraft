@@ -121,6 +121,11 @@ public final class GameEvents {
         change(context, game -> game.addLine(new BusLine(message.stops())));
     }
 
+    public static void handleStation(Payloads.SetStation message, IPayloadContext context) {
+        change(context, game -> message.what() == Payloads.SetStation.NONE ? game.removeStation(message.node())
+                : game.addStation(message.node(), message.what() == Payloads.SetStation.END));
+    }
+
     public static void handleRemoveLine(Payloads.RemoveLine message, IPayloadContext context) {
         change(context, game -> game.removeLine(message.index()));
     }
@@ -154,6 +159,9 @@ public final class GameEvents {
         }
         if (before.utilities() != now.utilities()) {
             PacketDistributor.sendToAllPlayers(new Payloads.UtilityChange(before.utilities().patchTo(now.utilities()), ordered));
+        }
+        if (!before.stations().equals(now.stations())) {
+            PacketDistributor.sendToAllPlayers(new Payloads.StationChange(now.stations()));
         }
         if (before.lines() != now.lines()) {
             PacketDistributor.sendToAllPlayers(new Payloads.LineChange(now.lines()));

@@ -20,6 +20,7 @@ import io.github.kikomola.citycraft.client.CityCamera;
 import io.github.kikomola.citycraft.client.ClientCity;
 import io.github.kikomola.citycraft.client.RoadTool;
 import io.github.kikomola.citycraft.client.Tool;
+import io.github.kikomola.citycraft.client.TramTool;
 import io.github.kikomola.citycraft.client.UtilityTool;
 import io.github.kikomola.citycraft.client.ZoneTool;
 import io.github.kikomola.citycraft.client.View;
@@ -43,6 +44,7 @@ import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Traffic;
+import io.github.kikomola.citycraft.core.Trams;
 import io.github.kikomola.citycraft.core.WaterStatus;
 import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.network.Payloads;
@@ -116,6 +118,9 @@ public class CityScreen extends Screen {
     private final Map<RoadType.Extra, UiButton> extras = new EnumMap<>(RoadType.Extra.class);
     /** Los de las lineas de autobus: la nueva y las que hay. */
     private final List<UiButton> lines = new ArrayList<>();
+    /** Las pestanas del autobus y del tranvia, y los botones de este. */
+    private final List<UiButton> rides = new ArrayList<>();
+    private final Map<TramTool.Mode, UiButton> stations = new EnumMap<>(TramTool.Mode.class);
     private UiButton finishLine;
     private UiButton removeLine;
     private UiButton straight;
@@ -166,6 +171,7 @@ public class CityScreen extends Screen {
         utilityButtons(city.utilityTool());
         zoneButtons(city.zoneTool());
         busButtons(city.busTool());
+        tramButtons(city.tramTool());
         budgetButtons();
         int right = width - 4 - TOP_BUTTON;
         addRenderableWidget(topButton(right, "citycraft.city.menu", UiButton.glyph(Ui.MENU), this::openMenu));
@@ -205,6 +211,30 @@ public class CityScreen extends Screen {
         int right = utilityPanelX() + UTILITY_PANEL_WIDTH - 6;
         finishLine = addRenderableWidget(new UiButton(right - 78, y, 78, ROAD_HEIGHT, Component.translatable("citycraft.bus.finish"), true, tool::finish));
         removeLine = addRenderableWidget(new UiButton(right - 78, y, 78, ROAD_HEIGHT, Component.translatable("citycraft.bus.remove"), false, tool::removeChosen));
+    }
+
+    private void tramButtons(TramTool tool) {
+        for (int i = 0; i < 2; i++) {
+            boolean tram = i == 1;
+            UiButton tab = UiButton.icon(utilityPanelX() + 6 + i * (TAB + 3), utilityPanelY() - TAB - 1, TAB, TAB, Component.translatable(tram ? "citycraft.tram" : "citycraft.bus"),
+                    (g, fx, fy, w, h, color) -> Ui.icon(g, tram ? Ui.TRAM : Ui.BUS, fx + w / 2 - 5, fy + h / 2 - 5, tram ? 0xFFE8604C : 0xFFF08A6C), () -> tool.setOpen(tram));
+            tab.setTooltip(Tooltip.create(tab.getMessage()));
+            rides.add(addRenderableWidget(tab));
+        }
+        int x = utilityPanelX() + 6;
+        for (TramTool.Mode mode : TramTool.Mode.values()) {
+            String[] glyph = switch (mode) {
+                case END -> Ui.TRAM_END;
+                case MIDDLE -> Ui.TRAM_STOP;
+                case REMOVE -> Ui.CROSS;
+            };
+            UiButton button = UiButton.icon(x, utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
+                    (g, fx, fy, w, h, color) -> Ui.icon(g, glyph, fx + (w - glyph[0].length()) / 2, fy + (h - glyph.length) / 2, mode == TramTool.Mode.REMOVE ? Ui.BAD : 0xFFE8604C),
+                    () -> tool.setMode(mode));
+            button.setTooltip(Tooltip.create(button.getMessage()));
+            stations.put(mode, addRenderableWidget(button));
+            x += POWER + 3;
+        }
     }
 
     private void budgetButtons() {
@@ -252,10 +282,12 @@ public class CityScreen extends Screen {
                 case NONE -> Ui.PLAIN;
                 case PARKING -> Ui.PARKING;
                 case BUS -> Ui.BUS;
+                case TRAM -> Ui.TRACK;
+                case TRAM_SIDE -> Ui.TRACK_SIDE;
             };
             UiButton button = UiButton.icon(x, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.extra." + extra.id()),
                     (g, fx, fy, w, h, color) -> Ui.icon(g, glyph, fx + (w - glyph[0].length()) / 2, fy + (h - glyph.length) / 2,
-                            tool.type().with(extra) == null ? 0xFF6A7888 : extra == RoadType.Extra.PARKING ? 0xFF6CC8F5 : extra == RoadType.Extra.BUS ? 0xFFF08A6C : color),
+                            tool.type().with(extra) == null ? 0xFF6A7888 : extra == RoadType.Extra.PARKING ? 0xFF6CC8F5 : extra == RoadType.Extra.BUS ? 0xFFF08A6C : extra == RoadType.Extra.NONE ? color : 0xFFE8604C),
                     () -> tool.setExtra(extra));
             button.setTooltip(Tooltip.create(button.getMessage()));
             extras.put(extra, addRenderableWidget(button));
@@ -335,7 +367,7 @@ public class CityScreen extends Screen {
     }
 
     private static int roadPanelWidth() {
-        return RoadTool.TYPES.size() * (ROAD + 3) + 6 + 3 * (ROAD_HEIGHT + 3) + 6 + 3 * (ROAD_HEIGHT + 3) + 9;
+        return RoadTool.TYPES.size() * (ROAD + 3) + 6 + RoadType.Extra.values().length * (ROAD_HEIGHT + 3) + 6 + 3 * (ROAD_HEIGHT + 3) + 9;
     }
 
     private int roadPanelX() {
@@ -441,16 +473,27 @@ public class CityScreen extends Screen {
             button.visible = city.tool() == Tool.ZONES;
             button.setSelected(zone.orElse(null) == city.zoneTool().zone());
         });
+        TramTool tram = city.tramTool();
+        for (int i = 0; i < rides.size(); i++) {
+            rides.get(i).visible = city.tool() == Tool.TRANSPORT;
+            rides.get(i).setSelected(tram.isOpen() == (i == 1));
+        }
+        stations.forEach((mode, button) -> {
+            button.visible = tram.isOpen();
+            button.setSelected(mode == tram.mode());
+        });
+        boolean busOpen = city.tool() == Tool.TRANSPORT && !tram.isOpen();
         BusTool bus = city.busTool();
         for (int i = 0; i < lines.size(); i++) {
-            lines.get(i).visible = city.tool() == Tool.BUS && i <= city.city().lines().size();
+            lines.get(i).visible = busOpen && i <= city.city().lines().size();
             lines.get(i).setSelected(i - 1 == bus.chosen());
         }
-        finishLine.visible = city.tool() == Tool.BUS && bus.chosen() < 0;
+        finishLine.visible = busOpen && bus.chosen() < 0;
         finishLine.active = bus.canFinish();
-        removeLine.visible = city.tool() == Tool.BUS && bus.chosen() >= 0;
+        removeLine.visible = busOpen && bus.chosen() >= 0;
         boolean free = !overHud(mouseX, mouseY);
-        bus.hover(free && city.tool() == Tool.BUS ? pick(city) : null);
+        bus.hover(free && busOpen ? pick(city) : null);
+        tram.hover(free && tram.isOpen() ? pick(city) : null);
         city.zoneTool().hover(free && city.tool() == Tool.ZONES ? pick(city) : null);
         inspect(free && city.tool() == null && !broke ? pick(city) : null, city);
         utility.hover(free && isUtility(city.tool()) ? pick(city) : null);
@@ -480,7 +523,9 @@ public class CityScreen extends Screen {
             utilityPanel(g, city);
         } else if (city.tool() == Tool.ZONES) {
             zonePanel(g, city);
-        } else if (city.tool() == Tool.BUS) {
+        } else if (tram.isOpen()) {
+            tramPanel(g, city);
+        } else if (city.tool() == Tool.TRANSPORT) {
             busPanel(g, city);
         } else if (city.tool() != null) {
             toolPanel(g, city.tool());
@@ -595,6 +640,33 @@ public class CityScreen extends Screen {
         figure(g, "budget.monthly", -chosen.upkeep(), right, y + 56, 1, false);
     }
 
+    private void tramPanel(GuiGraphics g, ClientCity city) {
+        int x = utilityPanelX();
+        int y = utilityPanelY();
+        int right = x + UTILITY_PANEL_WIDTH - 8;
+        TramTool.Mode mode = city.tramTool().mode();
+        Trams trams = city.traffic().trams();
+        Ui.panel(g, x, y, UTILITY_PANEL_WIDTH, UTILITY_PANEL);
+        Ui.heading(g, Component.translatable(mode.key()), x + 8, y + 6);
+        g.drawString(font, Component.translatable(mode.key() + ".desc"), x + 8, y + 17, Ui.MUTED, false);
+        if (mode.cost > 0) {
+            String cost = Ui.number(mode.cost);
+            money(g, cost, right - font.width(cost), y + 6, Ui.MONEY);
+        }
+        // Lo que falta para que haya una linea.
+        boolean track = city.city().roads().roads().stream().anyMatch(Trams::hasTrack);
+        long ends = city.city().stations().values().stream().filter(end -> end).count();
+        Component state = !track ? Component.translatable("citycraft.tram.no_track") : ends < 2 ? Component.translatable("citycraft.tram.no_ends")
+                : trams.lines().isEmpty() ? Component.translatable("citycraft.tram.apart", Trams.LEAST_LEGS) : Component.translatable("citycraft.tram.lines", trams.lines().size(), trams.count());
+        int row = y + 30;
+        for (FormattedCharSequence line : font.split(state, right - x - 12 - stations.size() * (POWER + 3))) {
+            g.drawString(font, line, x + 12 + stations.size() * (POWER + 3), row, trams.lines().isEmpty() ? Ui.BAD : Ui.MUTED, false);
+            row += 10;
+        }
+        figure(g, "bus.riders", city.traffic().tramRiders().stream().mapToInt(Integer::intValue).sum(), x + 8, y + 56, 0, false);
+        figure(g, "budget.monthly", (int) -Trams.upkeep(city.city()), right, y + 56, 1, false);
+    }
+
     private void zonePanel(GuiGraphics g, ClientCity city) {
         int x = utilityPanelX();
         int y = utilityPanelY();
@@ -704,8 +776,8 @@ public class CityScreen extends Screen {
             amount(g, accounts.tax(group), right, row);
         }
         int row = BUDGET_Y + 74;
-        long[] costs = {accounts.power(), accounts.water(), accounts.services(), accounts.roads(), accounts.buses(), accounts.loan(), accounts.interest()};
-        String[] names = {"power", "water", "services", "roads", "buses", "loan", "interest"};
+        long[] costs = {accounts.power(), accounts.water(), accounts.services(), accounts.roads(), accounts.transport(), accounts.loan(), accounts.interest()};
+        String[] names = {"power", "water", "services", "roads", "transport", "loan", "interest"};
         for (int i = 0; i < costs.length; i++) {
             g.drawString(font, Component.translatable("citycraft.budget." + names[i]), x + 8, row, Ui.MUTED, false);
             amount(g, -costs[i], right, row);
@@ -922,6 +994,12 @@ public class CityScreen extends Screen {
             PipeDraft pipe = city.utilityTool().pipe();
             amount = Ui.number(pipe.cost());
             problem = pipe.problem() == null ? null : Component.translatable("citycraft.problem." + pipe.problem().id());
+        } else if (city.tramTool().isOpen()) {
+            TramTool tram = city.tramTool();
+            boolean remove = tram.mode() == TramTool.Mode.REMOVE;
+            amount = tram.hover() < 0 ? null : remove ? "+" + Ui.number(city.city().stationRefund(tram.hover())) : Ui.number(tram.mode().cost);
+            problem = tram.isWrong() ? Component.translatable("citycraft.problem.no_track")
+                    : amount != null && !remove && tram.mode().cost > city.city().money() ? Component.translatable("citycraft.problem.money") : null;
         } else if (city.tool() == Tool.BULLDOZE && city.roadTool().obstacle() >= 0) {
             amount = "+" + Ui.number(city.city().clearRefund(city.roadTool().obstacle()));
         } else if (city.tool() == Tool.BULLDOZE && city.roadTool().target() != null) {
@@ -1062,7 +1140,7 @@ public class CityScreen extends Screen {
             g.fill(x + 9, y + 9, x + 15, y + 15, 0xFF3FBF55);
             return;
         }
-        if (tool == Tool.BUS) {
+        if (tool == Tool.TRANSPORT) {
             Ui.icon(g, Ui.BUS, x + 3, y + 3, 0xFFF08A6C);
             return;
         }
@@ -1182,7 +1260,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_3 -> city.setSpeed(Speed.FASTEST);
             case GLFW.GLFW_KEY_R -> city.toggleTool(Tool.ROADS);
             case GLFW.GLFW_KEY_Z -> city.toggleTool(Tool.ZONES);
-            case GLFW.GLFW_KEY_U -> city.toggleTool(Tool.BUS);
+            case GLFW.GLFW_KEY_U -> city.toggleTool(Tool.TRANSPORT);
             case GLFW.GLFW_KEY_P -> city.toggleTool(Tool.POWER);
             case GLFW.GLFW_KEY_G -> city.toggleTool(Tool.SERVICES);
             case GLFW.GLFW_KEY_F -> city.toggleTool(Tool.WATER);
@@ -1210,8 +1288,8 @@ public class CityScreen extends Screen {
     private boolean overHud(double mouseX, double mouseY) {
         ClientCity city = ClientCity.current();
         boolean overPanel = city != null && city.tool() == Tool.ROADS && mouseX >= roadPanelX() && mouseX < roadPanelX() + roadPanelWidth()
-                && mouseY >= roadPanelY() || city != null && (isUtility(city.tool()) || city.tool() == Tool.ZONES || city.tool() == Tool.BUS) && mouseX >= utilityPanelX()
-                && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY() - (city.tool() == Tool.SERVICES ? TAB : 0);
+                && mouseY >= roadPanelY() || city != null && (isUtility(city.tool()) || city.tool() == Tool.ZONES || city.tool() == Tool.TRANSPORT) && mouseX >= utilityPanelX()
+                && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY() - (city.tool() == Tool.SERVICES || city.tool() == Tool.TRANSPORT ? TAB : 0);
         overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
         return mouseY >= height - BAR || overPanel || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
@@ -1236,7 +1314,9 @@ public class CityScreen extends Screen {
                 city.utilityTool().press();
             } else if (city.tool() == Tool.ZONES) {
                 city.zoneTool().press();
-            } else if (city.tool() == Tool.BUS) {
+            } else if (city.tramTool().isOpen()) {
+                city.tramTool().press();
+            } else if (city.tool() == Tool.TRANSPORT) {
                 city.busTool().press();
             }
             wrecking = city.tool() == Tool.BULLDOZE;

@@ -79,6 +79,9 @@ class TextsTest {
                 keys.add("build." + kind.id() + ".desc");
             }
         }
+        for (RoadType.Extra extra : RoadType.Extra.values()) {
+            keys.add("road.extra." + extra.id());
+        }
         for (Service service : Service.values()) {
             keys.addAll(List.of("services." + service.group.id(), "services." + service.id() + ".missing", "services." + service.id() + ".all",
                     "building.no_" + service.id()));

@@ -76,6 +76,7 @@ public final class Land {
             double[] here = reach(coverage, service);
             Arrays.setAll(comfort, i -> comfort[i] + service.comfort * here[i]);
         }
+        city.stations().keySet().forEach(node -> raise(stops, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 10, 13));
         for (int i = 0; i < land.value.length; i++) {
             land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
             land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i]
@@ -123,7 +124,7 @@ public final class Land {
 
     /** Si sirve todavia para una ciudad, porque no ha cambiado nada de lo que cuenta. */
     public boolean fits(City now, Coverage cover) {
-        return cover == coverage && now.roads() == city.roads() && now.utilities() == city.utilities() && now.lines() == city.lines() && now.jam() == city.jam();
+        return cover == coverage && now.roads() == city.roads() && now.utilities() == city.utilities() && now.lines() == city.lines() && now.stations().equals(city.stations()) && now.jam() == city.jam();
     }
 
     public double pollution(int cellX, int cellZ) {

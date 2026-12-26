@@ -124,6 +124,34 @@ public final class Payloads {
         }
     }
 
+    /** Servidor a cliente: las estaciones de tranvia, enteras. */
+    public record StationChange(Map<Integer, Boolean> stations) implements CustomPacketPayload {
+        public static final Type<StationChange> TYPE = new Type<>(CityCraft.id("station_change"));
+        public static final StreamCodec<ByteBuf, StationChange> CODEC = ByteBufCodecs.fromCodec(GameCodecs.STATIONS).map(StationChange::new, StationChange::stations);
+
+        @Override
+        public Type<StationChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: poner, cambiar o quitar una estacion de tranvia. @param what {@link #NONE}, {@link #MIDDLE} o {@link #END} */
+    public record SetStation(int node, int what) implements CustomPacketPayload {
+        public static final int NONE = 0;
+        public static final int MIDDLE = 1;
+        public static final int END = 2;
+        public static final Type<SetStation> TYPE = new Type<>(CityCraft.id("set_station"));
+        public static final StreamCodec<ByteBuf, SetStation> CODEC = StreamCodec.composite(
+                ByteBufCodecs.INT, SetStation::node,
+                ByteBufCodecs.VAR_INT, SetStation::what,
+                SetStation::new);
+
+        @Override
+        public Type<SetStation> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: poner una linea de autobus. */
     public record AddLine(List<Integer> stops) implements CustomPacketPayload {
         public static final Type<AddLine> TYPE = new Type<>(CityCraft.id("add_line"));

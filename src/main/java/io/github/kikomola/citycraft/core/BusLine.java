@@ -40,11 +40,6 @@ public record BusLine(List<Integer> stops) {
         return (long) stops * STOP_COST;
     }
 
-    /** Si alguna parada queda cerca de un edificio. */
-    boolean serves(Building building) {
-        return stops.stream().anyMatch(stop -> reaches(stop, building));
-    }
-
     /** Si a un edificio le queda a mano una parada. */
     public static boolean reaches(int stop, Building building) {
         return Math.hypot(Road.nodeX(stop) + 0.5 - building.centerX() / Grid.CELL, Road.nodeZ(stop) + 0.5 - building.centerZ() / Grid.CELL) <= REACH;

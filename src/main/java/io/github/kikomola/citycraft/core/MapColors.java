@@ -26,6 +26,9 @@ public final class MapColors {
         if (paving == Landscape.Paving.ASPHALT) {
             return 0x484849;
         }
+        if (paving == Landscape.Paving.TRAM) {
+            return 0x848786;
+        }
         if (paving == Landscape.Paving.BUS) {
             return 0x45070A;
         }

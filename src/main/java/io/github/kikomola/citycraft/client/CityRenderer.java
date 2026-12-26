@@ -19,6 +19,7 @@ import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Traffic;
+import io.github.kikomola.citycraft.core.Trams;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -86,7 +87,7 @@ final class CityRenderer {
             }
         } else if (city.tool() == Tool.POWER || city.tool() == Tool.WATER) {
             utility(ribbon, city);
-        } else if (city.tool() == Tool.BUS) {
+        } else if (city.tool() == Tool.TRANSPORT) {
             lines(ribbon, city);
         } else if (city.tool() == Tool.ZONES) {
             ZoneTool zones = city.zoneTool();
@@ -107,6 +108,10 @@ final class CityRenderer {
 
     /** Las vueltas de los autobuses y sus paradas. */
     private static void lines(Ribbon ribbon, ClientCity city) {
+        if (city.tramTool().isOpen()) {
+            tramLines(ribbon, city);
+            return;
+        }
         BusTool tool = city.busTool();
         List<Traffic.Line> lines = city.traffic().lines();
         for (int i = 0; i < Math.min(lines.size(), city.city().lines().size()); i++) {
@@ -116,12 +121,33 @@ final class CityRenderer {
         line(ribbon, tool.route(), tool.stops(), 0xE0000000 | BusTool.COLORS[Math.min(lines.size(), BusTool.COLORS.length - 1)], 0);
         if (tool.hover() >= 0) {
             ribbon.cell(Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), 0x90FFFFFF);
-            // A quien le vendria bien una parada ahi.
-            for (Building building : city.city().utilities().buildings()) {
-                if (building.kind().zone != null && !building.abandoned() && BusLine.reaches(tool.hover(), building)) {
-                    ribbon.outline(building, 0xE0FFFFFF);
-                }
+            reached(ribbon, city, tool.hover());
+        }
+    }
+
+    /** A quien le vendria bien una parada en una celda. */
+    private static void reached(Ribbon ribbon, ClientCity city, int stop) {
+        for (Building building : city.city().utilities().buildings()) {
+            if (building.kind().zone != null && !building.abandoned() && BusLine.reaches(stop, building)) {
+                ribbon.outline(building, 0xE0FFFFFF);
             }
+        }
+    }
+
+    /** Las lineas de tranvia, y las estaciones: los finales, en rojo. */
+    private static void tramLines(Ribbon ribbon, ClientCity city) {
+        List<Trams.Line> lines = city.traffic().trams().lines();
+        for (int i = 0; i < lines.size(); i++) {
+            for (Trams.Leg leg : lines.get(i).legs()) {
+                Road road = leg.road();
+                ribbon.line(road.worldX(0), road.worldZ(0), road.worldX(1), road.worldZ(1), 0.5, 0xD0000000 | BusTool.COLORS[i % BusTool.COLORS.length]);
+            }
+        }
+        city.city().stations().forEach((node, end) -> ribbon.cell(Road.nodeX(node), Road.nodeZ(node), end ? 0xE0E23B30 : 0xE0F4E3A0));
+        TramTool tool = city.tramTool();
+        if (tool.hover() >= 0) {
+            ribbon.cell(Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), tool.mode() == TramTool.Mode.REMOVE ? 0xA0F05A46 : 0xA0FFFFFF);
+            reached(ribbon, city, tool.hover());
         }
     }
 
