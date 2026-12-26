@@ -6,14 +6,19 @@ package io.github.kikomola.citycraft.core;
  * @param people  vecinos que viven en el
  * @param trouble dias que lleva sin algo que necesita; baja cuando lo tiene
  * @param trash   dias que lleva sin que le recojan la basura; baja mas deprisa de lo que sube
+ * @param dead    lo mismo, sin que nadie se lleve a los muertos
  */
-public record Life(int people, int trouble, int trash) {
-    static final Life NEW = new Life(0, 0, 0);
+public record Life(int people, int trouble, int trash, int dead) {
+    static final Life NEW = new Life(0, 0, 0, 0);
     /** Dias sin luz o sin agua que aguanta antes de empezar a vaciarse, de quedar abandonado y de venirse abajo. */
     static final int PATIENCE = 8;
     static final int ABANDON = 30;
     static final int COLLAPSE = 75;
-    /** Los dias de basura en la puerta que se aguantan antes de que sea un problema, y los que se quitan cada dia al volver a recogerla. */
-    static final int TRASH = 60;
-    static final int CLEAN = 4;
+    /** Los dias de espera que se quitan cada dia al volver a tener un servicio. */
+    private static final int RELIEF = 4;
+
+    /** Los dias que se llevan esperando un servicio que vacia edificios, tras uno mas. */
+    static int wait(Service service, int before, boolean lacks) {
+        return lacks ? Math.min(before + 1, service.patience + 1) : Math.max(0, before - RELIEF);
+    }
 }

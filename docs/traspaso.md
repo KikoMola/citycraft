@@ -63,7 +63,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
    y un 50 % más, y dónde crece antes la ciudad. Más adelante decidirá los niveles. Todas las vistas, en un botón.
 2. **Basura.** Hecho. Vertedero, planta de reciclaje e incineradora, que da poca luz, contamina y sirve para empezar.
 3. **Policía.** Hecho. Comisaría de barrio, central y cárcel.
-4. **Salud.** Clínica, centro de salud, hospital, cementerio y crematorio.
+4. **Salud.** Hecho. Clínica, centro de salud, hospital, cementerio y crematorio.
 5. **Educación.** Escuela infantil, primaria, instituto y universidad. Con estudios se pagan más impuestos y los comercios
    rinden más.
 6. **Tranvía**, rojo, bajo y articulado, sin logos ni nombre. **Va por las calles**, con tres carreteras nuevas: avenida
@@ -193,6 +193,9 @@ pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para 
 - **`core/Coverage`** dice a quién atiende cada uno. No se guarda. Cuenta plazas, no vecinos de verdad, así solo cambia con
   las obras. Un edificio sin la luz o el agua que pide no atiende. Uno que no atiende a nadie (`serves` a 0), como la
   cárcel, ayuda a los de su servicio a los que llega.
+- **`Service.patience`** son los días que se aguanta sin él antes de irse; a 0, nadie se va. Los días que lleva cada
+  edificio van en `Life`, y su lista guardada dice delante cuántos números tiene cada uno, para poder añadir más.
+- La cruz de los edificios de salud es azul: la roja sobre blanco es un emblema protegido.
 - **Los edificios que se llenan** (`BuildingKind.store`) llevan lo suyo en `City.fill`; `Landscape.stage` son los escalones
   con los que se ve crecer.
 - Miran a la calle que tengan delante (`BuildingDraft.towardsStreet`), y se dibujan en `world/ServicePainter` con las

@@ -83,9 +83,9 @@ class ServiceTest {
         City town = grown.with(grown.step(), grown.money(), grown.population(), TOWN);
         assertTrue(Land.of(town, coverage(town)).averageValue() < Land.of(grown, coverage(grown)).averageValue());
         assertTrue(Demand.of(town, coverage(town)).homes() <= Demand.of(grown, coverage(grown)).homes());
-        City soon = new Simulation(PLAINS).advance(town, (Life.TRASH - 5) * Calendar.STEPS_PER_DAY);
+        City soon = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience - 5) * Calendar.STEPS_PER_DAY);
         assertTrue(soon.population() >= town.population() * 9 / 10, soon.population() + " de " + town.population());
-        City late = new Simulation(PLAINS).advance(town, (Life.TRASH + 45) * Calendar.STEPS_PER_DAY);
+        City late = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + 45) * Calendar.STEPS_PER_DAY);
         assertTrue(late.population() < town.population() * 2 / 3, late.population() + " de " + town.population());
     }
 
@@ -96,6 +96,24 @@ class ServiceTest {
         assertEquals(BuildingDraft.Problem.TOO_SMALL, BuildingDraft.of(PLAINS, city, BuildingKind.RECYCLER, X + 10, Z - 3, 2).problem());
         City grown = city.with(0, city.money(), 0, Budget.START.day(0, BuildingKind.RECYCLER.grown));
         assertTrue(grown.place(PLAINS, BuildingKind.RECYCLER, X + 10, Z - 3, 2).utilities().building(Road.node(X + 10, Z - 3)) != null);
+    }
+
+    /** Los muertos sin enterrar tambien vacian la ciudad, y una clinica solo le importa a quien vive alli. */
+    @Test
+    void healthIsForHomes() {
+        City city = with(street(30, BuildingKind.TOWER), BuildingKind.APARTMENTS, X + 10);
+        city = with(with(city, BuildingKind.STORE, X + 14), BuildingKind.CLINIC, X + 18).with(0, 1_000_000, 0, Budget.START.day(0, 1_000));
+        Coverage coverage = police(city);
+        assertEquals(BuildingKind.APARTMENTS.room, coverage.asked(Service.HEALTH));
+        assertEquals(0, coverage.missing(Service.HEALTH));
+        assertEquals(1, coverage.wanting(Service.BURIAL));
+        assertEquals(2, coverage.wanting(Service.GARBAGE));
+        int wait = 0;
+        for (int day = 0; day < 200; day++) {
+            wait = Life.wait(Service.BURIAL, wait, true);
+        }
+        assertEquals(Service.BURIAL.patience + 1, wait);
+        assertTrue(Life.wait(Service.BURIAL, wait, false) <= Service.BURIAL.patience);
     }
 
     /** Con una carcel, las comisarias a las que se llega desde ella atienden a la mitad mas. */

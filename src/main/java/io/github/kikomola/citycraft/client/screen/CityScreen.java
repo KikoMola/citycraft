@@ -533,7 +533,7 @@ public class CityScreen extends Screen {
             Coverage coverage = city.landscape().coverage();
             Service service = mode.building.service;
             if (mode.building.serves > 0) {
-                figure(g, "services.serves", mode.building.serves, x + 8, y + 56, 0, false);
+                figure(g, service.onlyHomes ? "services.serves.homes" : "services.serves", mode.building.serves, x + 8, y + 56, 0, false);
             }
             figure(g, "budget.monthly", -mode.building.upkeep, right, y + 56, 1, false);
             bad = coverage.wanting(service) > 0;
@@ -767,6 +767,8 @@ public class CityScreen extends Screen {
             case WATER -> Ui.icon(g, Ui.DROP, x + 4, y + 3, 0xFF6CC8F5);
             case GARBAGE -> Ui.icon(g, Ui.BIN, x + 3, y + 3, 0xFF9CCB5A);
             case POLICE -> Ui.icon(g, Ui.BADGE, x + 3, y + 3, 0xFF6EA8FF);
+            case HEALTH -> Ui.icon(g, Ui.MEDICAL, x + 3, y + 3, 0xFF5FD0E0);
+            case BURIAL -> Ui.icon(g, Ui.TOMB, x + 3, y + 3, 0xFFC9D3DE);
         }
     }
 
@@ -774,10 +776,11 @@ public class CityScreen extends Screen {
         switch (group) {
             case GARBAGE -> Ui.icon(g, Ui.BIN, centerX - 5, centerY - 5, 0xFF9CCB5A);
             case POLICE -> Ui.icon(g, Ui.BADGE, centerX - 5, centerY - 5, 0xFF6EA8FF);
+            case HEALTH -> Ui.icon(g, Ui.MEDICAL, centerX - 5, centerY - 5, 0xFF5FD0E0);
         }
     }
 
-    /** Arriba, lo que no puede esperar: las deudas y la basura. */
+    /** Arriba, lo que no puede esperar: las deudas y los servicios sin los que se va la gente. */
     private void warnings(GuiGraphics g, ClientCity city) {
         Budget now = city.city().budget();
         if (now.broke()) {
@@ -788,8 +791,10 @@ public class CityScreen extends Screen {
             texts.add(now.daysLeft() >= 0 ? Component.translatable("citycraft.red.grown", now.daysLeft()) : Component.translatable("citycraft.red.town"));
         }
         Coverage coverage = city.landscape().coverage();
-        if (coverage.wanting(Service.GARBAGE) > 0) {
-            texts.add(Component.translatable("citycraft.warning.garbage", coverage.missing(Service.GARBAGE)));
+        for (Service service : Service.values()) {
+            if (service.patience > 0 && coverage.wanting(service) > 0) {
+                texts.add(Component.translatable("citycraft.warning." + service.id(), coverage.wanting(service)));
+            }
         }
         int x = 4;
         for (Component text : texts) {
@@ -858,6 +863,11 @@ public class CityScreen extends Screen {
             case STATION -> Ui.icon(g, Ui.BADGE, x + 3, y + 3, 0xFF6EA8FF);
             case HEADQUARTERS -> Ui.icon(g, Ui.HEADQUARTERS, x + 2, y + 2, 0xFF6EA8FF);
             case PRISON -> Ui.icon(g, Ui.BARS, x + 2, y + 3, 0xFFC9D3DE);
+            case CLINIC -> Ui.icon(g, Ui.MEDICAL, x + 3, y + 3, 0xFF5FD0E0);
+            case HEALTH_CENTRE -> Ui.icon(g, Ui.HEALTH_CENTRE, x + 2, y + 3, 0xFF5FD0E0);
+            case HOSPITAL -> Ui.icon(g, Ui.HOSPITAL, x + 2, y + 2, 0xFF5FD0E0);
+            case CEMETERY -> Ui.icon(g, Ui.TOMB, x + 3, y + 3, 0xFFC9D3DE);
+            case CREMATORIUM -> Ui.icon(g, Ui.URN, x + 4, y + 3, 0xFFC9A06A);
         }
     }
 

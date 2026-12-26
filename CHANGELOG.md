@@ -57,4 +57,6 @@
   los 300 vecinos. Si nadie la recoge, baja el valor del suelo y, a los dos meses, los edificios empiezan a vaciarse.
 - Policía: comisaría de barrio; central, desde los 300 vecinos; y cárcel, desde los 1.000, con la que las comisarías
   atienden a la mitad más, aunque baja el valor de lo que tiene alrededor.
+- Salud: clínica, centro de salud (300 vecinos) y hospital (1.000) para quien vive en la ciudad, y cementerio, que se
+  llena, y crematorio (300). Si nadie entierra a los muertos, a los tres meses se vacían las casas.
 - Logo del mod.

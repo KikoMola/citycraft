@@ -223,6 +223,29 @@ final class FarLand implements AutoCloseable {
                 part(out, building, 7, 10, 6, 17, 0, 13, 0x9A9A94);
                 part(out, building, 27, 10, 6, 17, 0, 13, 0x9A9A94);
             }
+            case CLINIC -> {
+                part(out, building, 0, 0, 16, 16, 0, 0.1F, 0x6C9A48);
+                part(out, building, 1, 3, 14, 9, 0, 6, 0xE6E8E8);
+            }
+            case HEALTH_CENTRE -> {
+                part(out, building, 0, 0, 24, 16, 0, 0.1F, 0x9A9A94);
+                part(out, building, 1, 3, 22, 10, 0, 9, 0xE6E8E8);
+            }
+            case HOSPITAL -> {
+                part(out, building, 0, 0, 32, 24, 0, 0.1F, 0x9A9A94);
+                part(out, building, 1, 5, 30, 14, 0, 9, 0xE6E8E8);
+                part(out, building, 3, 6, 11, 12, 9, 29, 0xDDE2E4);
+                part(out, building, 18, 6, 11, 12, 9, 21, 0xDDE2E4);
+            }
+            case CEMETERY -> {
+                part(out, building, 0, 0, 32, 24, 0, 0.2F, 0x5F8A40);
+                part(out, building, 13, 15, 7, 7, 0, 9, 0xA9A9A2);
+            }
+            case CREMATORIUM -> {
+                part(out, building, 0, 0, 16, 16, 0, 0.1F, 0x6C9A48);
+                part(out, building, 2, 3, 12, 9, 0, 6, 0xB8A088);
+                part(out, building, 11, 10, 2, 2, 0, 12, 0x8E8E86);
+            }
             case INCINERATOR -> {
                 part(out, building, 0, 0, 24, 24, 0, 0.1F, 0x4A4E52);
                 part(out, building, 2, 3, 11, 7, 0, 8, 0x7D7D73);
