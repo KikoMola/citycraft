@@ -32,6 +32,10 @@ public final class Landscape {
         LOT
     }
 
+    /** La calzada de un paso elevado. */
+    public record Deck(Paving paving, int deck, boolean edge) {
+    }
+
     /**
      * Una columna del mundo.
      *
@@ -40,10 +44,20 @@ public final class Landscape {
      * @param deck    altura de la calzada en medios bloques: el doble de donde se apoya algo
      * @param bridge  si por debajo de la calzada esta hueco
      * @param edge    si es el borde de un puente, con su pretil
+     * @param over    el paso elevado que hay por encima, si lo hay
      */
-    public record Column(int ground, @Nullable Paving paving, int deck, boolean bridge, boolean edge) {
-        /** Altura en la que se apoya algo. */
+    public record Column(int ground, @Nullable Paving paving, int deck, boolean bridge, boolean edge, @Nullable Deck over) {
+        static Column field(int ground) {
+            return new Column(ground, null, 0, false, false, null);
+        }
+
+        /** Altura en la que se apoya algo, que es lo de mas arriba. */
         public double standY() {
+            return over != null ? over.deck / 2.0 : standBelow();
+        }
+
+        /** Lo mismo, por debajo del paso elevado. */
+        double standBelow() {
             return paving != null ? deck / 2.0 : ground < Terrain.WATER_Y ? Terrain.WATER_Y + 0.9 : ground + 1;
         }
     }
@@ -164,64 +178,115 @@ public final class Landscape {
         return column((int) Math.floor(x), (int) Math.floor(z)).standY();
     }
 
+    /** La altura de la calzada de un tramo en un punto, que puede tener otra encima o debajo. */
+    public double standY(Road road, double x, double z) {
+        Column column = column((int) Math.floor(x), (int) Math.floor(z));
+        return road.isOver() ? column.standY() : column.standBelow();
+    }
+
     public Column column(int x, int z) {
-        int virgin = terrain.groundY(x, z);
         List<Road> roads = near(x, z);
+        Mix above = roads.stream().anyMatch(Road::isOver) ? new Mix(roads, x + 0.5, z + 0.5, true) : null;
+        Column column = ground(roads, x, z);
+        return above == null || above.paving == null ? column
+                : new Column(column.ground, column.paving, column.deck, column.bridge, column.edge, new Deck(above.paving, above.deck(), above.outside > -1));
+    }
+
+    /** Lo que hay sin contar los pasos elevados. */
+    private Column ground(List<Road> roads, int x, int z) {
+        int virgin = terrain.groundY(x, z);
         List<Building> sites = lotsNear(x, z);
         if (roads.isEmpty() && sites.isEmpty()) {
-            return new Column(virgin, null, 0, false, false);
+            return Column.field(virgin);
         }
         double px = x + 0.5;
         double pz = z + 0.5;
         for (Building site : sites) {
             if (site.distance(px, pz) == 0) {
-                return new Column(site.level(), Paving.LOT, (site.level() + 1) * 2, false, false);
+                return new Column(site.level(), Paving.LOT, (site.level() + 1) * 2, false, false, null);
             }
         }
-        Paving paving = null;
-        double outside = Double.MAX_VALUE;
-        double sum = 0;
-        double weights = 0;
-        for (Road road : roads) {
-            RoadType type = road.type();
-            double t = road.nearest(px, pz);
-            double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
-            if (distance > type.half + BANK) {
-                continue;
-            }
-            outside = Math.min(outside, distance - type.half);
-            // La altura es una media en la que manda lo mas cercano, asi no hay escalones entre las ramas de un cruce.
-            double weight = 1 / (distance * distance * distance + 0.02);
-            sum += weight * network.height(road, t);
-            weights += weight;
-            Paving here = beyond(road, t, px, pz) ? null : paving(road, distance, px, pz);
-            if (here != null && (paving == null || here.compareTo(paving) < 0)) {
-                paving = here;
-            }
-        }
-        if (paving == null) {
+        Mix mix = new Mix(roads, px, pz, false);
+        if (mix.paving == null) {
             // El campo se adapta tambien a los solares; la calzada, no, para que no tenga bultos.
             for (Building site : sites) {
                 double distance = site.distance(px, pz);
                 if (distance <= BANK) {
-                    outside = Math.min(outside, distance);
-                    double weight = 1 / (distance * distance * distance + 0.02);
-                    sum += weight * site.level();
-                    weights += weight;
+                    mix.add(distance, distance, site.level());
                 }
             }
         }
-        if (weights == 0) {
-            return new Column(virgin, null, 0, false, false);
+        if (mix.weights == 0) {
+            return Column.field(virgin);
         }
-        double height = sum / weights;
-        if (paving == null) {
-            return new Column(bank(virgin, height, Math.max(0, outside)), null, 0, false, false);
+        if (mix.paving == null) {
+            return Column.field(bank(virgin, mix.height(), Math.max(0, mix.outside)));
         }
-        int deck = (int) Math.round((height + 1) * 2);
-        int top = (deck - 1) / 2;
+        int top = (mix.deck() - 1) / 2;
         boolean bridge = virgin < Terrain.WATER_Y || top - virgin >= RoadDraft.BRIDGE_HEIGHT;
-        return new Column(bridge ? virgin : top, paving, deck, bridge, bridge && outside > -1);
+        return new Column(bridge ? virgin : top, mix.paving, mix.deck(), bridge, bridge && mix.outside > -1, null);
+    }
+
+    /** Lo que hacen entre todas las carreteras cercanas a un punto. */
+    private final class Mix {
+        @Nullable
+        private Paving paving;
+        /** Lo que dista del borde mas cercano; negativo, dentro. */
+        private double outside = Double.MAX_VALUE;
+        private double sum;
+        private double weights;
+
+        /** @param over si cuentan los pasos elevados o lo que va a ras */
+        Mix(List<Road> roads, double px, double pz, boolean over) {
+            // Una rampa no corta la mediana de la autopista de la que sale.
+            Paving main = null;
+            Road owner = null;
+            double nearest = Double.MAX_VALUE;
+            for (Road road : roads) {
+                double t = road.nearest(px, pz);
+                double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
+                if (road.isOver() != over || distance > road.type().half + BANK) {
+                    continue;
+                }
+                add(distance, distance - road.type().half, network.height(road, t));
+                if (distance < nearest) {
+                    nearest = distance;
+                    owner = road;
+                }
+                Paving here = beyond(road, t, px, pz) ? null : paving(road, distance, px, pz);
+                if (here != null) {
+                    paving = paving == null || here.compareTo(paving) < 0 ? here : paving;
+                    main = road.type() != RoadType.RAMP && (main == null || here.compareTo(main) < 0) ? here : main;
+                }
+            }
+            // Donde la cuesta pasa a ser paso elevado, cada mitad cuenta con la otra para que no quede un escalon.
+            for (Road road : roads) {
+                if (owner != null && road.isOver() != over && road.type() == owner.type() && road.direction() == owner.direction()) {
+                    double t = road.nearest(px, pz);
+                    double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
+                    if (distance <= road.type().half + BANK) {
+                        add(distance, Double.MAX_VALUE, network.height(road, t));
+                    }
+                }
+            }
+            paving = main == Paving.MEDIAN ? main : paving;
+        }
+
+        /** La altura es una media en la que manda lo mas cercano, asi no hay escalones entre las ramas de un cruce. */
+        void add(double distance, double edge, double height) {
+            double weight = 1 / (distance * distance * distance + 0.02);
+            outside = Math.min(outside, edge);
+            sum += weight * height;
+            weights += weight;
+        }
+
+        double height() {
+            return sum / weights;
+        }
+
+        int deck() {
+            return (int) Math.round((height() + 1) * 2);
+        }
     }
 
     /** Si un punto cae mas alla de un extremo por el que la carretera sigue recta: ahi manda el tramo siguiente, sin redondeo. */
@@ -298,7 +363,7 @@ public final class Landscape {
 
     /** Los arboles que se plantan donde queda hierba a los lados, uno por tramo a cada lado. */
     public List<Terrain.Tree> plantedBy(Road road) {
-        if (road.type().half - road.type().sidewalk < 2 || (road.x() + road.z()) % 2 == 0) {
+        if (road.isOver() || road.type().half - road.type().sidewalk < 2 || (road.x() + road.z()) % 2 == 0) {
             return List.of();
         }
         double dx = (road.worldX(1) - road.worldX(0)) / road.length();
@@ -308,7 +373,7 @@ public final class Landscape {
             int x = (int) Math.floor(road.worldX(0.5) - dz * side * 10.5);
             int z = (int) Math.floor(road.worldZ(0.5) + dx * side * 10.5);
             Column column = column(x, z);
-            if (column.paving() == Paving.VERGE && !column.bridge()) {
+            if (column.paving() == Paving.VERGE && !column.bridge() && column.over() == null) {
                 trees.add(new Terrain.Tree(x, z, Terrain.Species.OAK, 0));
             }
         }
@@ -351,7 +416,7 @@ public final class Landscape {
     @Nullable
     public Lamp lamp(Road road) {
         int turn = road.isDiagonal() ? road.x() : road.x() + road.z();
-        if (!road.type().buildable || turn % 2 != 0) {
+        if (!road.type().street || road.isOver() || turn % 2 != 0) {
             return null;
         }
         double dx = (road.worldX(1) - road.worldX(0)) / road.length();

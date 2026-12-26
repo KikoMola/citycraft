@@ -26,11 +26,13 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     static final int BRIDGE_Y = Terrain.WATER_Y + 3;
     /** A partir de cuantos bloques sobre el suelo se hace un puente y no un terraplen. */
     static final int BRIDGE_HEIGHT = 5;
+    /** Lo que sube como poco un paso elevado sobre la calzada de abajo. */
+    static final int CLEARANCE = 6;
     /** Lo mas largo que se traza de una vez. */
     private static final int MAX_LENGTH = 2 * Grid.SIZE;
 
     public enum Problem {
-        OUTSIDE, HIGHWAY, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY;
+        OUTSIDE, HIGHWAY, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -45,10 +47,25 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         }
         List<Integer> path = order.path();
         Problem problem = null;
+        Map<Integer, Integer> pins = new HashMap<>();
+        Map<Integer, Integer> floors = new HashMap<>();
+        if (path.size() <= MAX_LENGTH) {
+            if (order.type() == RoadType.RAMP) {
+                List<Integer> way = rampWay(network, path);
+                problem = way == null ? Problem.RAMP : null;
+                path = way == null ? path : way;
+                pinRamp(network, path, pins);
+            }
+            if (order.over()) {
+                List<Integer> lifted = lift(network, path, order.type(), floors);
+                problem = lifted == null ? Problem.BLOCKED : problem;
+                path = lifted == null ? path : lifted;
+            }
+        }
         if (path.size() > MAX_LENGTH || path.stream().anyMatch(node -> !Grid.contains(Road.nodeX(node), Road.nodeZ(node)))) {
             problem = Problem.OUTSIDE;
         }
-        Map<Integer, Integer> levels = levels(terrain, network, path, order.type().maxRise);
+        Map<Integer, Integer> levels = levels(terrain, network, path, order.type().maxRise, pins, floors);
         if (levels == null) {
             levels = new HashMap<>();
             for (int node : path) {
@@ -62,17 +79,17 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         for (int i = 0; i + 1 < path.size(); i++) {
             int from = path.get(i);
             int to = path.get(i + 1);
-            Road road = Road.between(Road.nodeX(from), Road.nodeZ(from), Road.nodeX(to), Road.nodeZ(to), order.type());
+            Road road = Road.between(from, to, order.type());
             Road old = network.road(road.key());
             if (old != null && (old.equals(road) || old.type() == road.type() && !road.type().isOneWay())) {
                 continue; // ya esta hecho
             }
-            if (old != null && old.type().buildable && old.type().half > road.type().half) {
+            if (old != null && old.type() != RoadType.HIGHWAY && old.type().half > road.type().half) {
                 continue; // pasar por encima de una carretera mas ancha no la estrecha
             }
-            if (old != null && !old.type().buildable) {
+            if (old != null && old.type() == RoadType.HIGHWAY) {
                 problem = Problem.HIGHWAY;
-            } else if (road.isDiagonal() && network.road(crossing(road)) != null) {
+            } else if (road.isDiagonal() && !road.isOver() && network.road(crossing(road)) != null) {
                 problem = problem == null ? Problem.CROSSING : problem;
             }
             boolean bridge = isBridge(terrain, road, levels);
@@ -81,8 +98,8 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             roads.add(road);
         }
         if (problem == null) {
-            problem = !roads.isEmpty() && meetsHighway(network, path) ? Problem.HIGHWAY
-                    : blocked(city.utilities(), roads) ? Problem.BLOCKED : tooClose(network, path, roads, order.type()) ? Problem.TOO_CLOSE : cost > money ? Problem.MONEY : null;
+            problem = !roads.isEmpty() && meetsHighway(network, path, order.type()) ? Problem.HIGHWAY
+                    : blocked(city.utilities(), roads) ? Problem.BLOCKED : tooClose(network, path, roads, levels) ? Problem.TOO_CLOSE : cost > money ? Problem.MONEY : null;
         }
         return new RoadDraft(path, roads, levels, cost, bridges, problem);
     }
@@ -97,9 +114,120 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         return road.direction() == 1 ? Road.node(road.x() + 1, road.z()) << 2 | 3 : Road.node(road.x() - 1, road.z()) << 2 | 1;
     }
 
-    /** A una autopista solo se entra por donde acaba. */
-    private static boolean meetsHighway(RoadNetwork network, List<Integer> path) {
-        return path.stream().anyMatch(node -> network.at(node).stream().filter(road -> !road.type().buildable).count() > 1);
+    /** A una autopista solo se entra por donde acaba, o con una rampa. Y una nueva no puede tener cruces. */
+    private static boolean meetsHighway(RoadNetwork network, List<Integer> path, RoadType type) {
+        for (int i = 0; i < path.size(); i++) {
+            boolean end = i == 0 || i == path.size() - 1;
+            if (network.isHighway(path.get(i)) && !(end && type == RoadType.RAMP)
+                    || type == RoadType.HIGHWAY && !end && network.at(path.get(i)).stream().anyMatch(road -> road.type() != RoadType.HIGHWAY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // --- Rampas ---
+
+    /**
+     * El trazado de una rampa en el sentido en que se circula por ella, que depende del lado de la autopista del que sale: se
+     * conduce por la derecha. Es {@code null} si no se une en diagonal, o si sus dos extremos no se ponen de acuerdo.
+     */
+    @Nullable
+    private static List<Integer> rampWay(RoadNetwork network, List<Integer> path) {
+        int count = path.size();
+        if (count < 2) {
+            return path;
+        }
+        int first = away(network, path.get(0), path.get(1));
+        int last = away(network, path.get(count - 1), path.get(count - 2));
+        if (first == WRONG || last == WRONG || first * last > 0) {
+            return null;
+        }
+        return first < 0 || last > 0 ? path.reversed() : path;
+    }
+
+    private static final int WRONG = 9;
+
+    /** Si por una rampa que toca una autopista se sale de ella (1) o se entra (-1). Es 0 si no la toca. */
+    private static int away(RoadNetwork network, int node, int next) {
+        if (!network.isHighway(node)) {
+            return 0;
+        }
+        List<Road> highway = network.at(node).stream().filter(road -> road.type() == RoadType.HIGHWAY).toList();
+        if (highway.get(0).direction() != highway.get(1).direction()) {
+            return WRONG;
+        }
+        Road road = highway.getFirst();
+        int dx = road.endX() - road.x();
+        int dz = road.endZ() - road.z();
+        int outX = Road.nodeX(next) - Road.nodeX(node);
+        int outZ = Road.nodeZ(next) - Road.nodeZ(node);
+        int side = Integer.signum(outZ * dx - outX * dz);
+        int along = Integer.signum(outX * dx + outZ * dz) * side;
+        return along == 0 ? WRONG : along;
+    }
+
+    /** El principio de una rampa, que aun esta sobre la autopista, va a su altura. */
+    private static void pinRamp(RoadNetwork network, List<Integer> path, Map<Integer, Integer> pins) {
+        if (path.size() > 2 && network.isHighway(path.getFirst())) {
+            pins.put(path.get(1), network.level(path.getFirst()));
+        }
+        if (path.size() > 2 && network.isHighway(path.getLast())) {
+            pins.put(path.get(path.size() - 2), network.level(path.getLast()));
+        }
+    }
+
+    // --- Pasos elevados ---
+
+    /**
+     * Sube los nodos que caen sobre otras carreteras, para no unirse a ellas. Las que salen de los extremos no cuentan: con
+     * esas si se une. Es {@code null} si debajo ya hay otro paso elevado.
+     *
+     * @param floors recibe lo mas bajo que puede ir cada nodo que sube
+     */
+    @Nullable
+    private static List<Integer> lift(RoadNetwork network, List<Integer> path, RoadType type, Map<Integer, Integer> floors) {
+        List<Integer> lifted = new ArrayList<>(path);
+        for (int i = 1; i < path.size() - 1; i++) {
+            int node = path.get(i);
+            double x = Grid.center(Road.nodeX(node));
+            double z = Grid.center(Road.nodeZ(node));
+            for (int dx = -REACH; dx <= REACH; dx++) {
+                for (int dz = -REACH; dz <= REACH; dz++) {
+                    for (Road below : network.around(Road.node(Road.nodeX(node) + dx, Road.nodeZ(node) + dz))) {
+                        if (below.distance(x, z) >= below.type().half + type.half - 0.5 || leavesFrom(below, path.getFirst(), node) || leavesFrom(below, path.getLast(), node)) {
+                            continue;
+                        }
+                        if (below.isOver()) {
+                            return null;
+                        }
+                        lifted.set(i, node | Road.UP);
+                        floors.merge(node | Road.UP, Math.max(network.level(below.start()), network.level(below.end())) + CLEARANCE, Math::max);
+                    }
+                }
+            }
+        }
+        return lifted;
+    }
+
+    private static final int REACH = 4;
+
+    /** Si un tramo es de la carretera a la que se une el trazado en un extremo, y no una de las que cruza. */
+    private static boolean leavesFrom(Road road, int end, int node) {
+        return road.distance(Grid.center(Road.nodeX(end)), Grid.center(Road.nodeZ(end))) <= 1.5 * Grid.CELL
+                && Math.max(Math.abs(Road.nodeX(end) - Road.nodeX(node)), Math.abs(Road.nodeZ(end) - Road.nodeZ(node))) <= 3;
+    }
+
+    /** Si entre dos tramos que coinciden en planta queda sitio para pasar. */
+    private static boolean clears(RoadNetwork network, Road road, Map<Integer, Integer> levels, Road other) {
+        if (road.isOver() == other.isOver()) {
+            return false;
+        }
+        if (road.isOver()) {
+            return true; // ya se ha subido lo que hacia falta
+        }
+        int lowest = Math.min(network.level(other.start()), network.level(other.end()));
+        return lowest - Math.max(levels.get(road.start()), levels.get(road.end())) >= CLEARANCE - 1;
     }
 
     /** Si pasa por encima de un edificio o de un poste. */
@@ -115,18 +243,18 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     }
 
     /** Si se mete en el sitio de otra carretera sin cruzarse con ella. */
-    private static boolean tooClose(RoadNetwork network, List<Integer> path, List<Road> added, RoadType type) {
-        int reach = 4;
+    private static boolean tooClose(RoadNetwork network, List<Integer> path, List<Road> added, Map<Integer, Integer> levels) {
+        int reach = REACH;
         for (Road road : added) {
             double midX = road.worldX(0.5);
             double midZ = road.worldZ(0.5);
             for (int dx = -reach; dx <= reach; dx++) {
                 for (int dz = -reach; dz <= reach; dz++) {
-                    for (Road other : network.at(Road.node(road.x() + dx, road.z() + dz))) {
-                        if (other.key() == road.key()) {
+                    for (Road other : network.around(Road.node(road.x() + dx, road.z() + dz))) {
+                        if (other.key() == road.key() || clears(network, road, levels, other)) {
                             continue;
                         }
-                        double room = type.half + other.type().half - 0.5;
+                        double room = road.type().half + other.type().half - 0.5;
                         if (other.direction() == road.direction()) {
                             // En paralelo: basta con que coincidan de lado.
                             double along = road.isDiagonal() ? road.length() : Grid.CELL;
@@ -173,15 +301,19 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     static boolean isBridge(Terrain terrain, Road road, Map<Integer, Integer> levels) {
         int x = (int) road.worldX(0.5);
         int z = (int) road.worldZ(0.5);
-        return terrain.isWater(x, z) || (levels.get(road.start()) + levels.get(road.end())) / 2 - terrain.groundY(x, z) >= BRIDGE_HEIGHT;
+        return road.isOver() || terrain.isWater(x, z) || (levels.get(road.start()) + levels.get(road.end())) / 2 - terrain.groundY(x, z) >= BRIDGE_HEIGHT;
     }
 
     /**
      * La altura de cada celda del trazado, tan pegada al terreno como dejan las cuestas: a medio camino entre lo minimo
      * que lo tapa y lo maximo que queda debajo. Lo ya construido no se mueve. Es {@code null} si no hay manera.
+     *
+     * @param pins   nodos con la altura fija
+     * @param floors nodos que tienen que ir como poco a cierta altura
      */
     @Nullable
-    static Map<Integer, Integer> levels(Terrain terrain, RoadNetwork network, List<Integer> path, int rise) {
+    static Map<Integer, Integer> levels(Terrain terrain, RoadNetwork network, List<Integer> path, int rise, Map<Integer, Integer> pins,
+            Map<Integer, Integer> floors) {
         int count = path.size();
         int[] over = new int[count];
         int[] under = new int[count];
@@ -190,12 +322,12 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         int[] high = new int[count];
         for (int i = 0; i < count; i++) {
             int node = path.get(i);
-            over[i] = under[i] = wanted(terrain, node);
+            over[i] = under[i] = Math.max(wanted(terrain, node), floors.getOrDefault(node, 0));
             boolean water = terrain.isWater((int) Grid.center(Road.nodeX(node)), (int) Grid.center(Road.nodeZ(node)));
-            floor[i] = water ? BRIDGE_Y : Terrain.WATER_Y + 1;
+            floor[i] = Math.max(water ? BRIDGE_Y : Terrain.WATER_Y + 1, floors.getOrDefault(node, 0));
             boolean fixed = network.hasNode(node);
-            low[i] = fixed ? network.level(node) : 0;
-            high[i] = fixed ? network.level(node) : 255;
+            low[i] = fixed ? network.level(node) : pins.getOrDefault(node, 0);
+            high[i] = fixed ? network.level(node) : pins.getOrDefault(node, 255);
         }
         spread(over, -rise, true);
         spread(under, rise, false);
@@ -209,7 +341,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
                 return null;
             }
             level = Math.clamp(level, low[i], high[i]);
-            if (level < floor[i] && !network.hasNode(path.get(i))) {
+            if (level < floor[i] && !network.hasNode(path.get(i)) && !pins.containsKey(path.get(i))) {
                 return null; // no le da tiempo a subir hasta el puente
             }
             levels.put(path.get(i), level);

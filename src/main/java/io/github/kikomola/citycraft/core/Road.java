@@ -6,8 +6,9 @@ package io.github.kikomola.citycraft.core;
  *
  * @param direction de 0 a 3: este, sureste, sur y suroeste
  * @param reversed  si se trazo desde el otro extremo
+ * @param up        que extremos pasan por encima de otra carretera: 1, el primero; 2, el segundo
  */
-public record Road(int x, int z, int direction, RoadType type, boolean reversed) {
+public record Road(int x, int z, int direction, RoadType type, boolean reversed, int up) {
     private static final int[] DX = {1, 1, 0, -1};
     private static final int[] DZ = {0, 1, 1, 1};
     /** Las celdas se guardan en 10 bits: caben de -512 a 511. */
@@ -17,14 +18,34 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed)
     private static final int KEYS = (1 << 24) - 1;
     private static final int TYPE_REST = 28;
 
+    /** Lo que distingue el nodo de un paso elevado del que tiene debajo, en la misma celda. */
+    public static final int UP = 1 << 20;
+
+    public static boolean isUp(int node) {
+        return (node & UP) != 0;
+    }
+
+    /** El tramo que va de un nodo a otro de una celda vecina. */
+    static Road between(int from, int to, RoadType type) {
+        Road road = between(nodeX(from), nodeZ(from), nodeX(to), nodeZ(to), type);
+        int start = road.reversed ? to : from;
+        int end = road.reversed ? from : to;
+        return new Road(road.x, road.z, road.direction, type, road.reversed, (isUp(start) ? 1 : 0) | (isUp(end) ? 2 : 0));
+    }
+
+    /** Si pasa por encima de otra carretera. */
+    public boolean isOver() {
+        return up != 0;
+    }
+
     /** El tramo que va de una celda a otra vecina. */
     static Road between(int fromX, int fromZ, int toX, int toZ, RoadType type) {
         for (int direction = 0; direction < 4; direction++) {
             if (toX - fromX == DX[direction] && toZ - fromZ == DZ[direction]) {
-                return new Road(fromX, fromZ, direction, type, false);
+                return new Road(fromX, fromZ, direction, type, false, 0);
             }
             if (fromX - toX == DX[direction] && fromZ - toZ == DZ[direction]) {
-                return new Road(toX, toZ, direction, type, true);
+                return new Road(toX, toZ, direction, type, true, 0);
             }
         }
         throw new IllegalArgumentException("No son vecinas");
@@ -39,11 +60,11 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed)
     }
 
     public int start() {
-        return node(x, z);
+        return node(x, z) | (up & 1) * UP;
     }
 
     public int end() {
-        return node(endX(), endZ());
+        return node(endX(), endZ()) | (up >> 1) * UP;
     }
 
     public boolean isDiagonal() {
@@ -57,7 +78,7 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed)
 
     /** Lo que lo distingue de los demas tramos, sea de la clase que sea. */
     public int key() {
-        return start() << 2 | direction;
+        return up << 22 | node(x, z) << 2 | direction;
     }
 
     /** En que punto del tramo, de 0 a 1, queda mas cerca una posicion del mundo. */
@@ -106,6 +127,6 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed)
         int key = packed >>> 4 & KEYS;
         int ordinal = packed >>> TYPE_REST << 3 | packed >> 1 & 7;
         RoadType[] types = RoadType.values();
-        return new Road(nodeX(key >> 2), nodeZ(key >> 2), key & 3, types[Math.min(ordinal, types.length - 1)], (packed & 1) != 0);
+        return new Road(nodeX(key >> 2), nodeZ(key >> 2), key & 3, types[Math.min(ordinal, types.length - 1)], (packed & 1) != 0, key >> 22);
     }
 }

@@ -5,7 +5,7 @@ public record Accounts(long homes, long shops, long industry, long power, long w
     /** Centimos al mes que deja cada vecino y cada empleo ocupado por cada punto de impuesto. */
     private static final int PER_RESIDENT = 60;
     private static final int PER_JOB = 90;
-    /** Cada mes se va en mantenimiento esta parte de lo que costo una carretera. */
+    /** Cada mes se va en mantenimiento esta parte de lo que costo una carretera. Las autopistas las mantiene el estado. */
     private static final int ROAD_LIFE = 20;
     /** Lo que se paga al mes por deber dinero, en tanto por ciento. */
     private static final int INTEREST = 5;
@@ -30,7 +30,7 @@ public record Accounts(long homes, long shops, long industry, long power, long w
         // Un empleo sin nadie que lo ocupe no da nada.
         long jobs = Math.max(1, shopJobs + industryJobs);
         long taken = Math.min(jobs, Demand.workers(city.population()));
-        long roads = city.roads().roads().stream().mapToLong(road -> road.type().cost).sum() / ROAD_LIFE;
+        long roads = city.roads().roads().stream().filter(road -> road.type() != RoadType.HIGHWAY).mapToLong(road -> road.type().cost).sum() / ROAD_LIFE;
         Budget budget = city.budget();
         return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() / 100, shopJobs * taken * PER_JOB * budget.shops() / jobs / 100,
                 industryJobs * taken * PER_JOB * budget.industry() / jobs / 100, power, water, roads, budget.loan() == null ? 0 : budget.loan().payment,

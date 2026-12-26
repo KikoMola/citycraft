@@ -40,7 +40,7 @@ public record PipeDraft(List<Integer> path, List<Span> pipes, long cost, @Nullab
             int nextZ = z + Integer.signum(toZ - z);
             Span pipe = Span.between(Road.node(x, z), Road.node(nextX, nextZ));
             Road street = city.roads().road(Road.between(x, z, nextX, nextZ, RoadType.STREET).key());
-            if (!city.utilities().pipes().contains(pipe) && (street == null || !street.type().buildable)) {
+            if (!city.utilities().pipes().contains(pipe) && (street == null || !street.type().street)) {
                 pipes.add(pipe);
             }
             x = nextX;

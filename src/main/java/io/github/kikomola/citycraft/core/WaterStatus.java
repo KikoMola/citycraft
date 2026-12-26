@@ -31,9 +31,13 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
         Map<Integer, Integer> needs = new HashMap<>();
         Map<Integer, List<Integer>> links = new HashMap<>();
         for (Road road : network.roads()) {
-            if (road.type().buildable) {
-                needs.put(road.start(), STREET);
-                needs.put(road.end(), STREET);
+            if (road.type().street) {
+                // Un paso elevado no lleva farolas ni gasta agua, aunque la deja pasar.
+                for (int node : new int[] {road.start(), road.end()}) {
+                    if (!Road.isUp(node)) {
+                        needs.put(node, STREET);
+                    }
+                }
                 link(links, road.start(), road.end());
             }
         }
@@ -109,7 +113,7 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
             }
         }
         for (Road road : near) {
-            if (road.type().buildable && BuildingDraft.faces(building, road)) {
+            if (road.type().street && BuildingDraft.faces(building, road)) {
                 link(links, building.key(), road.start());
                 link(links, building.key(), road.end());
             }

@@ -79,8 +79,16 @@ final class TerrainPainter {
         for (int y = top + 1; y <= Terrain.WATER_Y; y++) {
             canvas.set(x, y, z, Blocks.WATER.defaultBlockState());
         }
+        Landscape.Deck over = column.over();
+        if (over != null) {
+            // Los pilares, solo donde no estorban: en el campo y en las medianas.
+            boolean open = column.paving() == null || column.paving() == Landscape.Paving.MEDIAN;
+            deck(canvas, x, z, over.paving(), over.deck(), over.edge(), open ? Math.max(top, column.deck() / 2 - 1) : over.deck());
+        }
         if (column.paving() != null) {
             pave(canvas, x, z, column);
+        } else if (over != null) {
+            return; // a la sombra no crecen flores
         } else if (surface == Terrain.Surface.GRASS) {
             // Las flores salen en corros: el mismo tipo en cada cuadro de 24 bloques.
             boolean meadow = terrain.scatter(x >> 3, z >> 3, 1) < 0.12;
@@ -112,33 +120,38 @@ final class TerrainPainter {
             }
             return;
         }
-        // Pizarra pulida, y no hormigon, porque tiene losa: asi las cuestas son del mismo color.
-        Block full = switch (column.paving()) {
-            case ASPHALT -> Blocks.POLISHED_DEEPSLATE;
-            case BUS -> Blocks.RED_NETHER_BRICKS;
-            case PARKING -> Blocks.STONE;
-            default -> Blocks.SMOOTH_STONE;
-        };
-        Block slab = switch (column.paving()) {
-            case ASPHALT -> Blocks.POLISHED_DEEPSLATE_SLAB;
-            case BUS -> Blocks.RED_NETHER_BRICK_SLAB;
-            case PARKING -> Blocks.STONE_SLAB;
-            default -> Blocks.SMOOTH_STONE_SLAB;
-        };
         if (column.bridge()) {
-            canvas.set(x, top - 1, z, Blocks.STONE_BRICKS.defaultBlockState());
-            if (column.edge()) {
-                canvas.set(x, top, z, Blocks.STONE_BRICKS.defaultBlockState());
-                canvas.set(x, top + 1, z, Blocks.STONE_BRICK_SLAB.defaultBlockState());
-                return;
-            }
-            if (isPillar(x, z)) {
-                for (int y = column.ground() + 1; y < top - 1; y++) {
-                    canvas.set(x, y, z, Blocks.STONE_BRICKS.defaultBlockState());
-                }
+            deck(canvas, x, z, column.paving(), column.deck(), column.edge(), column.ground());
+        } else {
+            canvas.set(x, top, z, surface(column.paving(), half));
+        }
+    }
+
+    /** Una calzada en el aire, con su pretil y sus pilares. @param ground donde se apoyan */
+    private static void deck(Canvas canvas, int x, int z, Landscape.Paving paving, int deck, boolean edge, int ground) {
+        int top = (deck - 1) / 2;
+        canvas.set(x, top - 1, z, Blocks.STONE_BRICKS.defaultBlockState());
+        if (edge) {
+            canvas.set(x, top, z, Blocks.STONE_BRICKS.defaultBlockState());
+            canvas.set(x, top + 1, z, Blocks.STONE_BRICK_SLAB.defaultBlockState());
+            return;
+        }
+        if (isPillar(x, z)) {
+            for (int y = ground + 1; y < top - 1; y++) {
+                canvas.set(x, y, z, Blocks.STONE_BRICKS.defaultBlockState());
             }
         }
-        canvas.set(x, top, z, half ? slab.defaultBlockState() : full.defaultBlockState());
+        canvas.set(x, top, z, surface(paving, deck % 2 != 0));
+    }
+
+    /** Pizarra pulida, y no hormigon, porque tiene losa: asi las cuestas son del mismo color. */
+    private static BlockState surface(Landscape.Paving paving, boolean half) {
+        return (switch (paving) {
+            case ASPHALT -> half ? Blocks.POLISHED_DEEPSLATE_SLAB : Blocks.POLISHED_DEEPSLATE;
+            case BUS -> half ? Blocks.RED_NETHER_BRICK_SLAB : Blocks.RED_NETHER_BRICKS;
+            case PARKING -> half ? Blocks.STONE_SLAB : Blocks.STONE;
+            default -> half ? Blocks.SMOOTH_STONE_SLAB : Blocks.SMOOTH_STONE;
+        }).defaultBlockState();
     }
 
     /** Cuatro bloques en el centro de una celda si y otra no. */

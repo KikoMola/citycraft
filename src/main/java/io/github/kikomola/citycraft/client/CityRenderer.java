@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingDraft;
 import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.LineDraft;
@@ -74,7 +75,7 @@ final class CityRenderer {
             }
             Road road = tool.target();
             if (road != null) {
-                int color = road.type().buildable ? 0xA0000000 | BAD : 0x60808080;
+                int color = City.canDemolish(road) ? 0xA0000000 | BAD : 0x60808080;
                 ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
             }
         } else if (city.tool() == Tool.POWER || city.tool() == Tool.WATER) {
