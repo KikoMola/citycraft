@@ -49,6 +49,31 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
                 : kind.site == BuildingKind.Site.SHORE && !onShore(terrain, building) ? Problem.NO_SHORE : kind.cost > city.money() ? Problem.MONEY : null);
     }
 
+    /** Hasta donde se busca orilla alrededor del raton, en celdas. */
+    private static final int SNAP = 4;
+
+    /** Lo mismo que {@link #of}, pero lo que va en la orilla se engancha al sitio bueno mas cercano, si lo hay. */
+    public static BuildingDraft near(Terrain terrain, City city, BuildingKind kind, int x, int z) {
+        BuildingDraft best = of(terrain, city, kind, x, z);
+        if (kind.site != BuildingKind.Site.SHORE || best.problem() == null || best.problem() == Problem.MONEY) {
+            return best;
+        }
+        int bestDistance = Integer.MAX_VALUE;
+        for (int dx = -SNAP; dx <= SNAP; dx++) {
+            for (int dz = -SNAP; dz <= SNAP; dz++) {
+                int distance = dx * dx + dz * dz;
+                if (distance < bestDistance) {
+                    BuildingDraft other = of(terrain, city, kind, x + dx, z + dz);
+                    if (other.problem() == null || other.problem() == Problem.MONEY) {
+                        best = other;
+                        bestDistance = distance;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
     /** Si alguna de las celdas de alrededor es de agua. */
     private static boolean onShore(Terrain terrain, Building building) {
         for (int x = building.x() - 1; x <= building.x() + building.kind().width; x++) {

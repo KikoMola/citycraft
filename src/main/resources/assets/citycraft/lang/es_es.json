@@ -122,5 +122,7 @@
   "citycraft.problem.no_shore": "Tiene que estar en la orilla",
   "citycraft.problem.pipe_outside": "Se sale del mapa",
   "citycraft.help.water": "Agua",
-  "citycraft.help.water.key": "F"
+  "citycraft.help.water.key": "F",
+  "citycraft.water.no_pump": "Falta una bomba",
+  "citycraft.water.no_drain": "Falta un desagüe: sin él no corre el agua"
 }

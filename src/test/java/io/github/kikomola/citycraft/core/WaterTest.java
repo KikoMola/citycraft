@@ -57,7 +57,12 @@ class WaterTest {
         City city = new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY);
         int start = PLAINS.start();
         assertEquals(BuildingDraft.Problem.NO_SHORE, BuildingDraft.of(PLAINS, city, BuildingKind.PUMP, Grid.cellX(start), Grid.cellZ(start)).problem());
-        new Town(); // encuentra dos sitios
+        Building pump = new Town().pump;
+        // Apuntando al agua de al lado o un poco tierra adentro, se engancha a la orilla.
+        for (int aside = -2; aside <= 3; aside++) {
+            assertNull(BuildingDraft.near(PLAINS, city, BuildingKind.PUMP, pump.x() + aside, pump.z()).problem(), "a " + aside);
+        }
+        assertEquals(BuildingDraft.Problem.NO_SHORE, BuildingDraft.near(PLAINS, city, BuildingKind.PUMP, Grid.cellX(start), Grid.cellZ(start)).problem());
     }
 
     @Test

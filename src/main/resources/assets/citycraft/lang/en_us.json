@@ -122,5 +122,7 @@
   "citycraft.problem.no_shore": "It has to be on the shore",
   "citycraft.problem.pipe_outside": "Outside the map",
   "citycraft.help.water": "Water",
-  "citycraft.help.water.key": "F"
+  "citycraft.help.water.key": "F",
+  "citycraft.water.no_pump": "A pump is missing",
+  "citycraft.water.no_drain": "A drain is missing: water cannot run without it"
 }

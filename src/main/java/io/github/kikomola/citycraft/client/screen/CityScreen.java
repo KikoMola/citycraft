@@ -282,8 +282,10 @@ public class CityScreen extends Screen {
             figure(g, "water.supply", water.supply(), x + 8, y + 56, 0, water.demand() > water.supply());
             figure(g, "water.drained", water.drained(), x + UTILITY_PANEL_WIDTH / 2, y + 56, 0.5F, water.demand() > water.drained());
             figure(g, "water.demand", water.demand(), right, y + 56, 1, false);
-            bad = water.dry() > 0 || water.stopped() > 0;
+            bad = water.dry() > 0 || water.stopped() > 0 || water.supply() == 0 || water.drained() == 0;
             state = water.stopped() > 0 ? Component.translatable("citycraft.water.stopped", water.stopped())
+                    : water.supply() == 0 ? Component.translatable("citycraft.water.no_pump")
+                    : water.drained() == 0 ? Component.translatable("citycraft.water.no_drain")
                     : bad ? Component.translatable("citycraft.water.dry", water.dry()) : Component.translatable("citycraft.water.all");
         }
         // Al lado de los botones, como va la red.

@@ -92,7 +92,7 @@ public final class UtilityTool {
         }
         int x = (int) Math.round(point.x / Grid.CELL - mode.building.width / 2.0);
         int z = (int) Math.round(point.z / Grid.CELL - mode.building.depth / 2.0);
-        return (BuildingDraft) cached(Road.node(x, z), () -> BuildingDraft.of(city.terrain(), city.city(), mode.building, x, z));
+        return (BuildingDraft) cached(Road.node(x, z), () -> BuildingDraft.near(city.terrain(), city.city(), mode.building, x, z));
     }
 
     /** El tendido que se construiria ahora. */

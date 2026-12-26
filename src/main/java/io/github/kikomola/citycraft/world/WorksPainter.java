@@ -130,6 +130,9 @@ public final class WorksPainter {
             }
         }
         box(canvas, x + 7, y, z + 7, x + 8, y + JET - 1, z + 8, Blocks.QUARTZ_BLOCK);
+        if (running) {
+            box(canvas, x + 7, y + JET, z + 7, x + 8, y + JET, z + 8, Blocks.WATER);
+        }
         for (int cx : new int[] {1, 13}) {
             for (int cz : new int[] {1, 13}) {
                 box(canvas, x + cx, y - 1, z + cz, x + cx + 1, y - 1, z + cz + 1, Blocks.GRASS_BLOCK);
