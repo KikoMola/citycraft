@@ -445,22 +445,17 @@ final class TrafficScenery implements AutoCloseable {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
         for (Car car : cars) {
-            if (!isSeen(car, eye)) {
-                continue;
-            }
             car.kind.draw(out, car.position().subtract(eye), car.heading(), car.slope(), car.color);
         }
         for (Bus bus : buses) {
-            if (!isFar(bus) && isSeen(bus, eye)) {
+            if (!isFar(bus)) {
                 bus.kind.draw(out, bus.position().subtract(eye), bus.heading(), bus.slope(), ((Car) bus).color);
             }
         }
         for (List<Trams.Module> tram : trams) {
             for (int part = 0; part < tram.size(); part++) {
                 Trams.Module module = tram.get(part);
-                if (isSeen(module.x(), module.z(), eye)) {
-                    Vehicle.tram(out, new Vec3(module.x(), module.y() + 1.05, module.z()).subtract(eye), new Vec3(module.dx(), 0, module.dz()), module.slope(), part);
-                }
+                Vehicle.tram(out, new Vec3(module.x(), module.y() + 1.05, module.z()).subtract(eye), new Vec3(module.dx(), 0, module.dz()), module.slope(), part);
             }
         }
         shelters(out, eye);
@@ -475,25 +470,13 @@ final class TrafficScenery implements AutoCloseable {
         }
     }
 
-    /** Entre lo que se dibuja con bloques y lo lejano hay una franja sin nada que tape los coches: ahi no se ven. */
-    private static boolean isSeen(Mover mover, Vec3 eye) {
-        return isSeen(mover.road.worldX(0.5), mover.road.worldZ(0.5), eye);
-    }
-
-    private static boolean isSeen(double x, double z, Vec3 eye) {
-        ClientLevel level = Minecraft.getInstance().level;
-        return level != null && level.getChunkSource().hasChunk((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)
-                && Math.hypot(x - eye.x, z - eye.z) < Minecraft.getInstance().options.getEffectiveRenderDistance() * 16
-                || FarLand.isBeyond(TiledMesh.tileAt(x, z), eye);
-    }
-
     /** Los andenes del tranvia: junto a la via en las avenidas, y en la acera en las calles. */
     private void platforms(VertexConsumer out, Vec3 eye) {
         RoadNetwork network = city.city().roads();
         city.city().stations().forEach((node, end) -> {
             double x = Grid.center(Road.nodeX(node));
             double z = Grid.center(Road.nodeZ(node));
-            if (!Trams.canStop(network, node) || !isSeen(x, z, eye)) {
+            if (!Trams.canStop(network, node)) {
                 return;
             }
             Road road = network.at(node).getFirst();
@@ -547,7 +530,7 @@ final class TrafficScenery implements AutoCloseable {
         List<Car> all = new ArrayList<>(cars);
         all.addAll(buses);
         for (Car car : all) {
-            if (!isFar(car) && isSeen(car, eye)) {
+            if (!isFar(car)) {
                 Vehicle.lights(out, car.position().subtract(eye), car.heading(), car.slope(), car.kind.length / 2, night, true);
             }
         }
@@ -555,10 +538,8 @@ final class TrafficScenery implements AutoCloseable {
         for (List<Trams.Module> tram : trams) {
             for (int part = 0; part < tram.size(); part += tram.size() - 1) {
                 Trams.Module module = tram.get(part);
-                if (isSeen(module.x(), module.z(), eye)) {
-                    Vec3 way = new Vec3(module.dx(), 0, module.dz()).scale(part == 0 ? 1 : -1);
-                    Vehicle.lights(out, new Vec3(module.x(), module.y() + 1.05, module.z()).subtract(eye), way, 0, 3.1, night, part == 0);
-                }
+                Vec3 way = new Vec3(module.dx(), 0, module.dz()).scale(part == 0 ? 1 : -1);
+                Vehicle.lights(out, new Vec3(module.x(), module.y() + 1.05, module.z()).subtract(eye), way, 0, 3.1, night, part == 0);
             }
         }
         buffers.endBatch(RenderType.debugQuads());
@@ -659,7 +640,7 @@ final class TrafficScenery implements AutoCloseable {
     private void lights(VertexConsumer out, Vec3 eye, boolean night) {
         RoadNetwork network = city.city().roads();
         for (int node : lit) {
-            if (!network.hasLights(node) || !isSeen(Grid.center(Road.nodeX(node)), Grid.center(Road.nodeZ(node)), eye)) {
+            if (!network.hasLights(node)) {
                 continue;
             }
             for (Road road : network.at(node)) {

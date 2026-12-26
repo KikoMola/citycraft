@@ -8,7 +8,6 @@ import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Terrain;
-import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -25,6 +24,7 @@ public final class CityCamera {
     private static final double MIN_PITCH = 38;
     private static final double MAX_PITCH = 88;
     private static final double MIN_DISTANCE = 32;
+    private static final double MAX_DISTANCE = 380;
     /** Lo menos que se separa del suelo que tiene justo debajo. */
     private static final double CLEARANCE = 5;
 
@@ -52,7 +52,7 @@ public final class CityCamera {
         List<Road> over = landscape.network().roads().stream().filter(Road::isOver).toList();
         if (!over.isEmpty()) {
             // El primer enlace, un poco a la izquierda para que no lo tapen los controles.
-            targetDistance = distance = Math.min(FIRST_DISTANCE, maxDistance());
+            targetDistance = distance = Math.min(FIRST_DISTANCE, MAX_DISTANCE);
             targetX = x = clamp(over.stream().mapToDouble(road -> road.worldX(0.5)).average().orElseThrow() + distance * 0.35);
             targetZ = z = clamp(over.stream().mapToDouble(road -> road.worldZ(0.5)).average().orElseThrow());
         }
@@ -78,7 +78,7 @@ public final class CityCamera {
                 targetX = x = clamp(at.x);
                 targetZ = z = clamp(at.z);
                 y = groundLevel(x, z);
-                targetDistance = distance = Math.min(far, maxDistance());
+                targetDistance = distance = Math.min(far, MAX_DISTANCE);
                 return;
             }
         }
@@ -125,7 +125,7 @@ public final class CityCamera {
     /** Se acerca o se aleja sin que se mueva el punto que hay bajo el raton. */
     public void zoom(double steps, @Nullable Vec3 anchor) {
         double before = targetDistance;
-        targetDistance = Mth.clamp(targetDistance * Math.pow(0.86, steps), MIN_DISTANCE, maxDistance());
+        targetDistance = Mth.clamp(targetDistance * Math.pow(0.86, steps), MIN_DISTANCE, MAX_DISTANCE);
         if (anchor != null) {
             double part = 1 - targetDistance / before;
             pan((anchor.x - targetX) * part, (anchor.z - targetZ) * part);
@@ -149,14 +149,7 @@ public final class CityCamera {
         return Mth.clamp(value, 0, Grid.BLOCKS);
     }
 
-    /** Minecraft no dibuja lo que queda mas abajo que la distancia de renderizado, y en horizontal tampoco. */
-    private double maxDistance() {
-        double reach = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
-        return Mth.clamp((reach - 8) / Math.sin(Math.toRadians(targetPitch)), 90, 380);
-    }
-
     void update(double seconds) {
-        targetDistance = Math.min(targetDistance, maxDistance());
         double t = 1 - Math.exp(-seconds * 10);
         x += (targetX - x) * t;
         z += (targetZ - z) * t;

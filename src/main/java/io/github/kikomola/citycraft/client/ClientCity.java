@@ -49,7 +49,7 @@ public final class ClientCity {
     private final RoadMarks marks;
     private final UtilityScenery scenery;
     private final TrafficScenery people;
-    private final CityWorks works;
+    private final BlockLand blocks;
     private final UtilityTool utilityTool;
     private final RoadTool roadTool;
     private final ZoneTool zoneTool;
@@ -111,7 +111,7 @@ public final class ClientCity {
         marks = new RoadMarks(this);
         scenery = new UtilityScenery(this);
         people = new TrafficScenery(this);
-        works = new CityWorks(this);
+        blocks = new BlockLand(this);
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
         zoneTool = new ZoneTool(this);
@@ -121,10 +121,6 @@ public final class ClientCity {
         sun = new SunLight(this);
         sounds = new Soundscape(this);
         count();
-        // Los chunks que ya hubieran llegado estan sin vestir.
-        city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
-        city.utilities().buildings().forEach(building -> works.rebuild(Landscape.regions(building)));
-        city.utilities().pylons().forEach(node -> works.rebuild(Landscape.regions(node)));
     }
 
     @Nullable
@@ -191,6 +187,7 @@ public final class ClientCity {
     static void clear() {
         if (current != null) {
             current.farLand.close();
+            current.blocks.close();
             current.marks.close();
             current.scenery.close();
             current.people.close();
@@ -225,7 +222,7 @@ public final class ClientCity {
                 regions.addAll(Landscape.regions(building));
             }
         }
-        works.rebuild(regions);
+        blocks.rebuild(regions);
         sun.rebuild(regions);
         farLand.rebuild(regions);
         marks.rebuild(regions);
@@ -245,7 +242,7 @@ public final class ClientCity {
         for (int key : city.fill().keySet()) {
             Building building = city.utilities().building(key);
             if (building != null && before.stage(building) != landscape.stage(building)) {
-                works.rebuild(Landscape.regions(building));
+                blocks.rebuild(Landscape.regions(building));
                 sun.rebuild(Landscape.regions(building));
                 farLand.rebuild(Landscape.regions(building));
             }
@@ -369,8 +366,8 @@ public final class ClientCity {
         return utilityTool;
     }
 
-    CityWorks works() {
-        return works;
+    BlockLand blocks() {
+        return blocks;
     }
 
     /** El sol y las luces. */

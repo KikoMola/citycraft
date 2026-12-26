@@ -421,7 +421,11 @@ un paso fijo, poder pausarse e ir más deprisa sin cambiar de resultado, y manda
 - En `ViewportEvent.ComputeFov` se fija el campo de visión (40 grados), y cancelar `RenderGuiEvent.Pre` quita mira y
   corazones.
 - La pantalla de juego es un `Screen` siempre abierto y sin fondo: así se tiene el ratón libre.
-- Lo que se aleja la cámara depende de la distancia de renderizado: si se pasa, se ven los bordes sin cargar.
+- Los bloques no los dibuja Minecraft: `BlockLand` hace la malla de todo lo que se ve con sus mismos modelos, texturas,
+  luz y esquinas (`BlockTile`), en otros hilos y sin que haya chunks cargados. Los que manda el servidor se vacían al
+  llegar. La proyección se cambia en `AFTER_SKY`: la matriz del evento es la misma que se usa en todo el fotograma. El
+  mapa entero ocupa unos 160 MB de memoria gráfica. `FarLand` queda para el primer segundo.
+- Fuera del mapa no hay sombras: la textura de `SunLight` acaba en el borde.
 - En un servidor dedicado, mover la cámara deprisa da «moved too quickly»: hay que avisar antes al servidor.
 - Mediodía fijo, sin lluvia, sin mobs y con `randomTickSpeed` a 0, o el mapa cambia solo.
 - Minecraft solo cae al inglés si falta un idioma. Las variantes del español se copian en `build.gradle`.

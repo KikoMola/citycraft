@@ -21,8 +21,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * El terreno entero en una malla sencilla, para ver el paisaje donde no llegan los chunks. Se dibuja antes que ellos y
- * despues se borra la profundidad, asi que cualquier bloque lo tapa.
+ * El terreno entero en una malla sencilla, para que haya algo que ver mientras se hacen los bloques de {@link BlockLand}. Se
+ * dibuja antes que ellos y despues se borra la profundidad, asi que cualquier bloque lo tapa.
  */
 final class FarLand implements AutoCloseable {
     /** Lado de cada cuadro donde hay carreteras, en el resto del mapa y lejos de el, en bloques. */
@@ -129,16 +129,6 @@ final class FarLand implements AutoCloseable {
                 building(out, building, landscape);
             }
         }
-    }
-
-    /** Si una loseta queda entera fuera de lo que Minecraft dibuja con bloques. */
-    static boolean isBeyond(int tile, Vec3 eye) {
-        if (tile == TiledMesh.OUTER) {
-            return false;
-        }
-        double x = eye.x - Math.clamp(eye.x, TiledMesh.tileX(tile), TiledMesh.tileX(tile) + TiledMesh.SIDE);
-        double z = eye.z - Math.clamp(eye.z, TiledMesh.tileZ(tile), TiledMesh.tileZ(tile) + TiledMesh.SIDE);
-        return Math.hypot(x, z) > Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 + 8;
     }
 
     /** Un edificio a grandes rasgos. Los postes no se ven desde tan lejos; sus cables, si. */
@@ -337,10 +327,10 @@ final class FarLand implements AutoCloseable {
         RenderSystem.disableCull();
         RenderSystem.disableBlend();
         RenderSystem.setShaderColor(1, 1, 1, 1);
-        mesh.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
+        mesh.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> !city.blocks().covers(tile));
         city.sun().keepFar();
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-        towers.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> isBeyond(tile, eye));
+        towers.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> tile != TiledMesh.OUTER && !city.blocks().covers(tile));
         RenderSystem.enableCull();
     }
 

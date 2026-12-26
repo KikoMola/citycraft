@@ -23,6 +23,9 @@
 - Los camiones de una industria especializada van a los almacenes y a las tiendas, y no todos a la autopista.
 - Hasta doce barrios, en lugar de ocho, y las mercancías tienen su línea en el presupuesto.
 - Al colocar un edificio de servicios vuelve a verse el solar que va a ocupar y las calles a las que llega.
+- Todo lo que entra en la pantalla se dibuja con sus bloques y sus texturas, por muy lejos que esté y sea cual sea la
+  distancia de renderizado. La versión sencilla solo se ve un momento al entrar, mientras se prepara lo demás.
+- La cámara se puede alejar hasta el máximo con cualquier distancia de renderizado.
 - Si no llega nadie a una ciudad vacía, un aviso dice por qué: falta vivienda, luz, agua o un desagüe, o están puestos
   pero sin unir.
 - Una tubería se engancha a la calle o al edificio aunque acabe justo al lado, y el panel del agua avisa de las bombas y
