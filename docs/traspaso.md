@@ -102,7 +102,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 3. **Rotondas y semáforos.** Hecho. Las rotondas son **prefabricadas**: el dueño no quiere que se tracen, porque en bloques es
    complicado. Un par de modelos listos para colocar. Los semáforos salen solos en los cruces grandes.
 4. **Sonido.** Hecho. Tráfico, pájaros, obras y sirenas según lo que se tenga cerca, con sonidos de Minecraft y su volumen.
-5. **Equilibrio y primeros pasos.** Una guía corta para la primera ciudad y un repaso de la dificultad.
+5. **Equilibrio y primeros pasos.** Hecho, a falta de lo que diga el dueño al jugar. Una guía corta para la primera ciudad y un repaso de la dificultad.
 
 ## Decidido en los objetivos
 
@@ -139,6 +139,15 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 - En pausa callan los coches, las obras y las sirenas; los pájaros y el agua, no.
 - Se puede comprobar sin altavoces: `herramientas/cliente.sh` graba lo que suena a un WAV. Los pájaros son un loro agudo, y
   su archivo es muy flojo: por eso su volumen es más alto que el de lo demás.
+
+## Decidido en los primeros pasos
+
+- **`core/FirstStep`** sale de la ciudad y no se guarda. Al llegar a pueblo se acaba. Si se quita, no vuelve en ninguna
+  ciudad hasta que se pida desde los controles (`SunOptions.GUIDE`).
+- **La dificultad se midió** con un jugador automático que paga todo, con cuatro semillas, prudente y lanzado: cien vecinos
+  hacia el día 4, apuros entre los días 20 y 50, y beneficios desde unos 350 vecinos. No quebró ninguna de las ocho.
+- **Lo que hundía todas las partidas** hacia el día 130 era un vertedero lleno del que nadie avisaba. Por eso `City.filling`
+  avisa al 85 %. Los números no se tocaron.
 
 ## Decidido en la fase 1
 

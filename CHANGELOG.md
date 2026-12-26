@@ -90,5 +90,8 @@
 - Demoler una carretera ya no puede cerrar el juego.
 - Sonido: el tráfico, los pájaros del campo y los parques, el río, las obras, los incendios y sus sirenas, según lo que se
   tenga cerca y lo alta que esté la cámara. El volumen se cambia con el botón del altavoz.
+- Primeros pasos: en una ciudad nueva, un panel dice qué toca hacer, de la primera calle a los cien vecinos, y enciende el
+  botón que hace falta. Se puede quitar, y vuelve desde los controles.
+- Aviso cuando un vertedero o un cementerio está casi lleno y los demás no van a poder con lo suyo.
 - Al cambiar el tamaño de la ventana, los botones de las líneas y de los impuestos siguen funcionando.
 - Logo del mod.

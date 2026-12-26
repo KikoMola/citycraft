@@ -3,6 +3,7 @@ package io.github.kikomola.citycraft.core;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -148,6 +149,29 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     public double full(Building building) {
         int store = building.kind().store();
         return store == 0 ? 0 : Math.min(1, (double) fill.getOrDefault(building.key(), 0) / store);
+    }
+
+    /** Desde lo lleno que esta un edificio se avisa. */
+    private static final double FILLING = 0.85;
+
+    /** Los servicios que se van a quedar cortos porque se esta llenando un edificio, y los demas no pueden con lo suyo. */
+    public Set<Service> filling(Coverage coverage) {
+        Set<Service> filling = new HashSet<>();
+        for (Service service : needs()) {
+            int going = 0;
+            int spare = 0;
+            for (Building building : utilities.buildings()) {
+                if (building.kind().service == service) {
+                    double full = full(building);
+                    going += full >= FILLING && full < 1 ? coverage.used(building.key()) : 0;
+                    spare += full < FILLING && coverage.most(building) > 0 ? coverage.most(building) - coverage.used(building.key()) : 0;
+                }
+            }
+            if (going > spare) {
+                filling.add(service);
+            }
+        }
+        return filling;
     }
 
     /** Los edificios a los que ya no les cabe nada. */

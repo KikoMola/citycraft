@@ -95,6 +95,14 @@ class TextsTest {
         for (District.Rule rule : District.Rule.values()) {
             keys.addAll(List.of("district." + rule.id(), "district." + rule.id() + ".desc"));
         }
+        for (FirstStep step : FirstStep.values()) {
+            keys.addAll(List.of("guide." + step.id(), "guide." + step.id() + ".desc"));
+        }
+        for (BuildingKind kind : BuildingKind.values()) {
+            if (kind.store() > 0) {
+                keys.add("warning." + kind.service.id() + ".filling");
+            }
+        }
         for (Milestone milestone : Milestone.values()) {
             keys.addAll(List.of("milestone." + milestone.id(), "milestone." + milestone.id() + ".reached"));
         }
