@@ -256,7 +256,7 @@ public class CityScreen extends Screen {
         for (Loan loan : Loan.values()) {
             UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 172, 62, 16, Component.literal(Ui.number(loan.amount)), false,
                     () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.of(loan))));
-            Component terms = Component.translatable("citycraft.budget.terms", Ui.number(loan.payment), loan.months);
+            Component terms = Component.translatable("citycraft.budget.terms", Ui.number(loan.payment), loan.days);
             button.setTooltip(Tooltip.create(loan.population == 0 ? terms : Component.translatable("citycraft.budget.terms.grown", terms, loan.population)));
             loans.put(loan, addRenderableWidget(button));
         }
@@ -545,7 +545,7 @@ public class CityScreen extends Screen {
             card(g, demandTexts(city), 0, mouseX, mouseY);
         } else if (mouseY >= height - BAR && mouseX >= moneyX) {
             long balance = city.accounts().balance();
-            card(g, List.of(Component.translatable("citycraft.budget"), Component.translatable("citycraft.budget.monthly", signed(balance))), balance < 0 ? 1 : 0, mouseX, mouseY);
+            card(g, List.of(Component.translatable("citycraft.budget"), Component.translatable("citycraft.budget.daily", signed(balance))), balance < 0 ? 1 : 0, mouseX, mouseY);
         }
     }
 
@@ -591,7 +591,7 @@ public class CityScreen extends Screen {
             if (mode.building.serves > 0) {
                 figure(g, service.onlyHomes ? "services.serves.homes" : "services.serves", mode.building.serves, x + 8, y + 56, 0, false);
             }
-            figure(g, "budget.monthly", -mode.building.upkeep, right, y + 56, 1, false);
+            figure(g, "budget.daily", -mode.building.upkeep, right, y + 56, 1, false);
             bad = coverage.wanting(service) > 0;
             state = coverage.missing(service) > 0 ? Component.translatable("citycraft.services." + service.id() + ".missing", coverage.missing(service))
                     : Component.translatable("citycraft.services." + service.id() + ".all");
@@ -640,7 +640,7 @@ public class CityScreen extends Screen {
                 x + 8, y + 17, lost ? Ui.BAD : Ui.MUTED, false);
         figure(g, "bus.riders", now == null ? 0 : now.riders(), x + 8, y + 56, 0, false);
         figure(g, "bus.buses", chosen.buses(), x + UTILITY_PANEL_WIDTH / 2, y + 56, 0.5F, false);
-        figure(g, "budget.monthly", -chosen.upkeep(), right, y + 56, 1, false);
+        figure(g, "budget.daily", -chosen.upkeep(), right, y + 56, 1, false);
     }
 
     private void tramPanel(GuiGraphics g, ClientCity city) {
@@ -667,7 +667,7 @@ public class CityScreen extends Screen {
             row += 10;
         }
         figure(g, "bus.riders", city.traffic().tramRiders().stream().mapToInt(Integer::intValue).sum(), x + 8, y + 56, 0, false);
-        figure(g, "budget.monthly", (int) -Trams.upkeep(city.city()), right, y + 56, 1, false);
+        figure(g, "budget.daily", (int) -Trams.upkeep(city.city()), right, y + 56, 1, false);
     }
 
     private void zonePanel(GuiGraphics g, ClientCity city) {
@@ -814,7 +814,7 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable("citycraft.budget.total"), x + 8, row + 6, Ui.TEXT, false);
         amount(g, accounts.balance(), right, row + 6);
         g.drawString(font, now.loan() == null ? Component.translatable("citycraft.budget.borrow")
-                : Component.translatable("citycraft.budget.months", Math.ceilDiv(now.loanDays(), Calendar.DAYS_PER_MONTH)), x + 8, BUDGET_Y + 161, Ui.MUTED, false);
+                : Component.translatable("citycraft.budget.days", Math.ceilDiv(now.loanTurns(), Calendar.TURNS_PER_DAY)), x + 8, BUDGET_Y + 161, Ui.MUTED, false);
     }
 
     private void amount(GuiGraphics g, long amount, int right, int y) {
@@ -905,7 +905,7 @@ public class CityScreen extends Screen {
         if (!city.city().fires().isEmpty()) {
             texts.add(Component.translatable("citycraft.warning.fire", city.city().fires().size()));
         }
-        if (now.redDays() > 0) {
+        if (now.redTurns() > 0) {
             texts.add(now.daysLeft() >= 0 ? Component.translatable("citycraft.red.grown", now.daysLeft()) : Component.translatable("citycraft.red.town"));
         }
         Coverage coverage = city.landscape().coverage();
@@ -1146,7 +1146,7 @@ public class CityScreen extends Screen {
         Calendar date = city.city().date();
         Component text = Component.translatable("citycraft.city.date", date.day(), Component.translatable("citycraft.month." + date.month()), date.year());
         g.drawString(font, text, x, top + 6, city.speed() == Speed.PAUSED ? Ui.MUTED : Ui.TEXT, false);
-        int progress = (int) Math.round((double) DATE_WIDTH * (date.day() - 1) / Calendar.DAYS_PER_MONTH);
+        int progress = (int) Math.round(DATE_WIDTH * Calendar.dayProgress(city.city().step()));
         g.fill(x, top + 17, x + DATE_WIDTH, top + 18, Ui.RAISED);
         g.fill(x, top + 17, x + progress, top + 18, Ui.ACCENT);
 

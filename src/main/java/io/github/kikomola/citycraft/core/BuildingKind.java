@@ -7,43 +7,43 @@ import javax.annotation.Nullable;
 /** Los edificios: unos se colocan a mano y otros crecen solos en las zonas. */
 public enum BuildingKind {
     /** Produce segun el viento que haga donde esta. */
-    WIND(1, 1, 3_000, 60, Site.ANYWHERE, 0, 0, 0),
-    COAL(4, 3, 15_000, 800, Site.STREET, 0, 0, 0),
-    PUMP(2, 2, 4_000, 120, Site.SHORE, 60, 300, 0),
+    WIND(1, 1, 3_000, 30, Site.ANYWHERE, 0, 0, 0),
+    COAL(4, 3, 15_000, 400, Site.STREET, 0, 0, 0),
+    PUMP(2, 2, 4_000, 60, Site.SHORE, 60, 300, 0),
     /** Saca menos que una bomba, pero vale en cualquier sitio: para empezar. */
-    TOWER(1, 1, 1_500, 50, Site.ANYWHERE, 15, 80, 0),
-    DRAIN(2, 2, 3_500, 120, Site.SHORE, 40, 300, 0),
+    TOWER(1, 1, 1_500, 25, Site.ANYWHERE, 15, 80, 0),
+    DRAIN(2, 2, 3_500, 60, Site.SHORE, 40, 300, 0),
     /** Una plaza con su fuente. */
-    FOUNTAIN(2, 2, 1_500, 30, Site.STREET, 10, 0, 20),
+    FOUNTAIN(2, 2, 1_500, 15, Site.STREET, 10, 0, 20),
     HOUSE(1, 2, Zone.RES_LOW, 10, 3, 5),
     APARTMENTS(2, 2, Zone.RES_HIGH, 60, 20, 40),
     SHOP(1, 2, Zone.COM_LOW, 15, 3, 6),
     STORE(2, 2, Zone.COM_HIGH, 80, 18, 30),
     FACTORY(3, 2, Zone.INDUSTRY, 60, 20, 20),
     /** Se va llenando, y cuando no le cabe mas deja de recoger. */
-    LANDFILL(4, 4, 4_000, 150, 10, 0, Service.GARBAGE, 1_200, 60, 0),
-    RECYCLER(3, 3, 14_000, 450, 80, 10, Service.GARBAGE, 900, 45, 300),
+    LANDFILL(4, 4, 4_000, 75, 10, 0, Service.GARBAGE, 1_200, 60, 0),
+    RECYCLER(3, 3, 14_000, 225, 80, 10, Service.GARBAGE, 900, 45, 300),
     /** Quema basura y da luz: poca, pero desde el primer dia. */
-    INCINERATOR(3, 3, 9_000, 350, 0, 0, Service.GARBAGE, 600, 45, 0),
-    STATION(2, 2, 3_500, 180, 25, 8, Service.POLICE, 500, 22, 0),
-    HEADQUARTERS(3, 3, 16_000, 650, 90, 25, Service.POLICE, 2_600, 45, 300),
+    INCINERATOR(3, 3, 9_000, 175, 0, 0, Service.GARBAGE, 600, 45, 0),
+    STATION(2, 2, 3_500, 90, 25, 8, Service.POLICE, 500, 22, 0),
+    HEADQUARTERS(3, 3, 16_000, 325, 90, 25, Service.POLICE, 2_600, 45, 300),
     /** No vigila a nadie, pero descarga a las comisarias. */
-    PRISON(5, 4, 28_000, 900, 120, 60, Service.POLICE, 0, 200, 1_000),
-    CLINIC(2, 2, 4_000, 200, 25, 12, Service.HEALTH, 400, 20, 0),
-    HEALTH_CENTRE(3, 2, 12_000, 500, 60, 30, Service.HEALTH, 1_200, 32, 300),
-    HOSPITAL(4, 3, 40_000, 1_500, 250, 120, Service.HEALTH, 5_000, 80, 1_000),
+    PRISON(5, 4, 28_000, 450, 120, 60, Service.POLICE, 0, 200, 1_000),
+    CLINIC(2, 2, 4_000, 100, 25, 12, Service.HEALTH, 400, 20, 0),
+    HEALTH_CENTRE(3, 2, 12_000, 250, 60, 30, Service.HEALTH, 1_200, 32, 300),
+    HOSPITAL(4, 3, 40_000, 750, 250, 120, Service.HEALTH, 5_000, 80, 1_000),
     /** Se llena, como el vertedero. */
-    CEMETERY(4, 3, 3_500, 80, 0, 0, Service.BURIAL, 1_500, 60, 0),
-    CREMATORIUM(2, 2, 8_000, 260, 60, 4, Service.BURIAL, 2_500, 60, 300),
-    NURSERY(2, 2, 3_000, 150, 20, 8, Service.NURSERY, 500, 16, 0),
-    PRIMARY_SCHOOL(3, 2, 7_000, 320, 40, 16, Service.PRIMARY, 900, 24, 0),
-    SECONDARY_SCHOOL(3, 3, 18_000, 700, 80, 30, Service.SECONDARY, 2_200, 38, 300),
-    UNIVERSITY(5, 4, 60_000, 2_200, 250, 80, Service.UNIVERSITY, 8_000, 100, 1_000),
-    FIRE_STATION(2, 2, 3_800, 200, 20, 12, Service.FIRE, 700, 24, 0),
-    FIRE_HEADQUARTERS(3, 3, 17_000, 700, 80, 40, Service.FIRE, 3_200, 48, 300),
-    PLAYGROUND(2, 2, 1_800, 40, 0, 0, Service.LEISURE, 300, 14, 0),
-    PARK(4, 4, 6_000, 120, 0, 6, Service.LEISURE, 1_500, 28, 0),
-    SPORTS(4, 3, 9_000, 200, 40, 6, Service.LEISURE, 2_500, 40, 300);
+    CEMETERY(4, 3, 3_500, 40, 0, 0, Service.BURIAL, 1_500, 60, 0),
+    CREMATORIUM(2, 2, 8_000, 130, 60, 4, Service.BURIAL, 2_500, 60, 300),
+    NURSERY(2, 2, 3_000, 75, 20, 8, Service.NURSERY, 500, 16, 0),
+    PRIMARY_SCHOOL(3, 2, 7_000, 160, 40, 16, Service.PRIMARY, 900, 24, 0),
+    SECONDARY_SCHOOL(3, 3, 18_000, 350, 80, 30, Service.SECONDARY, 2_200, 38, 300),
+    UNIVERSITY(5, 4, 60_000, 1_100, 250, 80, Service.UNIVERSITY, 8_000, 100, 1_000),
+    FIRE_STATION(2, 2, 3_800, 100, 20, 12, Service.FIRE, 700, 24, 0),
+    FIRE_HEADQUARTERS(3, 3, 17_000, 350, 80, 40, Service.FIRE, 3_200, 48, 300),
+    PLAYGROUND(2, 2, 1_800, 20, 0, 0, Service.LEISURE, 300, 14, 0),
+    PARK(4, 4, 6_000, 60, 0, 6, Service.LEISURE, 1_500, 28, 0),
+    SPORTS(4, 3, 9_000, 100, 40, 6, Service.LEISURE, 2_500, 40, 300);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -58,7 +58,7 @@ public enum BuildingKind {
     public final int width;
     public final int depth;
     public final int cost;
-    /** Lo que se va en el cada mes. */
+    /** Lo que se va en el cada dia. */
     public final int upkeep;
     public final Site site;
     /** Kilovatios que gasta. */
@@ -139,7 +139,7 @@ public enum BuildingKind {
         };
     }
 
-    /** Lo que le cabe antes de llenarse, en vecinos atendidos por dia, o 0 si no se llena. */
+    /** Lo que le cabe antes de llenarse, en vecinos atendidos por turno, o 0 si no se llena. */
     public int store() {
         return this == LANDFILL ? 1_300_000 : this == CEMETERY ? 2_000_000 : 0;
     }

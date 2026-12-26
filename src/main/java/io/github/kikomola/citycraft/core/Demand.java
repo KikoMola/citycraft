@@ -63,7 +63,7 @@ public record Demand(int homes, int shops, int industry, int jobs) {
 
     /** Lo que animan o desaniman los impuestos, las cuentas y los atascos. */
     private static int mood(City city, Zone.Group group) {
-        return (Budget.FAIR_TAX - city.budget().tax(group)) * TAX - (city.budget().redDays() > 0 ? RED : 0) - city.jam() / 3;
+        return (Budget.FAIR_TAX - city.budget().tax(group)) * TAX - (city.budget().redTurns() > 0 ? RED : 0) - city.jam() / 3;
     }
 
     public int of(Zone.Group group) {

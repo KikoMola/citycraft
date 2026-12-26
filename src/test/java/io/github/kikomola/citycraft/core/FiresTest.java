@@ -24,7 +24,7 @@ class FiresTest {
         for (int i = 1; i < 8; i++) {
             all = all.with(new Building(BuildingKind.FACTORY, X + 10 + 3 * i, Z - 2, 70, 2, false));
         }
-        return city.with(city.roads(), all).with(0, 0, 0, Budget.START.day(0, peak));
+        return city.with(city.roads(), all).with(0, 0, 0, Budget.START.turn(0, peak));
     }
 
     private static Coverage coverage(City city) {
@@ -35,10 +35,10 @@ class FiresTest {
 
     private static City after(City city, int days) {
         for (int i = 0; i < days; i++) {
-            for (int step = 0; step < Calendar.STEPS_PER_DAY; step++) {
+            for (int step = 0; step < Calendar.STEPS_PER_TURN; step++) {
                 city = city.next();
             }
-            city = Fires.day(city, coverage(city));
+            city = Fires.turn(city, coverage(city));
         }
         return city;
     }
@@ -46,7 +46,7 @@ class FiresTest {
     @Test
     void townsDoNotBurn() {
         City town = row(Service.FIRE.from - 1);
-        assertSame(town, Fires.day(town, coverage(town)));
+        assertSame(town, Fires.turn(town, coverage(town)));
         assertTrue(after(town, 3_000).fires().isEmpty());
     }
 
@@ -71,7 +71,7 @@ class FiresTest {
     void firesAreRare() {
         int lost = 0;
         for (int start = 0; start < 10; start++) {
-            City city = row(300).with(start * 1_000_000L, 0, 0, Budget.START.day(0, 300));
+            City city = row(300).with(start * 1_000_000L, 0, 0, Budget.START.turn(0, 300));
             lost += 8 - after(city, 360).utilities().buildings().size();
         }
         assertTrue(lost > 0 && lost < 20, "se pierden " + lost + " de 80");

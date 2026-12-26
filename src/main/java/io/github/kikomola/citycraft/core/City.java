@@ -27,7 +27,7 @@ import javax.annotation.Nullable;
  * @param fill       lo que llevan dentro los edificios que se llenan, por su clave
  * @param studies    lo que han estudiado los vecinos, de 0 a {@link #EDUCATED}: cambia despacio
  * @param stations   las estaciones de tranvia: su celda, y si es un final
- * @param fires      los edificios en llamas, por su clave, con los dias que llevan
+ * @param fires      los edificios en llamas, por su clave, con los turnos que llevan
  */
 public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities, Zones zones, Map<Integer, Life> life,
                    Budget budget, int jam, List<BusLine> lines, Map<Integer, Integer> fill, int studies,

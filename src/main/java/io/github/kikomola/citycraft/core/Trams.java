@@ -24,9 +24,9 @@ public final class Trams {
     public static final int MOST_STATIONS = 40;
     public static final int END_COST = 1_500;
     public static final int STATION_COST = 600;
-    /** Lo que cuesta al mes cada tranvia y cada estacion. */
-    private static final int TRAM_UPKEEP = 350;
-    private static final int STATION_UPKEEP = 40;
+    /** Lo que cuesta al dia cada tranvia y cada estacion. */
+    private static final int TRAM_UPKEEP = 175;
+    private static final int STATION_UPKEEP = 20;
     /** Viajeros al dia que lleva cada uno: mas que tres autobuses. */
     private static final int ROOM = 240;
 
@@ -444,7 +444,7 @@ public final class Trams {
         return rounds.stream().mapToInt(round -> round.offsets.length).sum();
     }
 
-    /** Lo que cuestan al mes. */
+    /** Lo que cuestan al dia. */
     public static long upkeep(City city) {
         return (long) of(city).count() * TRAM_UPKEEP + (long) city.stations().size() * STATION_UPKEEP;
     }

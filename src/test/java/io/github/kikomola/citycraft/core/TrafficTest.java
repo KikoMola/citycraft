@@ -150,7 +150,7 @@ class TrafficTest {
 
     @Test
     void aBigCityIsQuick() {
-        City city = new Simulation(PLAINS).advance(ZoneTest.zoned(), 360 * Calendar.STEPS_PER_DAY);
+        City city = new Simulation(PLAINS).advance(ZoneTest.zoned(), 360 * Calendar.STEPS_PER_TURN);
         Traffic traffic = Traffic.of(city);
         assertTrue(traffic.trips() > city.population() / 3);
         long start = System.nanoTime();

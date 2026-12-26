@@ -13,14 +13,14 @@ import java.util.Set;
  * de la ciudad: la misma ciudad da siempre la misma.
  */
 public final class Simulation {
-    /** Edificios que salen al dia por zona, en centesimas, con la demanda al maximo. */
+    /** Edificios que salen por turno en cada zona, en centesimas, con la demanda al maximo. */
     private static final int GROWTH = 60;
     /** Entre cuantos solares se elige. */
     private static final int CHOICES = 4;
     /** Lo que puede el capricho frente al valor del suelo. */
     private static final int WHIM = 25;
     /** Cada cuanto se vuelve a mirar el trafico. */
-    private static final int TRAFFIC_DAYS = 5;
+    private static final int TRAFFIC_TURNS = 5;
     /** El impuesto a partir del cual los vecinos empiezan a marcharse. */
     private static final int HIGH_TAX = 12;
 
@@ -45,8 +45,8 @@ public final class Simulation {
     public City advance(City city, int steps) {
         for (int i = 0; i < steps && !city.budget().broke(); i++) {
             city = city.next();
-            if (city.step() % Calendar.STEPS_PER_DAY == 0) {
-                city = day(city);
+            if (city.step() % Calendar.STEPS_PER_TURN == 0) {
+                city = turn(city);
             }
         }
         return city;
@@ -79,19 +79,19 @@ public final class Simulation {
         return land;
     }
 
-    private City day(City city) {
+    private City turn(City city) {
         look(city);
-        City next = books(grade(grow(learn(collect(Fires.day(live(city), coverage))))));
-        return Calendar.days(city.step()) % TRAFFIC_DAYS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
+        City next = books(grade(grow(learn(collect(Fires.turn(live(city), coverage))))));
+        return Calendar.turns(city.step()) % TRAFFIC_TURNS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
     }
 
-    /** Cobra y paga lo del dia. */
+    /** Cobra y paga lo del turno. */
     private City books(City city) {
-        long money = city.money() + Accounts.of(city, land(city)).today((int) (Math.floorMod(Calendar.days(city.step()) - 1, Calendar.DAYS_PER_MONTH)) + 1);
+        long money = city.money() + Accounts.of(city, land(city)).now((int) (Math.floorMod(Calendar.turns(city.step()) - 1, Calendar.TURNS_PER_DAY)) + 1);
         if (!city.budget().isGrown() && money < -Budget.TOWN_DEBT) {
             money = Math.min(-Budget.TOWN_DEBT, Math.max(money, city.money()));
         }
-        return city.with(city.step(), money, city.population(), city.budget().day(money, city.population()));
+        return city.with(city.step(), money, city.population(), city.budget().turn(money, city.population()));
     }
 
     /** Los vecinos aprenden poco a poco lo que ensenan las escuelas a las que llegan, y mas despacio lo olvidan. */
@@ -203,7 +203,7 @@ public final class Simulation {
         }).sum();
     }
 
-    /** De cada mil edificios que pueden cambiar de nivel, los que lo hacen cada dia. */
+    /** De cada mil edificios que pueden cambiar de nivel, los que lo hacen cada turno. */
     private static final int CHANGE = 25;
 
     /**

@@ -24,7 +24,7 @@ public enum Service {
         }
     }
 
-    /** Los dias que pasan entre que se vacia el primer edificio y el ultimo. */
+    /** Los turnos que pasan entre que se vacia el primer edificio y el ultimo. */
     static final int SPREAD = 90;
 
     public final Group group;
@@ -35,7 +35,7 @@ public enum Service {
     /** Lo que sube el valor del suelo donde llega, y lo que baja donde falta. */
     public final int comfort;
     public final int lack;
-    /** Los dias que se aguanta como poco sin el antes de que la gente se vaya, o 0 si no se va por eso. */
+    /** Los turnos que se aguanta como poco sin el antes de que la gente se vaya, o 0 si no se va por eso. */
     public final int patience;
 
     Service(Group group, boolean onlyHomes, int from, int comfort, int lack, int patience) {
@@ -51,7 +51,7 @@ public enum Service {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /** Los dias que aguanta sin el un edificio: cada uno los suyos, para que un barrio se vacie poco a poco y de tiempo a arreglarlo. */
+    /** Los turnos que aguanta sin el un edificio: cada uno los suyos, para que un barrio se vacie poco a poco y de tiempo a arreglarlo. */
     int patience(int building) {
         return patience + (int) Math.floorMod(Noise.hash(building, ordinal(), 41), (long) SPREAD);
     }

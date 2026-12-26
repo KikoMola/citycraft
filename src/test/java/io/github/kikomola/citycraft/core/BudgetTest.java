@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class BudgetTest {
     private static final Terrain PLAINS = new Terrain(MapKind.PLAINS, 1);
-    private static final int MONTH = Calendar.DAYS_PER_MONTH * Calendar.STEPS_PER_DAY;
+    private static final int DAY = Calendar.STEPS_PER_DAY;
 
     /** Una ciudad que solo gasta: una central y su calle. */
     private static City spender(long money, int peak) {
@@ -19,24 +19,24 @@ class BudgetTest {
         return city.with(0, money, 0, new Budget(9, 9, 9, null, 0, 0, peak, false));
     }
 
-    private static City later(City city, int months) {
-        return new Simulation(PLAINS).advance(city, months * MONTH);
+    private static City later(City city, int days) {
+        return new Simulation(PLAINS).advance(city, days * DAY);
     }
 
     @Test
-    void aMonthCostsWhatItSays() {
+    void aDayCostsWhatItSays() {
         City city = spender(50_000, 0);
-        assertEquals(-(BuildingKind.COAL.upkeep + 10 * RoadType.STREET.cost / 20), Accounts.of(city).balance());
+        assertEquals(-(BuildingKind.COAL.upkeep + 10 * RoadType.STREET.cost / 40), Accounts.of(city).balance());
         assertEquals(50_000 + Accounts.of(city).balance(), later(city, 1).money());
     }
 
     @Test
-    void daysAddUpToTheMonth() {
+    void turnsAddUpToTheDay() {
         for (int loss : new int[] {0, 1, 29, 31, 1000, 1007}) {
             Accounts accounts = new Accounts(0, 0, 0, loss, 0, 0, 0, 0, 0, 0);
             long sum = 0;
-            for (int day = 1; day <= Calendar.DAYS_PER_MONTH; day++) {
-                sum += accounts.today(day);
+            for (int turn = 1; turn <= Calendar.TURNS_PER_DAY; turn++) {
+                sum += accounts.now(turn);
             }
             assertEquals(-loss, sum);
         }
@@ -49,34 +49,34 @@ class BudgetTest {
         City city = poor.borrow(Loan.SMALL);
         assertEquals(30_000, city.money());
         assertSame(city, city.borrow(Loan.SMALL));
-        City done = later(city, Loan.SMALL.months);
+        City done = later(city, Loan.SMALL.days);
         assertNull(done.budget().loan());
-        assertEquals(later(poor, Loan.SMALL.months).money() + Loan.SMALL.amount - (long) Loan.SMALL.payment * Loan.SMALL.months, done.money());
+        assertEquals(later(poor, Loan.SMALL.days).money() + Loan.SMALL.amount - (long) Loan.SMALL.payment * Loan.SMALL.days, done.money());
         City early = city.repay();
         assertNull(early.budget().loan());
         assertEquals(20_000, early.money());
-        assertTrue(Loan.SMALL.payment * Loan.SMALL.months > Loan.SMALL.amount);
+        assertTrue(Loan.SMALL.payment * Loan.SMALL.days > Loan.SMALL.amount);
         for (Loan loan : Loan.values()) {
-            assertTrue(loan.payment * loan.months > loan.amount * 1.05, loan.id());
+            assertTrue(loan.payment * loan.days > loan.amount * 1.05, loan.id());
         }
     }
 
     @Test
     void onlyAGrownCityGoesBroke() {
-        City town = later(spender(0, Budget.GROWN - 1), 24);
+        City town = later(spender(0, Budget.GROWN - 1), 48);
         assertFalse(town.budget().broke());
         assertEquals(-Budget.TOWN_DEBT, town.money());
-        assertTrue(later(spender(0, Budget.GROWN), 5).budget().daysLeft() > 0);
-        City city = later(spender(0, Budget.GROWN), 7);
+        assertTrue(later(spender(0, Budget.GROWN), 10).budget().daysLeft() > 0);
+        City city = later(spender(0, Budget.GROWN), 14);
         assertTrue(city.budget().broke());
         assertSame(city, later(city, 1), "una ciudad quebrada se queda parada");
     }
 
     @Test
     void redNumbersAreForgottenOnceOut() {
-        City city = later(spender(0, Budget.GROWN), 3);
-        assertTrue(city.budget().redDays() > 0);
-        assertEquals(0, later(city.with(city.step(), 50_000, 0, city.budget()), 1).budget().redDays());
+        City city = later(spender(0, Budget.GROWN), 6);
+        assertTrue(city.budget().redTurns() > 0);
+        assertEquals(0, later(city.with(city.step(), 50_000, 0, city.budget()), 1).budget().redTurns());
     }
 
     @Test
@@ -92,9 +92,9 @@ class BudgetTest {
     /** Una ciudad bien llevada gana dinero, y ahogada a impuestos pierde vecinos. */
     @Test
     void aWorkingCityMakesMoney() {
-        City city = new Simulation(PLAINS).advance(ZoneTest.zoned(), 12 * MONTH);
+        City city = new Simulation(PLAINS).advance(ZoneTest.zoned(), 24 * DAY);
         assertTrue(Accounts.of(city).balance() > 0, Accounts.of(city).toString());
-        City squeezed = new Simulation(PLAINS).advance(city.tax(Zone.Group.HOMES, 20), 3 * MONTH);
+        City squeezed = new Simulation(PLAINS).advance(city.tax(Zone.Group.HOMES, 20), 6 * DAY);
         assertTrue(squeezed.population() < city.population() / 2);
     }
 }

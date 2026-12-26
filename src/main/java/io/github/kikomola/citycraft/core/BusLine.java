@@ -12,8 +12,8 @@ public record BusLine(List<Integer> stops) {
     public static final int MOST_STOPS = 12;
     /** Lo que cuesta poner una parada. */
     public static final int STOP_COST = 150;
-    /** Lo que cuesta al mes cada autobus. */
-    private static final int BUS_UPKEEP = 120;
+    /** Lo que cuesta al dia cada autobus. */
+    private static final int BUS_UPKEEP = 60;
     /** Viajeros al dia que lleva cada autobus. */
     private static final int BUS_ROOM = 70;
     /** A cuantas celdas de una parada se va andando. */

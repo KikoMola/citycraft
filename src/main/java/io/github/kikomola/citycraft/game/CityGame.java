@@ -179,7 +179,7 @@ public final class CityGame extends SavedData {
         if (city.budget().broke()) {
             speed = Speed.PAUSED;
         }
-        return Calendar.days(before.step()) != Calendar.days(city.step()) || before.money() != city.money()
+        return Calendar.turns(before.step()) != Calendar.turns(city.step()) || before.money() != city.money()
                 || before.population() != city.population();
     }
 }

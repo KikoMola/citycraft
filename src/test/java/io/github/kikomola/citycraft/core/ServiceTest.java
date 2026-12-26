@@ -15,7 +15,7 @@ class ServiceTest {
     private static final Terrain PLAINS = new Terrain(MapKind.PLAINS, 1);
     private static final int X = 20;
     private static final int Z = 30;
-    private static final Budget TOWN = Budget.START.day(0, Service.GARBAGE.from);
+    private static final Budget TOWN = Budget.START.turn(0, Service.GARBAGE.from);
 
     /** Una calle de este a oeste, una central y su edificio publico al principio. */
     private static City street(int length, BuildingKind kind) {
@@ -65,7 +65,7 @@ class ServiceTest {
         // Le hace falta corriente.
         assertEquals(1, coverage(city.clear(Road.node(X, Z + 1))).missing(Service.GARBAGE));
         assertEquals(0, coverage(city).missing(Service.GARBAGE));
-        City later = new Simulation(PLAINS).advance(city, 10 * Calendar.STEPS_PER_DAY);
+        City later = new Simulation(PLAINS).advance(city, 10 * Calendar.STEPS_PER_TURN);
         assertEquals(10 * BuildingKind.APARTMENTS.room, later.fill().get(key));
         City full = later.withFill(Map.of(key, BuildingKind.LANDFILL.store()));
         assertEquals(1, full.full(full.utilities().building(key)));
@@ -77,18 +77,18 @@ class ServiceTest {
     /** Un pueblo no la necesita; una ciudad aguanta dos meses con la basura en la puerta y luego se vacia. */
     @Test
     void onlyATownNeedsCollection() {
-        City grown = new Simulation(PLAINS).advance(ZoneTest.zoned().clear(ZoneTest.LANDFILL), 25 * Calendar.STEPS_PER_DAY);
+        City grown = new Simulation(PLAINS).advance(ZoneTest.zoned().clear(ZoneTest.LANDFILL), 25 * Calendar.STEPS_PER_TURN);
         assertTrue(grown.population() > 0 && grown.budget().peak() < Service.GARBAGE.from, "" + grown.budget().peak());
         assertTrue(grown.life().values().stream().allMatch(life -> life.trash() == 0));
         City town = grown.with(grown.step(), grown.money(), grown.population(), TOWN);
         assertTrue(Land.of(town, coverage(town)).averageValue() < Land.of(grown, coverage(grown)).averageValue());
         assertTrue(Demand.of(town, coverage(town)).homes() <= Demand.of(grown, coverage(grown)).homes());
-        City soon = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience - 5) * Calendar.STEPS_PER_DAY);
+        City soon = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience - 5) * Calendar.STEPS_PER_TURN);
         assertTrue(soon.population() >= town.population() * 9 / 10, soon.population() + " de " + town.population());
         // Se va vaciando: al mes de empezar aun queda buena parte, y al final se nota.
-        City month = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + 30) * Calendar.STEPS_PER_DAY);
+        City month = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + 30) * Calendar.STEPS_PER_TURN);
         assertTrue(month.population() > town.population() / 2, month.population() + " de " + town.population());
-        City late = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + Service.SPREAD + 20) * Calendar.STEPS_PER_DAY);
+        City late = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + Service.SPREAD + 20) * Calendar.STEPS_PER_TURN);
         assertTrue(late.population() < month.population(), late.population() + " de " + month.population());
         assertTrue(late.utilities().buildings().stream().anyMatch(Building::abandoned));
     }
@@ -98,7 +98,7 @@ class ServiceTest {
         City city = street(20, BuildingKind.INCINERATOR);
         assertSame(city, city.place(PLAINS, BuildingKind.RECYCLER, X + 10, Z - 3, 2));
         assertEquals(BuildingDraft.Problem.TOO_SMALL, BuildingDraft.of(PLAINS, city, BuildingKind.RECYCLER, X + 10, Z - 3, 2).problem());
-        City grown = city.with(0, city.money(), 0, Budget.START.day(0, BuildingKind.RECYCLER.grown));
+        City grown = city.with(0, city.money(), 0, Budget.START.turn(0, BuildingKind.RECYCLER.grown));
         assertTrue(grown.place(PLAINS, BuildingKind.RECYCLER, X + 10, Z - 3, 2).utilities().building(Road.node(X + 10, Z - 3)) != null);
     }
 
@@ -106,7 +106,7 @@ class ServiceTest {
     @Test
     void healthIsForHomes() {
         City city = with(street(30, BuildingKind.TOWER), BuildingKind.APARTMENTS, X + 10);
-        city = with(with(city, BuildingKind.STORE, X + 14), BuildingKind.CLINIC, X + 18).with(0, 1_000_000, 0, Budget.START.day(0, 1_000));
+        city = with(with(city, BuildingKind.STORE, X + 14), BuildingKind.CLINIC, X + 18).with(0, 1_000_000, 0, Budget.START.turn(0, 1_000));
         Coverage coverage = police(city);
         assertEquals(BuildingKind.APARTMENTS.room, coverage.asked(Service.HEALTH));
         assertEquals(0, coverage.missing(Service.HEALTH));
@@ -134,14 +134,14 @@ class ServiceTest {
         City taught = city.with(0, 0, 40, Budget.START);
         assertTrue(Accounts.of(taught.withStudies(City.EDUCATED)).homes() > Accounts.of(taught).homes() * 6 / 5);
         // Sin agua no dan clase, y lo aprendido se va olvidando.
-        City later = new Simulation(PLAINS).advance(city.withStudies(500), 100 * Calendar.STEPS_PER_DAY);
+        City later = new Simulation(PLAINS).advance(city.withStudies(500), 100 * Calendar.STEPS_PER_TURN);
         assertEquals(400, later.studies());
     }
 
     /** Con una carcel, las comisarias a las que se llega desde ella atienden a la mitad mas. */
     @Test
     void aPrisonHelpsTheStations() {
-        City city = street(40, BuildingKind.TOWER).with(0, 1_000_000, 0, Budget.START.day(0, 1_000));
+        City city = street(40, BuildingKind.TOWER).with(0, 1_000_000, 0, Budget.START.turn(0, 1_000));
         city = city.with(city.roads(), city.utilities().with(new Building(BuildingKind.STATION, X + 20, Z - 2, 70, 2, false)));
         for (int x = X + 4; x < X + 38; x += 2) {
             city = x == X + 20 ? city : with(city, BuildingKind.APARTMENTS, x);
