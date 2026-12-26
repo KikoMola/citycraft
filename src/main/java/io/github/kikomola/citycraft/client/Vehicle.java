@@ -92,6 +92,56 @@ enum Vehicle {
         }
     }
 
+    /** Un modulo de tranvia, de seis bloques. @param part 0, la cabeza; 1, el de en medio; 2, la cola */
+    static void tram(VertexConsumer out, Vec3 at, Vec3 way, double slope, int part) {
+        // La cola es una cabeza que mira al otro lado.
+        Box box = part == 2 ? new Box(out, at, way.scale(-1), -slope) : new Box(out, at, way, slope);
+        double front = part == 1 ? 3 : 2.4;
+        box.of(-3, front, 1.22, 0.12, 0.32, 0x4A4E52);
+        box.of(-3, front, 1.25, 0.32, 1.15, 0xC8201E);
+        box.of(-3, front, 1.2, 1.15, 2.35, GLASS);
+        box.of(-3, front, 1.25, 2.35, 2.8, 0xC8201E);
+        box.of(-3, front, 1.26, 0.5, 0.62, 0xE8ECEF);
+        box.of(-2.4, front - 0.8, 0.85, 2.8, 3.1, 0xC9CDD0);
+        // Los fuelles
+        box.of(-3.3, -3, 1.05, 0.4, 2.65, 0x2B2E33);
+        for (double post = -3; post <= front - 0.3; post += (front + 2.7) / 3) {
+            box.of(post, post + 0.3, 1.24, 1.15, 2.35, 0xC8201E);
+        }
+        if (part == 1) {
+            box.of(3, 3.3, 1.05, 0.4, 2.65, 0x2B2E33);
+            // El pantografo
+            box.of(-0.7, 0.7, 0.5, 3.1, 3.2, 0x3B4048);
+            box.of(-0.1, 0.1, 0.08, 3.2, 3.9, 0x3B4048);
+            box.of(-0.1, 0.1, 0.8, 3.9, 4, 0x3B4048);
+            return;
+        }
+        box.of(front, 3.1, 1.12, 0.32, 1.2, 0xC8201E);
+        box.of(front, 2.9, 1.08, 1.2, 2.45, GLASS);
+        box.of(front, 2.75, 1.1, 2.45, 2.75, 0xC8201E);
+        for (int side = -1; side <= 1; side += 2) {
+            box.plate(3.12, side * 0.75, part == 0 ? LAMP : BRAKE);
+        }
+    }
+
+    /** Un anden con su marquesina. @param half medio largo; @param end si es un final de linea */
+    static void platform(VertexConsumer out, Vec3 at, Vec3 way, double half, boolean end) {
+        Box box = new Box(out, at, way, 0);
+        box.of(-half, half, 0.5, 0, 0.3, 0xB9BEC2);
+        box.of(-half, half, 0.51, 0.3, 0.34, 0xE8C23A);
+        for (int i = -1; i <= 1; i += 2) {
+            double middle = i * half * 0.45;
+            box.of(middle - 2, middle + 2, 0.48, 2.4, 2.55, 0xC8201E);
+            for (double post : new double[] {middle - 1.8, middle + 1.7}) {
+                box.of(post, post + 0.1, 0.06, 0.3, 2.4, 0x3B4048);
+            }
+        }
+        for (int i = end ? -1 : 0; i <= (end ? 1 : 0); i++) {
+            box.of(i * (half - 0.4) - 0.07, i * (half - 0.4) + 0.07, 0.07, 0.3, 3.2, 0x3B4048);
+            box.of(i * (half - 0.4) - 0.4, i * (half - 0.4) + 0.4, 0.1, 2.7, 3.4, 0xC8201E);
+        }
+    }
+
     /** Una marquesina con su poste, de espaldas a los edificios. */
     static void shelter(VertexConsumer out, Vec3 at, Vec3 way, int color) {
         Box box = new Box(out, at, way, 0);

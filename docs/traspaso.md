@@ -66,7 +66,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 4. **Salud.** Hecho. Clínica, centro de salud, hospital, cementerio y crematorio.
 5. **Educación.** Hecho. Escuela infantil, primaria, instituto y universidad. Con estudios se pagan más impuestos y los comercios
    rinden más.
-6. **Tranvía**, rojo, bajo y articulado, sin logos ni nombre. **Va por las calles**, con tres carreteras nuevas: avenida
+6. **Tranvía**, hecho: rojo, bajo y articulado, sin logos ni nombre. **Va por las calles**, con tres carreteras nuevas: avenida
    con doble vía central; calle de un carril por sentido con vía única central; y la misma con la vía única a un lado y
    aparcamiento al otro. Estaciones: final e intermedia. La línea se crea sola al unir dos finales por la vía.
 
@@ -202,6 +202,16 @@ pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para 
   con los que se ve crecer.
 - Miran a la calle que tengan delante (`BuildingDraft.towardsStreet`), y se dibujan en `world/ServicePainter` con las
   piezas de `Lot`. Para añadir uno: `BuildingKind`, `UtilityTool.Mode`, `ServicePainter`, `FarLand`, su icono y textos.
+
+## Decidido en el tranvía
+
+- **Las líneas no se guardan** (`core/Trams`): solo las estaciones (`City.stations`). Hay una línea entre cada dos finales
+  unidos por la vía sin otro en medio.
+- **Cada tranvía es función del reloj**, no algo que se simule: las líneas que comparten finales forman una ronda con su
+  horario, que se prueba entero de antemano para poner tantos como quepan sin que dos se toquen.
+- Al llegar a un final, el tranvía sale por la misma vía y cruza a la suya en un cambio de aguja, tres tramos después.
+- **`RoadType.hasSides`**: una carretera que no es igual por los dos lados cuenta en qué sentido se trazó.
+- Las vías son una malla (`client/RoadMarks`), con las mismas curvas por las que van los tranvías (`core/TramPath`).
 
 ## Lo que vale del otro mod
 

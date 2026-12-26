@@ -1,7 +1,7 @@
 package io.github.kikomola.citycraft.core;
 
 /** Lo que entra y lo que sale cada mes tal como esta la ciudad ahora. No se guarda: sale de ella. */
-public record Accounts(long homes, long shops, long industry, long power, long water, long services, long roads, long buses, long loan, long interest) {
+public record Accounts(long homes, long shops, long industry, long power, long water, long services, long roads, long transport, long loan, long interest) {
     /** Centimos al mes que deja cada vecino y cada empleo ocupado por cada punto de impuesto. */
     private static final int PER_RESIDENT = 60;
     private static final int PER_JOB = 90;
@@ -54,7 +54,7 @@ public record Accounts(long homes, long shops, long industry, long power, long w
         Budget budget = city.budget();
         return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() * homesTaxed / Math.max(1, rooms) / 10_000 * (100 + STUDIED_HOMES * city.studies() / City.EDUCATED) / 100,
                 shopsTaxed * taken * PER_JOB * budget.shops() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100,
-                industryTaxed * taken * PER_JOB * budget.industry() / jobs / 10_000, power, water, services, roads, city.lines().stream().mapToLong(BusLine::upkeep).sum(), budget.loan() == null ? 0 : budget.loan().payment,
+                industryTaxed * taken * PER_JOB * budget.industry() / jobs / 10_000, power, water, services, roads, city.lines().stream().mapToLong(BusLine::upkeep).sum() + Trams.upkeep(city), budget.loan() == null ? 0 : budget.loan().payment,
                 Math.max(0, -city.money()) * INTEREST / 100);
     }
 
@@ -67,7 +67,7 @@ public record Accounts(long homes, long shops, long industry, long power, long w
     }
 
     public long balance() {
-        return homes + shops + industry - power - water - services - roads - buses - loan - interest;
+        return homes + shops + industry - power - water - services - roads - transport - loan - interest;
     }
 
     /** Lo que toca hoy del mes, repartido para que en treinta dias sume justo lo del mes. @param day el dia del mes, desde 1 */

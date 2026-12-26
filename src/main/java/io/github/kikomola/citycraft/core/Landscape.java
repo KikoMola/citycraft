@@ -27,7 +27,7 @@ public final class Landscape {
     private static final int PYLON_ROOM = 4;
 
     public enum Paving {
-        ASPHALT, BUS, PARKING, SIDEWALK, MEDIAN, VERGE,
+        ASPHALT, TRAM, BUS, PARKING, SIDEWALK, MEDIAN, VERGE,
         /** El solar de un edificio. */
         LOT
     }
@@ -353,8 +353,9 @@ public final class Landscape {
         }
         if (type.extra != RoadType.Extra.NONE && distance < type.sidewalk) {
             double side = ((pz - road.worldZ(0)) * (road.worldX(1) - road.worldX(0)) - (px - road.worldX(0)) * (road.worldZ(1) - road.worldZ(0))) / road.length();
-            if (type.hasExtra(road.reversed() ? -side : side)) {
-                return type.extra == RoadType.Extra.BUS ? Paving.BUS : hasParking(road) ? Paving.PARKING : Paving.SIDEWALK;
+            RoadType.Extra here = type.at(road.reversed() ? -side : side);
+            if (here != RoadType.Extra.NONE) {
+                return here == RoadType.Extra.BUS ? Paving.BUS : here == RoadType.Extra.TRAM ? Paving.TRAM : hasParking(road) ? Paving.PARKING : Paving.SIDEWALK;
             }
         }
         return distance < type.asphalt ? Paving.ASPHALT : distance < type.sidewalk ? Paving.SIDEWALK : distance < type.half ? Paving.VERGE : null;
@@ -362,7 +363,7 @@ public final class Landscape {
 
     /** Junto a un cruce no se aparca. */
     public boolean hasParking(Road road) {
-        return road.type().extra == RoadType.Extra.PARKING && !network.isJunction(road.start()) && !network.isJunction(road.end());
+        return (road.type().extra == RoadType.Extra.PARKING || road.type().extra == RoadType.Extra.TRAM_SIDE) && !network.isJunction(road.start()) && !network.isJunction(road.end());
     }
 
     private boolean opens(int node, double px, double pz) {

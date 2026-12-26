@@ -20,6 +20,7 @@ import org.joml.Matrix4f;
 
 import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadNetwork;
@@ -27,6 +28,7 @@ import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Traffic;
+import io.github.kikomola.citycraft.core.Trams;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -72,6 +74,9 @@ final class TrafficScenery implements AutoCloseable {
     /** Los vehiculos de los servicios que hay. */
     private List<Vehicle> duty = List.of();
     private double wantedCars;
+    /** El reloj de los tranvias, que se para con la ciudad, y donde estan ahora. */
+    private double tramClock;
+    private List<List<Trams.Module>> trams = List.of();
     private int ticks;
     private long lastFrame = Util.getMillis();
     /** La vista de trafico. */
@@ -130,9 +135,13 @@ final class TrafficScenery implements AutoCloseable {
     void tick(ClientLevel level) {
         waited++;
         if (pending != null && pending.isDone()) {
+            Trams before = traffic.trams();
             traffic = pending.isCompletedExceptionally() ? Traffic.NONE : pending.join();
             pending = null;
             ticks = 0;
+            if (before != traffic.trams()) {
+                city.marks().rebuildAll(); // por los cambios de aguja
+            }
             deploy();
             if (layer != null) {
                 layer.rebuildAll();
@@ -414,6 +423,8 @@ final class TrafficScenery implements AutoCloseable {
             case FAST -> 1.6;
             case FASTEST -> 2.4;
         };
+        tramClock += seconds * pace;
+        trams = traffic.trams().at(tramClock);
         drive(seconds, pace);
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
@@ -428,7 +439,16 @@ final class TrafficScenery implements AutoCloseable {
                 bus.kind.draw(out, bus.position().subtract(eye), bus.heading(), bus.slope(), ((Car) bus).color);
             }
         }
+        for (List<Trams.Module> tram : trams) {
+            for (int part = 0; part < tram.size(); part++) {
+                Trams.Module module = tram.get(part);
+                if (isSeen(module.x(), module.z(), eye)) {
+                    Vehicle.tram(out, new Vec3(module.x(), module.y() + 1.05, module.z()).subtract(eye), new Vec3(module.dx(), 0, module.dz()), module.slope(), part);
+                }
+            }
+        }
         shelters(out, eye);
+        platforms(out, eye);
         buffers.endBatch(RenderType.debugQuads());
         ClientLevel level = Minecraft.getInstance().level;
         if (level != null && !walkers.isEmpty()) {
@@ -440,12 +460,67 @@ final class TrafficScenery implements AutoCloseable {
 
     /** Entre lo que se dibuja con bloques y lo lejano hay una franja sin nada que tape los coches: ahi no se ven. */
     private static boolean isSeen(Mover mover, Vec3 eye) {
-        double x = mover.road.worldX(0.5);
-        double z = mover.road.worldZ(0.5);
+        return isSeen(mover.road.worldX(0.5), mover.road.worldZ(0.5), eye);
+    }
+
+    private static boolean isSeen(double x, double z, Vec3 eye) {
         ClientLevel level = Minecraft.getInstance().level;
         return level != null && level.getChunkSource().hasChunk((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4)
                 && Math.hypot(x - eye.x, z - eye.z) < Minecraft.getInstance().options.getEffectiveRenderDistance() * 16
                 || FarLand.isBeyond(TiledMesh.tileAt(x, z), eye);
+    }
+
+    /** Los andenes del tranvia: junto a la via en las avenidas, y en la acera en las calles. */
+    private void platforms(VertexConsumer out, Vec3 eye) {
+        RoadNetwork network = city.city().roads();
+        city.city().stations().forEach((node, end) -> {
+            double x = Grid.center(Road.nodeX(node));
+            double z = Grid.center(Road.nodeZ(node));
+            if (!Trams.canStop(network, node) || !isSeen(x, z, eye)) {
+                return;
+            }
+            Road road = network.at(node).getFirst();
+            Vec3 way = new Vec3(road.worldX(1) - road.worldX(0), 0, road.worldZ(1) - road.worldZ(0)).scale(1 / road.length());
+            double along = 0;
+            if (end) {
+                // El tranvia se queda con la cabeza en el final: el anden va hacia donde queda el resto.
+                for (Trams.Line line : traffic.trams().lines()) {
+                    Trams.Leg leg = line.stops().getFirst().equals(node) ? line.legs().getFirst() : line.stops().getLast().equals(node) ? line.legs().getLast() : null;
+                    if (leg != null) {
+                        boolean onward = leg.road().start() == node;
+                        along = 7 * (onward ? 1 : -1) * (leg.road().direction() == road.direction() ? 1 : -1);
+                    }
+                }
+            }
+            double[] sides = switch (road.type()) {
+                case AVENUE_TRAM -> new double[] {-3.6, 3.6};
+                case STREET_TRAM -> new double[] {-5.7, 5.7};
+                default -> new double[] {road.reversed() ? -6.7 : 6.7};
+            };
+            double px = x + way.x * along;
+            double pz = z + way.z * along;
+            double y = city.landscape().standY(road, px, pz);
+            for (double side : sides) {
+                Vehicle.platform(out, new Vec3(px - way.z * side, y, pz + way.x * side).subtract(eye), way, end ? 6 : 8, end);
+            }
+        });
+    }
+
+    /** Si delante de un coche cruza un tranvia. */
+    private boolean yields(Car car) {
+        Vec3 at = car.position();
+        Vec3 way = car.heading();
+        double x = at.x + way.x * 6;
+        double z = at.z + way.z * 6;
+        for (List<Trams.Module> tram : trams) {
+            for (Trams.Module module : tram) {
+                if (Math.abs(module.x() - x) + Math.abs(module.z() - z) < 9 && Math.abs(module.dx() * way.z - module.dz() * way.x) > 0.5
+                        && Math.hypot(module.x() - at.x, module.z() - at.z) > 4) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Las marquesinas, en la acera donde se para el autobus. */
@@ -493,7 +568,7 @@ final class TrafficScenery implements AutoCloseable {
                         away = (1 - car.done) * car.length() + ahead.done * ahead.length();
                     }
                 }
-                car.drive(seconds, pace, ahead == null ? Double.MAX_VALUE : away - (car.kind.length + ahead.kind.length) / 2 - GAP);
+                car.drive(seconds, pace, !trams.isEmpty() && yields(car) ? 0 : ahead == null ? Double.MAX_VALUE : away - (car.kind.length + ahead.kind.length) / 2 - GAP);
             }
         }
         RoadNetwork network = city.city().roads();

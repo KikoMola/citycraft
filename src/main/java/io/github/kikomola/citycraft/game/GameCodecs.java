@@ -113,6 +113,11 @@ public final class GameCodecs {
     ).apply(i, (homes, shops, industry, loan, loanDays, redDays, peak, broke) ->
             new Budget(homes, shops, industry, loan.orElse(null), loanDays, redDays, peak, broke)));
 
+    /** Cada estacion de tranvia en un numero: su celda y si es un final. */
+    public static final Codec<Map<Integer, Boolean>> STATIONS = NUMBERS.xmap(
+            numbers -> numbers.stream().collect(Collectors.toMap(packed -> packed >> 1, packed -> (packed & 1) != 0, (one, other) -> one)),
+            stations -> stations.entrySet().stream().map(entry -> entry.getKey() << 1 | (entry.getValue() ? 1 : 0)).sorted().toList());
+
     public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.fieldOf("step").forGetter(City::step),
             Codec.LONG.fieldOf("money").forGetter(City::money),
@@ -125,7 +130,8 @@ public final class GameCodecs {
             Codec.intRange(0, 100).optionalFieldOf("jam", 0).forGetter(City::jam),
             BUS_LINES.optionalFieldOf("bus_lines", List.of()).forGetter(City::lines),
             FILL.optionalFieldOf("fill", Map.of()).forGetter(City::fill),
-            Codec.intRange(0, City.EDUCATED).optionalFieldOf("studies", 0).forGetter(City::studies)
+            Codec.intRange(0, City.EDUCATED).optionalFieldOf("studies", 0).forGetter(City::studies),
+            STATIONS.optionalFieldOf("stations", Map.of()).forGetter(City::stations)
     ).apply(i, City::new));
 
     private GameCodecs() {

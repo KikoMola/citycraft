@@ -61,4 +61,9 @@
   llena, y crematorio (300). Si nadie entierra a los muertos, a los tres meses se vacían las casas.
 - Educación: escuela infantil, primaria, instituto (300 vecinos) y universidad (1.000). Los vecinos aprenden poco a poco,
   y con estudios pagan hasta un 25 % más y los comercios rinden hasta un 30 % más.
+- Tranvía rojo, bajo y articulado, que va por las calles. Tres carreteras nuevas: avenida con doble vía en medio, calle
+  con vía única en medio y calle con vía a un lado y aparcamiento al otro.
+- Estaciones de tranvía, finales e intermedias. La línea se crea sola al unir dos finales por la vía, y se ponen tantos
+  tranvías como quepan sin encontrarse de frente en la vía única. Lleva a más gente que el autobús.
+- El autobús y el tranvía comparten el botón «Transporte».
 - Logo del mod.

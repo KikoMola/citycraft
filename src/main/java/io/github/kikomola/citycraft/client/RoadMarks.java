@@ -1,7 +1,9 @@
 package io.github.kikomola.citycraft.client;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -13,6 +15,8 @@ import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.Trams;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /** La pintura del asfalto: lineas, flechas, pasos de peatones y lineas de detencion. No son bloques, asi salen finas y rectas. */
@@ -52,7 +56,66 @@ final class RoadMarks implements AutoCloseable {
         RenderSystem.enableCull();
     }
 
+    void rebuildAll() {
+        mesh.rebuildAll();
+    }
+
+    /** Medio ancho entre los dos carriles de una via, y de cada uno. */
+    private static final double GAUGE = 0.72;
+    private static final double RAIL = 0.09;
+    private static final int STEEL = 0xFFC4C9CE;
+
+    /** Las vias que pasan por las esquinas de una loseta. */
+    private void rails(BufferBuilder out, int tile) {
+        RoadNetwork network = city.landscape().network();
+        Set<Integer> nodes = new HashSet<>();
+        for (Road road : network.roads()) {
+            if (Trams.hasTrack(road)) {
+                nodes.add(road.start());
+                nodes.add(road.end());
+            }
+        }
+        for (int node : nodes) {
+            if (TiledMesh.tileAt(Grid.center(Road.nodeX(node)), Grid.center(Road.nodeZ(node))) == tile) {
+                Trams.rails(network, node).forEach(rail -> rail(out, rail));
+            }
+        }
+        for (Trams.Rail rail : city.traffic().trams().switches(network)) {
+            if (TiledMesh.tileAt(rail.points()[0], rail.points()[1]) == tile) {
+                rail(out, rail);
+            }
+        }
+    }
+
+    private void rail(BufferBuilder out, Trams.Rail rail) {
+        double[] points = rail.points();
+        for (int i = 0; i + 3 < points.length; i += 2) {
+            double length = Math.hypot(points[i + 2] - points[i], points[i + 3] - points[i + 1]);
+            int parts = Math.max(1, (int) Math.round(length));
+            for (int part = 0; part < parts; part++) {
+                double x0 = Mth.lerp((double) part / parts, points[i], points[i + 2]);
+                double z0 = Mth.lerp((double) part / parts, points[i + 1], points[i + 3]);
+                double x1 = Mth.lerp((part + 1.0) / parts, points[i], points[i + 2]);
+                double z1 = Mth.lerp((part + 1.0) / parts, points[i + 1], points[i + 3]);
+                double dx = (points[i + 2] - points[i]) / length;
+                double dz = (points[i + 3] - points[i + 1]) / length;
+                float y = (float) (city.landscape().standY(rail.road(), (x0 + x1) / 2, (z0 + z1) / 2) + LIFT + 0.01);
+                for (int side = -1; side <= 1; side += 2) {
+                    double near = side * GAUGE - RAIL;
+                    double far = side * GAUGE + RAIL;
+                    out.addVertex((float) (x0 - dz * near), y, (float) (z0 + dx * near)).setColor(STEEL);
+                    out.addVertex((float) (x0 - dz * far), y, (float) (z0 + dx * far)).setColor(STEEL);
+                    out.addVertex((float) (x1 - dz * far), y, (float) (z1 + dx * far)).setColor(STEEL);
+                    out.addVertex((float) (x1 - dz * near), y, (float) (z1 + dx * near)).setColor(STEEL);
+                }
+            }
+        }
+    }
+
     private void paint(BufferBuilder out, int tile) {
+        if (tile != TiledMesh.OUTER) {
+            rails(out, tile);
+        }
         for (Road road : city.landscape().network().roads()) {
             if (TiledMesh.tileAt(road.worldX(0), road.worldZ(0)) == tile) {
                 new Brush(out, city.landscape(), road).paint();
@@ -146,6 +209,19 @@ final class RoadMarks implements AutoCloseable {
                         solid(-type.extraFrom);
                         solid(type.extraFrom);
                     }
+                }
+                case AVENUE_TRAM -> {
+                    dash(-7);
+                    dash(7);
+                    solid(-4.2);
+                    solid(4.2);
+                }
+                case STREET_TRAM -> {
+                }
+                case STREET_TRAM_SIDE -> {
+                    dash(0);
+                    solid(3.2 * way());
+                    bays(way() > 0 ? -type.extraTo : type.extraFrom, way() > 0 ? -type.extraFrom : type.extraTo, 2);
                 }
                 case ONE_WAY -> arrow(0);
                 case RAMP -> {

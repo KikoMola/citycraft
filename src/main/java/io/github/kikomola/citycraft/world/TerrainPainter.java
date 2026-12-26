@@ -148,6 +148,7 @@ final class TerrainPainter {
     private static BlockState surface(Landscape.Paving paving, boolean half) {
         return (switch (paving) {
             case ASPHALT -> half ? Blocks.POLISHED_DEEPSLATE_SLAB : Blocks.POLISHED_DEEPSLATE;
+            case TRAM -> half ? Blocks.POLISHED_ANDESITE_SLAB : Blocks.POLISHED_ANDESITE;
             case BUS -> half ? Blocks.RED_NETHER_BRICK_SLAB : Blocks.RED_NETHER_BRICKS;
             case PARKING -> half ? Blocks.STONE_SLAB : Blocks.STONE;
             default -> half ? Blocks.SMOOTH_STONE_SLAB : Blocks.SMOOTH_STONE;

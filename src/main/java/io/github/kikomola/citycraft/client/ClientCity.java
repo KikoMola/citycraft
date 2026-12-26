@@ -47,6 +47,7 @@ public final class ClientCity {
     private final RoadTool roadTool;
     private final ZoneTool zoneTool;
     private final BusTool busTool;
+    private final TramTool tramTool;
     private City city;
     private Landscape landscape;
     private Demand demand;
@@ -87,6 +88,7 @@ public final class ClientCity {
         roadTool = new RoadTool(this);
         zoneTool = new ZoneTool(this);
         busTool = new BusTool(this);
+        tramTool = new TramTool(this);
         count();
         // Los chunks que ya hubieran llegado estan sin vestir.
         city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
@@ -121,6 +123,12 @@ public final class ClientCity {
         } else if (message instanceof Payloads.SlowChange change && current != null) {
             current.city = current.city.withFill(change.fill()).withStudies(change.studies());
             current.look();
+        } else if (message instanceof Payloads.StationChange change && current != null) {
+            boolean less = change.stations().size() < current.city.stations().size();
+            current.city = current.city.withStations(change.stations());
+            current.count();
+            current.people.hurry();
+            current.sound(less);
         } else if (message instanceof Payloads.LineChange change && current != null) {
             boolean less = change.lines().size() < current.city.lines().size();
             current.city = current.city.withLines(change.lines());
@@ -256,7 +264,7 @@ public final class ClientCity {
     }
 
     public Traffic traffic() {
-        return people.traffic();
+        return people == null ? Traffic.NONE : people.traffic(); // al empezar se pintan las vias antes de que haya nadie
     }
 
     UtilityScenery scenery() {
@@ -269,6 +277,10 @@ public final class ClientCity {
 
     CityWorks works() {
         return works;
+    }
+
+    public TramTool tramTool() {
+        return tramTool;
     }
 
     public BusTool busTool() {

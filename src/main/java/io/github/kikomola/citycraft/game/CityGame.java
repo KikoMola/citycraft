@@ -146,6 +146,15 @@ public final class CityGame extends SavedData {
         return change(city.removeLine(index));
     }
 
+    /** @param end si es un final de linea */
+    boolean addStation(int node, boolean end) {
+        return change(city.addStation(node, end));
+    }
+
+    boolean removeStation(int node) {
+        return change(city.removeStation(node));
+    }
+
     boolean clear(int cell) {
         return change(city.clear(cell));
     }
