@@ -172,8 +172,14 @@ public final class ClientEvents {
             if (city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.ZONES) {
                 city.scenery().drawLayer(city.tool(), eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
-            if (city.showTraffic()) {
+            View view = city.view();
+            boolean busy = city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.ZONES;
+            if (view == View.TRAFFIC && !busy) {
                 city.people().drawLayer(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            } else if (view != null && view.tool != null && !busy) {
+                city.scenery().drawLayer(view.tool, eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            } else if (view != null && !busy) {
+                city.heat().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());

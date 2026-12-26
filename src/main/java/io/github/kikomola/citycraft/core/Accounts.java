@@ -11,6 +11,15 @@ public record Accounts(long homes, long shops, long industry, long power, long w
     private static final int INTEREST = 5;
 
     public static Accounts of(City city) {
+        return of(city, Land.of(city));
+    }
+
+    /** @param land la de esta ciudad: donde el suelo vale mas se paga mas */
+    public static Accounts of(City city, Land land) {
+        long rooms = 0;
+        long homesTaxed = 0;
+        long shopsTaxed = 0;
+        long industryTaxed = 0;
         long shopJobs = 0;
         long industryJobs = 0;
         long power = 0;
@@ -23,8 +32,13 @@ public record Accounts(long homes, long shops, long industry, long power, long w
                 water += kind.upkeep;
             } else if (!building.abandoned() && kind.zone.group == Zone.Group.SHOPS) {
                 shopJobs += kind.room;
+                shopsTaxed += (long) kind.room * land.taxed(building);
             } else if (!building.abandoned() && kind.zone.group == Zone.Group.INDUSTRY) {
                 industryJobs += kind.room;
+                industryTaxed += (long) kind.room * land.taxed(building);
+            } else if (!building.abandoned()) {
+                rooms += kind.room;
+                homesTaxed += (long) kind.room * land.taxed(building);
             }
         }
         // Un empleo sin nadie que lo ocupe no da nada.
@@ -32,8 +46,8 @@ public record Accounts(long homes, long shops, long industry, long power, long w
         long taken = Math.min(jobs, Demand.workers(city.population()));
         long roads = city.roads().roads().stream().filter(road -> road.type() != RoadType.HIGHWAY).mapToLong(road -> road.type().cost).sum() / ROAD_LIFE;
         Budget budget = city.budget();
-        return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() / 100, shopJobs * taken * PER_JOB * budget.shops() / jobs / 100,
-                industryJobs * taken * PER_JOB * budget.industry() / jobs / 100, power, water, roads, city.lines().stream().mapToLong(BusLine::upkeep).sum(), budget.loan() == null ? 0 : budget.loan().payment,
+        return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() * homesTaxed / Math.max(1, rooms) / 10_000, shopsTaxed * taken * PER_JOB * budget.shops() / jobs / 10_000,
+                industryTaxed * taken * PER_JOB * budget.industry() / jobs / 10_000, power, water, roads, city.lines().stream().mapToLong(BusLine::upkeep).sum(), budget.loan() == null ? 0 : budget.loan().payment,
                 Math.max(0, -city.money()) * INTEREST / 100);
     }
 

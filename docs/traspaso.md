@@ -54,6 +54,27 @@ Lo que ha decidido el dueño, en el orden en que se hace. Cada punto va en su ra
 
 Que las calles lleven la tubería debajo le ha gustado: no se toca.
 
+## Tercer bloque
+
+Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
+
+1. **Valor del suelo, contaminación y vistas.** De 0 a 100 en cada celda. Sube con los servicios, las plazas, el transporte
+   y el desarrollo; baja con la contaminación, la basura, el crimen y los atascos. Mueve los impuestos entre un 30 % menos
+   y un 50 % más, y dónde crece antes la ciudad. Más adelante decidirá los niveles. Todas las vistas, en un botón.
+2. **Basura.** Vertedero, planta de reciclaje e incineradora, que da poca luz, contamina y sirve para empezar.
+3. **Policía.** Comisaría de barrio, central y cárcel.
+4. **Salud.** Clínica, centro de salud, hospital, cementerio y crematorio.
+5. **Educación.** Escuela infantil, primaria, instituto y universidad. Con estudios se pagan más impuestos y los comercios
+   rinden más.
+6. **Tranvía**, rojo, bajo y articulado, sin logos ni nombre. **Va por las calles**, con tres carreteras nuevas: avenida
+   con doble vía central; calle de un carril por sentido con vía única central; y la misma con la vía única a un lado y
+   aparcamiento al otro. Estaciones: final e intermedia. La línea se crea sola al unir dos finales por la vía.
+
+Para todos: el alcance va por las calles y con un máximo de vecinos; no hacen falta hasta unos 200 vecinos; lo mediano se
+desbloquea hacia los 300 y lo grande hacia los 1.000; si faltan, bajan el valor y la demanda, y solo la basura sin recoger
+y los muertos sin enterrar vacían edificios. Los vehículos de los servicios son decorativos. Un botón «Servicios» con
+pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para otro bloque, con los incendios.
+
 ## Decidido en la fase 1
 
 - **Cuadrícula de celdas de 8 bloques** (`core/Grid`), media chunk: una celda es una calle de dos carriles con aceras o

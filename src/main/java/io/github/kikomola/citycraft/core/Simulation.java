@@ -13,6 +13,10 @@ import java.util.Map;
 public final class Simulation {
     /** Edificios que salen al dia por zona, en centesimas, con la demanda al maximo. */
     private static final int GROWTH = 60;
+    /** Entre cuantos solares se elige. */
+    private static final int CHOICES = 4;
+    /** Lo que puede el capricho frente al valor del suelo. */
+    private static final int WHIM = 25;
     /** Cada cuanto se vuelve a mirar el trafico. */
     private static final int TRAFFIC_DAYS = 5;
     /** El impuesto a partir del cual los vecinos empiezan a marcharse. */
@@ -26,6 +30,7 @@ public final class Simulation {
     private PowerStatus power;
     private WaterStatus water;
     private RoadNetwork frontsOf;
+    private Land land;
     private List<Zones.Front> fronts;
 
     public Simulation(Terrain terrain) {
@@ -55,6 +60,13 @@ public final class Simulation {
         }
     }
 
+    private Land land(City city) {
+        if (land == null || !land.fits(city)) {
+            land = Land.of(city);
+        }
+        return land;
+    }
+
     private City day(City city) {
         look(city);
         City next = books(grow(live(city)));
@@ -62,8 +74,8 @@ public final class Simulation {
     }
 
     /** Cobra y paga lo del dia. */
-    private static City books(City city) {
-        long money = city.money() + Accounts.of(city).today((int) (Math.floorMod(Calendar.days(city.step()) - 1, Calendar.DAYS_PER_MONTH)) + 1);
+    private City books(City city) {
+        long money = city.money() + Accounts.of(city, land(city)).today((int) (Math.floorMod(Calendar.days(city.step()) - 1, Calendar.DAYS_PER_MONTH)) + 1);
         if (!city.budget().isGrown() && money < -Budget.TOWN_DEBT) {
             money = Math.min(-Budget.TOWN_DEBT, Math.max(money, city.money()));
         }
@@ -125,7 +137,17 @@ public final class Simulation {
                 if (plots.isEmpty()) {
                     break;
                 }
-                Building building = plots.get((int) Math.floorMod(Noise.hash(roll, i, 3), (long) plots.size())).building();
+                // Entre unos cuantos solares al azar, las casas y las tiendas buscan el mejor suelo, y las fabricas el mas barato.
+                Building building = null;
+                double best = Double.NEGATIVE_INFINITY;
+                for (int pick = 0; pick < CHOICES; pick++) {
+                    Building other = plots.get((int) Math.floorMod(Noise.hash(roll, i, 3 + pick), (long) plots.size())).building();
+                    double liking = land(city).value(other) * (group == Zone.Group.INDUSTRY ? -1 : 1) + WHIM * Noise.roll(roll, i, 31 + pick);
+                    if (liking > best) {
+                        best = liking;
+                        building = other;
+                    }
+                }
                 built.add(building);
                 now = now.with(building);
             }

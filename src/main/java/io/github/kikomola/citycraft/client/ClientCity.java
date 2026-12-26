@@ -12,6 +12,7 @@ import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Demand;
 import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
@@ -47,6 +48,7 @@ public final class ClientCity {
     private Landscape landscape;
     private Demand demand;
     private Accounts accounts;
+    private Land land;
     private Speed speed;
     /** A que velocidad se vuelve al quitar la pausa. */
     private Speed pace = Speed.NORMAL;
@@ -54,7 +56,12 @@ public final class ClientCity {
     private Tool tool;
     private boolean showHelp;
     private boolean showBudget;
-    private boolean showTraffic;
+    /** La vista que se ensena, o {@code null}, y la que se ensenara al volver a abrirlas. */
+    @Nullable
+    private View view;
+    private View lastView = View.TRAFFIC;
+    @Nullable
+    private HeatLayer heat;
 
     private ClientCity(Payloads.Welcome welcome) {
         setup = welcome.setup();
@@ -127,6 +134,7 @@ public final class ClientCity {
             current.marks.close();
             current.scenery.close();
             current.people.close();
+            current.closeHeat();
             current = null;
         }
     }
@@ -165,7 +173,10 @@ public final class ClientCity {
     /** Lo que se deduce de la ciudad y no viaja. */
     private void count() {
         demand = Demand.of(city);
-        accounts = Accounts.of(city);
+        if (land == null || !land.fits(city)) {
+            land = Land.of(city);
+        }
+        accounts = Accounts.of(city, land);
         people.refresh();
     }
 
@@ -306,12 +317,43 @@ public final class ClientCity {
         showBudget = false;
     }
 
-    public boolean showTraffic() {
-        return showTraffic;
+    @Nullable
+    public View view() {
+        return view;
     }
 
-    public void toggleTraffic() {
-        showTraffic = !showTraffic;
+    public void setView(View wanted) {
+        view = lastView = wanted;
+    }
+
+    /** Abre las vistas por la ultima que se miro, o las cierra. */
+    public void toggleViews() {
+        view = view == null ? lastView : null;
+    }
+
+    /** La capa de una vista de celdas. */
+    HeatLayer heat() {
+        if (heat == null || heat.view() != view) {
+            closeHeat();
+            heat = new HeatLayer(this, view);
+        }
+        return heat;
+    }
+
+    private void closeHeat() {
+        if (heat != null) {
+            heat.close();
+            heat = null;
+        }
+    }
+
+    public Land land() {
+        return land;
+    }
+
+    /** De que color se pinta un dato, de 0 a 1 de lo que ensena la leyenda. */
+    public static int viewColor(View view, double part) {
+        return 0xFF000000 | (view == View.TRAFFIC ? trafficColor(1.2 * part) : HeatLayer.color(view, 100 * part));
     }
 
     public boolean showBudget() {
