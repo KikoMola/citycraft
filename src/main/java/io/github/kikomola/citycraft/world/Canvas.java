@@ -23,7 +23,7 @@ abstract class Canvas {
         this.pos = pos;
     }
 
-    final boolean contains(int x, int z) {
+    boolean contains(int x, int z) {
         return x >> 4 == pos.x && z >> 4 == pos.z;
     }
 

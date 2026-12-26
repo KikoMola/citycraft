@@ -358,6 +358,8 @@ public final class SunLight implements AutoCloseable {
             case HOMES -> 58;
             case SHOPS -> 45;
             case INDUSTRY -> 25;
+            case LEISURE -> 85; // de noche es cuando abren
+            case CULTURE -> 30;
         };
         if (room >= lit) {
             return;

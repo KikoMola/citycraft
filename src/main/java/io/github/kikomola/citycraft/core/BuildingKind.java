@@ -134,6 +134,16 @@ public enum BuildingKind {
         };
     }
 
+    /** Cuantas formas distintas tiene en cada nivel. */
+    public int designs() {
+        return switch (this) {
+            case HOUSE, APARTMENTS, SHOP, STORE -> 8;
+            case VENUE, LEISURE_CENTRE, GALLERY, CULTURE_CENTRE -> 5;
+            case FACTORY -> 3;
+            default -> 1;
+        };
+    }
+
     /** Lo que ensucia, de 0 a 100. */
     public int pollution() {
         return switch (this) {

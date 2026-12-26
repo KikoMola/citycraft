@@ -15,6 +15,7 @@ import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.world.ServicePainter;
+import io.github.kikomola.citycraft.world.Silhouette;
 import io.github.kikomola.citycraft.world.WorksPainter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
@@ -172,41 +173,7 @@ final class FarLand implements AutoCloseable {
                 box(out, x, y, z, 16, 16, y + 0.1F, 0xB9BABA);
                 box(out, x + 4, y, z + 4, 8, 8, y + 1, 0x57859A);
             }
-            case HOUSE -> {
-                part(out, building, 0, 0, 8, 16, 0, 0.1F, 0x6C9A48);
-                part(out, building, 1, 3, 6, 7, 0, 7, 0xD1B1A1);
-                part(out, building, 0, 2, 8, 9, 6, 8, 0x7A4A3C);
-                part(out, building, 2, 2, 4, 9, 8, 10, 0x7A4A3C);
-            }
-            case APARTMENTS -> {
-                part(out, building, 0, 0, 16, 16, 0, 0.1F, 0x6C9A48);
-                part(out, building, 1, 2, 14, 11, 0, 13 + 12 * building.grade(), 0xC8C9C6);
-            }
-            case SHOP -> {
-                part(out, building, 0, 1, 8, 2, 0, 4, 0xC46A5C);
-                part(out, building, 0, 2, 8, 10, 0, 9, 0x96614F);
-                if (building.grade() > 1) {
-                    part(out, building, 1, 5, 6, 6, 9, 6 + 4 * building.grade(), 0xB9A08C);
-                }
-            }
-            case STORE -> {
-                part(out, building, 0, 1, 16, 14, 0, 8, 0xE4E0D8);
-                part(out, building, 2, 3, 12, 10, 8, 24 + 12 * building.grade(), 0x5F86B8);
-            }
-            case FACTORY -> {
-                part(out, building, 0, 0, 24, 16, 0, 0.1F, 0x4A4E52);
-                part(out, building, 1, 4, 16, 11, 0, 9, 0xA0A09A);
-                if (building.design() == 1) {
-                    part(out, building, 12, 3, 10, 11, 0, 11, 0xC9CDD0);
-                    return;
-                }
-                if (building.design() == 2) {
-                    part(out, building, 1, 5, 22, 10, 0, 10, 0xB4B6B2);
-                    return;
-                }
-                part(out, building, 18, 12, 3, 3, 0, building.grade() == 3 ? 13 : 17, building.grade() == 3 ? 0xE4E0D8 : 0x96614F);
-                part(out, building, 18, 3, 5, 6, 0, 3, 0x4B5F8E);
-            }
+            case HOUSE, APARTMENTS, SHOP, STORE, FACTORY, VENUE, LEISURE_CENTRE, GALLERY, CULTURE_CENTRE -> grown(out, building);
             case LANDFILL -> {
                 float full = 0.45F + 0.55F * landscape.stage(building) / 6;
                 part(out, building, 0, 0, 32, 32, 0, 0.1F, 0x6B5038);
@@ -309,6 +276,16 @@ final class FarLand implements AutoCloseable {
         }
     }
 
+    /** Lo que crece en una zona: las cajas salen de sus bloques. */
+    private static void grown(BufferBuilder out, Building building) {
+        int x = building.x() * Grid.CELL;
+        int y = building.level() + 1;
+        int z = building.z() * Grid.CELL;
+        for (Silhouette part : Silhouette.of(building)) {
+            box(out, x + part.x(), y, z + part.z(), part.width(), part.depth(), y + Math.max(0.1F, part.top()), part.side(), part.roof());
+        }
+    }
+
     /** Una caja en las medidas de {@code ZonePainter}: a lo largo de la calle y hacia el fondo. */
     private static void part(BufferBuilder out, Building building, int u, int v, int width, int depth, float bottom, float top, int color) {
         int deep = building.kind().depth * Grid.CELL;
@@ -333,9 +310,13 @@ final class FarLand implements AutoCloseable {
 
     /** Las caras que se ven desde arriba. */
     private static void box(BufferBuilder out, float x, float bottom, float z, float width, float depth, float top, int color) {
+        box(out, x, bottom, z, width, depth, top, color, color);
+    }
+
+    private static void box(BufferBuilder out, float x, float bottom, float z, float width, float depth, float top, int color, int roof) {
         float east = x + width;
         float south = z + depth;
-        int lit = 0xFF000000 | color;
+        int lit = 0xFF000000 | roof;
         int alongZ = 0xFF000000 | MapColors.scale(color, 0.8);
         int alongX = 0xFF000000 | MapColors.scale(color, 0.6);
         out.addVertex(x, top, z).setColor(lit).addVertex(x, top, south).setColor(lit)

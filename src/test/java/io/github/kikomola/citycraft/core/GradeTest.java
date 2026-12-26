@@ -38,16 +38,16 @@ class GradeTest {
         assertEquals(best, Building.unpack(best.packPlace(), best.packKind()));
     }
 
-    /** En una calle salen las tres formas, y mejorar un edificio no se la cambia. */
+    /** En una calle salen todas las formas, y mejorar un edificio no se la cambia. */
     @Test
     void thereAreSeveralDesigns() {
         Set<Integer> designs = new HashSet<>();
-        for (int x = 0; x < 20; x++) {
+        for (int x = 0; x < 60; x++) {
             Building house = new Building(BuildingKind.HOUSE, x, 40, 70);
             designs.add(house.design());
             assertEquals(house.design(), house.graded(3).design());
         }
-        assertEquals(Building.DESIGNS, designs.size());
+        assertEquals(BuildingKind.HOUSE.designs(), designs.size());
     }
 
     private static long above(City city, int grade) {

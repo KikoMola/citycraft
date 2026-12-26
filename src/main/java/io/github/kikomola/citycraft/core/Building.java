@@ -26,12 +26,9 @@ public record Building(BuildingKind kind, int x, int z, int level, int facing, b
         return new Building(kind, x, z, level, facing, abandoned, now);
     }
 
-    /** Cuantas formas tiene lo que crece en cada zona. */
-    public static final int DESIGNS = 8;
-
-    /** Cual de ellas le toca, segun donde esta. */
+    /** Cual de las formas de su clase le toca, segun donde esta. */
     public int design() {
-        return (int) Math.floorMod(Noise.hash(key(), 7, 61), (long) DESIGNS);
+        return (int) Math.floorMod(Noise.hash(key(), 7, 61), (long) kind.designs());
     }
 
     /** Vecinos o empleos que caben. */

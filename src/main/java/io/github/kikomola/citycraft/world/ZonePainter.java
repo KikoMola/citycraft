@@ -10,30 +10,41 @@ final class ZonePainter extends Plan {
     private static final Block[] ROOFS = {Blocks.BRICKS, Blocks.DEEPSLATE_TILES, Blocks.DARK_OAK_PLANKS, Blocks.RED_TERRACOTTA};
     private static final Block[] AWNINGS = {Blocks.RED_WOOL, Blocks.GREEN_WOOL, Blocks.BLUE_WOOL, Blocks.ORANGE_WOOL};
 
-    /** Las formas que ya habia. */
-    private static final int OLD = 3;
-
     private ZonePainter(Canvas canvas, Building building) {
         super(canvas, building);
     }
 
-    /** Las tres primeras formas son las de la 0.1 y valen para los tres niveles; las otras cinco cambian con el nivel. */
+    /** Las formas que ya habia en la 0.1, que valen para los tres niveles. Las nuevas cambian con el nivel. */
+    private static final int OLD = 3;
+
     static void paint(Canvas canvas, Building building) {
-        int form = building.design() - OLD;
-        if (form >= 0) {
-            switch (building.kind()) {
-                case HOUSE -> Homes.paint(canvas, building, form);
-                case APARTMENTS -> Flats.paint(canvas, building, form);
-                case SHOP -> Shops.paint(canvas, building, form);
-                case STORE -> Stores.paint(canvas, building, form);
-                case VENUE -> Venues.paint(canvas, building, form);
-                case LEISURE_CENTRE -> Resorts.paint(canvas, building, form);
-                case GALLERY -> Galleries.paint(canvas, building, form);
-                case CULTURE_CENTRE -> Museums.paint(canvas, building, form);
-                default -> throw new IllegalArgumentException(building.kind().id());
+        int design = building.design();
+        switch (building.kind()) {
+            case VENUE -> Venues.paint(canvas, building, design);
+            case LEISURE_CENTRE -> Resorts.paint(canvas, building, design);
+            case GALLERY -> Galleries.paint(canvas, building, design);
+            case CULTURE_CENTRE -> Museums.paint(canvas, building, design);
+            default -> {
+                if (design < OLD) {
+                    first(canvas, building);
+                } else {
+                    more(canvas, building, design - OLD);
+                }
             }
-            return;
         }
+    }
+
+    private static void more(Canvas canvas, Building building, int form) {
+        switch (building.kind()) {
+            case HOUSE -> Homes.paint(canvas, building, form);
+            case APARTMENTS -> Flats.paint(canvas, building, form);
+            case SHOP -> Shops.paint(canvas, building, form);
+            case STORE -> Stores.paint(canvas, building, form);
+            default -> throw new IllegalArgumentException(building.kind().id());
+        }
+    }
+
+    private static void first(Canvas canvas, Building building) {
         ZonePainter painter = new ZonePainter(canvas, building);
         switch (building.kind()) {
             case HOUSE -> {
