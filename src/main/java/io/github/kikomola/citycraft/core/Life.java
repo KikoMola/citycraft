@@ -19,6 +19,6 @@ public record Life(int people, int trouble, int trash, int dead) {
 
     /** Los dias que se llevan esperando un servicio que vacia edificios, tras uno mas. */
     static int wait(Service service, int before, boolean lacks) {
-        return lacks ? Math.min(before + 1, service.patience + 1) : Math.max(0, before - RELIEF);
+        return lacks ? Math.min(before + 1, service.patience + Service.SPREAD) : Math.max(0, before - RELIEF);
     }
 }
