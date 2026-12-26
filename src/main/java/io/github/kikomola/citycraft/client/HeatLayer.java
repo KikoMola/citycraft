@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 final class HeatLayer implements AutoCloseable {
     static final int GIVES = 0xD02F6FD0;
     static final int SERVED = 0xC02FB56A;
+    static final int BURNING = 0xF0FF7A1A;
     static final int PARTLY = 0xC8E3B93A;
     static final int MISSING = 0xC8E2452F;
 
@@ -76,6 +77,9 @@ final class HeatLayer implements AutoCloseable {
         if (building != null) {
             List<Service> wanted = services.stream().filter(service -> service.isFor(building) && (services.size() == 1 || coverage.matters(service))).toList();
             long served = wanted.stream().filter(service -> coverage.serves(service, building.key())).count();
+            if (services.contains(Service.FIRE) && city.city().fires().containsKey(building.key())) {
+                return BURNING;
+            }
             if (!wanted.isEmpty()) {
                 return served == wanted.size() ? SERVED : served == 0 ? MISSING : PARTLY;
             }

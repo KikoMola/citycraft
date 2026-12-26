@@ -342,5 +342,16 @@
   "citycraft.building.grade": "Nivel %s de %s",
   "citycraft.building.needs_value": "Para el nivel %s: suelo de %s o más",
   "citycraft.building.needs_studies": "Para el nivel %s: %s %% con estudios",
-  "citycraft.building.needs_supply": "Para el nivel %s: que sobren luz y agua"
+  "citycraft.building.needs_supply": "Para el nivel %s: que sobren luz y agua",
+  "citycraft.services.fire": "Bomberos",
+  "citycraft.services.fire.missing": "Sin bomberos: %s",
+  "citycraft.services.fire.all": "Llegan a todo",
+  "citycraft.build.fire_station": "Parque de bomberos",
+  "citycraft.build.fire_station.desc": "Dos camiones para los barrios de alrededor.",
+  "citycraft.build.fire_headquarters": "Central de bomberos",
+  "citycraft.build.fire_headquarters.desc": "Llega a media ciudad. Necesita luz y agua.",
+  "citycraft.building.no_fire": "Sin bomberos cerca",
+  "citycraft.building.fire": "¡Está ardiendo!",
+  "citycraft.warning.fire": "Edificios ardiendo: %s (clic para verlos)",
+  "citycraft.view.fire": "Bomberos"
 }

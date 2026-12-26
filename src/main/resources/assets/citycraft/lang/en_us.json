@@ -342,5 +342,16 @@
   "citycraft.building.grade": "Level %s of %s",
   "citycraft.building.needs_value": "For level %s: land value of %s or more",
   "citycraft.building.needs_studies": "For level %s: %s%% educated",
-  "citycraft.building.needs_supply": "For level %s: power and water to spare"
+  "citycraft.building.needs_supply": "For level %s: power and water to spare",
+  "citycraft.services.fire": "Firefighters",
+  "citycraft.services.fire.missing": "No firefighters: %s",
+  "citycraft.services.fire.all": "They reach everything",
+  "citycraft.build.fire_station": "Fire station",
+  "citycraft.build.fire_station.desc": "Two engines for the neighbourhoods around.",
+  "citycraft.build.fire_headquarters": "Fire headquarters",
+  "citycraft.build.fire_headquarters.desc": "Reaches half the city. Needs power and water.",
+  "citycraft.building.no_fire": "No firefighters nearby",
+  "citycraft.building.fire": "It is on fire!",
+  "citycraft.warning.fire": "Buildings on fire: %s (click to see)",
+  "citycraft.view.fire": "Firefighters"
 }

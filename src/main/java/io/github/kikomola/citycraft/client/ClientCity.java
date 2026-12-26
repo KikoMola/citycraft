@@ -121,7 +121,7 @@ public final class ClientCity {
                         || now.pipes().size() < before.pipes().size());
             }
         } else if (message instanceof Payloads.SlowChange change && current != null) {
-            current.city = current.city.withFill(change.fill()).withStudies(change.studies());
+            current.city = current.city.withFill(change.fill()).withStudies(change.studies()).withFires(change.fires());
             current.look();
         } else if (message instanceof Payloads.StationChange change && current != null) {
             boolean less = change.stations().size() < current.city.stations().size();

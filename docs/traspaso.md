@@ -81,7 +81,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 
 1. **Niveles de edificios.** Hecho. Tres por zona, que suben con el valor del suelo y los estudios.
 2. **Más variedad.** Hecho. Dos o tres edificios distintos por zona y nivel.
-3. **Incendios y bomberos.** Parque pequeño y central; sin ellos, el fuego puede pasar al edificio de al lado. Pocos
+3. **Incendios y bomberos.** Hecho. Parque pequeño y central; sin ellos, el fuego puede pasar al edificio de al lado. Pocos
    incendios, y nunca en pueblos de menos de 200 vecinos.
 4. **Parques y ocio.** Parque infantil, parque grande y campo de deportes.
 5. **Noche, sol y sombras**, con lo que pidió el dueño:
@@ -237,6 +237,8 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 - Las tiendas y las fábricas suben si hay gente para sus empleos, aunque la demanda esté a cero: tiran de la ciudad.
 - Nada sube si no sobran luz y agua: mejorar no puede dejar a nadie sin servicio.
 - **La forma** de cada edificio (`Building.design`) sale de su posición y no se guarda. Están en `world/ZonePainter`.
+- **Los incendios** (`core/Fires`) van en `City.fires`. Las llamas las dibuja `client/UtilityScenery` por fuera de las
+  fachadas: las partículas sueltas no se ven de lejos.
 - **La luz de las torres** (`CityWorks.dress`): el servidor solo manda la del terreno virgen. Por encima hay que rellenarla
   de cielo, o lo alto sale negro.
 

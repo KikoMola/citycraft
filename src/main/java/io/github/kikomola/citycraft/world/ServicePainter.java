@@ -38,6 +38,8 @@ public final class ServicePainter extends Lot {
             case PRIMARY_SCHOOL -> painter.primary();
             case SECONDARY_SCHOOL -> painter.secondary();
             case UNIVERSITY -> painter.university();
+            case FIRE_STATION -> painter.fireStation();
+            case FIRE_HEADQUARTERS -> painter.fireHeadquarters();
             default -> throw new IllegalArgumentException(building.kind().id());
         }
     }
@@ -565,6 +567,54 @@ public final class ServicePainter extends Lot {
                 box(u0 + step, y + step, v0, u1 - step, y + step, v1, Blocks.RED_TERRACOTTA);
             }
         }
+    }
+
+    /** Cocheras de puertas blancas y la torre de las mangueras. Mide 16 por 16. */
+    private void fireStation() {
+        box(0, -1, 0, 15, -1, 15, Blocks.SMOOTH_STONE);
+        box(1, -1, 0, 10, -1, 3, Blocks.GRAY_CONCRETE);
+        walls(1, 0, 4, 14, 6, 12, Blocks.BRICKS, 7, 3);
+        for (int gate : new int[] {2, 7}) {
+            box(gate - 1, 0, 4, gate + 4, 4, 4, Blocks.SMOOTH_SANDSTONE);
+            box(gate, 0, 4, gate + 3, 3, 4, Blocks.WHITE_CONCRETE);
+            box(gate, 2, 4, gate + 3, 2, 4, Blocks.LIGHT_BLUE_STAINED_GLASS);
+        }
+        box(13, 0, 4, 13, 1, 4, Blocks.DARK_OAK_PLANKS);
+        box(1, 7, 4, 14, 7, 12, Blocks.RED_CONCRETE);
+        box(2, 7, 5, 13, 7, 11, Blocks.LIGHT_GRAY_CONCRETE);
+        walls(11, 7, 9, 14, 13, 12, Blocks.BRICKS, 4, 2);
+        box(11, 14, 9, 14, 14, 12, Blocks.RED_CONCRETE);
+        flag(12, 1, 8);
+        box(1, -1, 14, 14, -1, 15, Blocks.GRASS_BLOCK);
+        tree(4, 14, 3);
+    }
+
+    /** Cuatro cocheras, oficinas encima, una torre alta y el patio de practicas. Mide 24 por 24. */
+    private void fireHeadquarters() {
+        box(0, -1, 0, 23, -1, 23, Blocks.SMOOTH_STONE);
+        box(1, -1, 0, 18, -1, 4, Blocks.GRAY_CONCRETE);
+        walls(1, 0, 5, 22, 8, 15, Blocks.BRICKS, 5, 2);
+        for (int i = 0; i < 4; i++) {
+            int gate = 2 + i * 4;
+            box(gate, 0, 5, gate + 2, 3, 5, Blocks.WHITE_CONCRETE);
+            box(gate, 2, 5, gate + 2, 2, 5, Blocks.LIGHT_BLUE_STAINED_GLASS);
+            box(gate + 3, 0, 5, gate + 3, 4, 5, Blocks.SMOOTH_SANDSTONE);
+        }
+        box(1, 4, 5, 22, 4, 5, Blocks.RED_CONCRETE);
+        box(19, 0, 5, 20, 2, 5, Blocks.LIGHT_GRAY_STAINED_GLASS);
+        box(1, 9, 5, 22, 9, 15, Blocks.LIGHT_GRAY_CONCRETE);
+        rim(1, 10, 5, 22, 15, Blocks.RED_CONCRETE);
+        walls(17, 9, 10, 21, 22, 14, Blocks.BRICKS, 4, 2);
+        box(16, 23, 9, 22, 23, 15, Blocks.RED_CONCRETE);
+        box(19, 24, 12, 19, 28, 12, Blocks.IRON_BLOCK);
+        // El patio: una torre quemada para practicar y conos
+        box(1, -1, 17, 22, -1, 22, Blocks.GRAY_CONCRETE);
+        walls(3, 0, 18, 6, 7, 21, Blocks.STONE_BRICKS, 4, 1);
+        box(3, 8, 18, 6, 8, 21, Blocks.COAL_BLOCK);
+        for (int u = 10; u <= 20; u += 3) {
+            set(u, 0, 20, Blocks.ORANGE_CONCRETE);
+        }
+        flag(21, 1, 9);
     }
 
     private void wall(int u, int v) {
