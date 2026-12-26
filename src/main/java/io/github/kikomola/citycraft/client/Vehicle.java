@@ -164,6 +164,38 @@ enum Vehicle {
         }
     }
 
+    /**
+     * Un semaforo, mirando a quien llega. Lleva las luces tambien por detras, para que se vean desde cualquier lado.
+     *
+     * @param way   hacia donde va quien lo mira
+     * @param light la encendida: 0, verde; 1, ambar; 2, roja
+     */
+    static void trafficLight(VertexConsumer out, Vec3 at, Vec3 way, int light) {
+        Box box = new Box(out, at, way, 0);
+        box.of(-0.1, 0.1, 0.1, 0, 3.1, 0x4A4F57);
+        box.of(-0.3, 0.3, 0.45, 3.1, 5.4, 0x23272D);
+        for (int lamp = 0; lamp < 3; lamp++) {
+            trafficLamp(out, at, way, lamp, lamp == light ? LAMPS[lamp] : MapColors.scale(LAMPS[lamp], 0.25));
+        }
+    }
+
+    private static final int[] LAMPS = {0x4CF07A, 0xFFC832, 0xFF3A2A};
+
+    /** Solo la luz encendida, para verla de noche. */
+    static void trafficLamp(VertexConsumer out, Vec3 at, Vec3 way, int light) {
+        trafficLamp(out, at, way, light, LAMPS[light]);
+    }
+
+    private static void trafficLamp(VertexConsumer out, Vec3 at, Vec3 way, int lamp, int color) {
+        double low = 3.2 + lamp * 0.72;
+        for (int face = -1; face <= 1; face += 2) {
+            for (double[] corner : new double[][] {{-0.32, 0}, {0.32, 0}, {0.32, 0.62}, {-0.32, 0.62}}) {
+                out.addVertex((float) (at.x + way.x * face * 0.33 - way.z * corner[0]), (float) (at.y + low + corner[1]), (float) (at.z + way.z * face * 0.33 + way.x * corner[0]))
+                        .setColor(0xFF000000 | color);
+            }
+        }
+    }
+
     /** Un anden con su marquesina. @param half medio largo; @param end si es un final de linea */
     static void platform(VertexConsumer out, Vec3 at, Vec3 way, double half, boolean end) {
         Box box = new Box(out, at, way, 0);

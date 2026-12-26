@@ -427,5 +427,14 @@
   "citycraft.district.clean": "Industria limpia",
   "citycraft.district.clean.desc": "Las fábricas ensucian la mitad y pagan un %s %% menos",
   "citycraft.district.care": "Barrio cuidado",
-  "citycraft.district.care.desc": "Sube el valor del suelo. Cuesta %s al día por edificio"
+  "citycraft.district.care.desc": "Sube el valor del suelo. Cuesta %s al día por edificio",
+  "citycraft.road.roundabout_flowers": "Rotonda con flores",
+  "citycraft.road.roundabout_flowers.desc": "Pequeña, de un carril",
+  "citycraft.road.roundabout_obelisk": "Rotonda con obelisco",
+  "citycraft.road.roundabout_obelisk.desc": "Pequeña, de un carril",
+  "citycraft.road.roundabout_fountain": "Rotonda con fuente",
+  "citycraft.road.roundabout_fountain.desc": "Grande, de dos carriles",
+  "citycraft.road.roundabout_trees": "Rotonda con arboleda",
+  "citycraft.road.roundabout_trees.desc": "Grande, de dos carriles",
+  "citycraft.roundabouts": "Rotondas"
 }

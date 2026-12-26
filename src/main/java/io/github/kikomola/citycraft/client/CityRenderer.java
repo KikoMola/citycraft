@@ -19,6 +19,8 @@ import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.Roundabout;
+import io.github.kikomola.citycraft.core.RoundaboutDraft;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Trams;
 import net.minecraft.client.Minecraft;
@@ -84,7 +86,12 @@ final class CityRenderer {
             Road road = tool.target();
             if (road != null) {
                 int color = City.canDemolish(road) ? 0xA0000000 | BAD : 0x60808080;
-                ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
+                Roundabout ring = city.city().roads().roundabout(road);
+                if (ring != null) {
+                    circle(ribbon, ring, color);
+                } else {
+                    ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
+                }
             }
         } else if (city.tool() == Tool.POWER || city.tool() == Tool.WATER) {
             utility(ribbon, city);
@@ -103,6 +110,10 @@ final class CityRenderer {
             zones.chosen().forEach(cell -> ribbon.cell(Road.nodeX(cell), Road.nodeZ(cell), color));
         } else if (tool.hover() >= 0) {
             grid(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()));
+            RoundaboutDraft ring = tool.ringDraft();
+            if (ring != null) {
+                circle(ribbon, ring.roundabout(), 0x90000000 | (ring.problem() == null ? GOOD : BAD));
+            }
             RoadDraft draft = tool.draft();
             if (draft != null) {
                 draft(ribbon, draft, tool.type());
@@ -232,6 +243,19 @@ final class CityRenderer {
                         ribbon.line(Grid.center(Road.nodeX(line.nodes().get(i - 1))), Grid.center(Road.nodeZ(line.nodes().get(i - 1))), x, z, 0.35, color);
                     }
                 }
+            }
+        }
+    }
+
+    /** La calzada de una rotonda, y su borde. */
+    private static void circle(Ribbon ribbon, Roundabout ring, int color) {
+        int parts = 48;
+        for (int i = 0; i < parts; i++) {
+            double from = 2 * Math.PI * i / parts;
+            double to = 2 * Math.PI * (i + 1) / parts;
+            for (double[] band : new double[][] {{ring.radius(), (ring.outer() - ring.inner()) / 2}, {ring.edge() - 0.4, 0.4}}) {
+                ribbon.line(ring.centerX() + Math.cos(from) * band[0], ring.centerZ() + Math.sin(from) * band[0],
+                        ring.centerX() + Math.cos(to) * band[0], ring.centerZ() + Math.sin(to) * band[0], band[1], color);
             }
         }
     }

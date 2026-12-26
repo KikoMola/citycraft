@@ -83,5 +83,10 @@
   de vecinos que tenía cada edificio. Se ven con la tecla O o al hacer clic en los vecinos.
 - Barrios: hasta ocho, pintados sobre el mapa, con su nombre y sus normas. Sin torres, impuestos bajos o altos, industria
   limpia y barrio cuidado.
+- Cuatro rotondas prefabricadas, dos pequeñas y dos grandes de dos carriles: con flores, con obelisco, con fuente y con
+  arboleda. Se colocan con un clic, en el campo o encima de un cruce, y los coches ceden el paso al entrar.
+- Semáforos en los cruces de las avenidas. Salen solos, y pasa por ellos algo menos de tráfico que por una rotonda.
+- Los avisos de arriba ya no se meten debajo de los botones.
+- Demoler una carretera ya no puede cerrar el juego.
 - Al cambiar el tamaño de la ventana, los botones de las líneas y de los impuestos siguen funcionando.
 - Logo del mod.

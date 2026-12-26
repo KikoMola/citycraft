@@ -84,7 +84,7 @@ public record LineDraft(List<Integer> nodes, List<Span> spans, long cost, @Nulla
         }
         double x = Grid.center(Road.nodeX(node));
         double z = Grid.center(Road.nodeZ(node));
-        return !terrain.isWater((int) x, (int) z) && city.roads().roadAt(x, z) == null;
+        return !terrain.isWater((int) x, (int) z) && city.roads().roadAt(x, z) == null && city.roads().roundaboutAt(x, z, 1) == null;
     }
 
     /** La celda mas lejana de la recta en la que se puede poner el siguiente poste, o -1. */

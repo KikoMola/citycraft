@@ -20,6 +20,8 @@ public final class Landscape {
     private static final double TREE_ROOM = 3;
     /** Lo mas lejos del eje que cambia algo. */
     public static final int REACH = 12 + BANK;
+    /** Lo mismo desde un tramo de una rotonda, que llega hasta el centro. */
+    private static final int RING_REACH = 30;
     /** Hasta donde se abre la mediana en un cruce. */
     private static final double OPENING = 9;
     private static final int REGION = 16;
@@ -152,7 +154,7 @@ public final class Landscape {
     /** Los cuadros de 16 bloques, que son los chunks, en los que un tramo puede cambiar algo. */
     public static Set<Long> regions(Road road) {
         return regions(Math.min(road.worldX(0), road.worldX(1)), Math.min(road.worldZ(0), road.worldZ(1)),
-                Math.max(road.worldX(0), road.worldX(1)), Math.max(road.worldZ(0), road.worldZ(1)), REACH);
+                Math.max(road.worldX(0), road.worldX(1)), Math.max(road.worldZ(0), road.worldZ(1)), road.type().ring > 0 ? RING_REACH : REACH);
     }
 
     public static Set<Long> regions(Building building) {
@@ -257,6 +259,38 @@ public final class Landscape {
         return new Column(bridge ? virgin : top, mix.paving, mix.deck(), bridge, bridge && mix.outside > -1, null);
     }
 
+    /** La rotonda que cambia algo en un punto. */
+    @Nullable
+    private Roundabout ringNear(double px, double pz) {
+        return network.roundabouts().isEmpty() ? null : network.roundaboutAt(px, pz, BANK);
+    }
+
+    /** La altura del anillo donde mas cerca queda de un punto. */
+    private double ringHeight(List<Road> roads, Roundabout ring, double px, double pz) {
+        double least = Double.MAX_VALUE;
+        double height = network.level(ring.nodes().getFirst());
+        for (Road road : roads) {
+            if (road.type() == ring.type()) {
+                double t = road.nearest(px, pz);
+                double away = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
+                if (away < least) {
+                    least = away;
+                    height = network.height(road, t);
+                }
+            }
+        }
+        // Hacia el centro se va igualando, para que la isla no tenga pliegues.
+        double middle = ring.nodes().stream().mapToInt(network::level).average().orElse(height);
+        double near = Math.clamp((ring.inner() - ring.distance(px, pz)) / 6, 0, 1);
+        return height + (middle - height) * near;
+    }
+
+    /** Las rotondas que tocan un chunk. */
+    public List<Roundabout> roundaboutsNear(int chunkX, int chunkZ) {
+        return network.roundabouts().stream().filter(ring -> Math.abs(ring.centerX() - chunkX * REGION - REGION / 2.0) < ring.edge() + REGION
+                && Math.abs(ring.centerZ() - chunkZ * REGION - REGION / 2.0) < ring.edge() + REGION).toList();
+    }
+
     /** Lo que hacen entre todas las carreteras cercanas a un punto. */
     private final class Mix {
         @Nullable
@@ -273,7 +307,12 @@ public final class Landscape {
             Road owner = null;
             double nearest = Double.MAX_VALUE;
             Road above = null;
+            Roundabout ring = over ? null : ringNear(px, pz);
+            double fromCenter = ring == null ? 0 : ring.distance(px, pz);
             for (Road road : roads) {
+                if (road.type().ring > 0) {
+                    continue;
+                }
                 above = road.isOver() ? road : above;
                 double t = road.nearest(px, pz);
                 double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
@@ -291,10 +330,19 @@ public final class Landscape {
                 }
             }
             paving = main == Paving.MEDIAN ? main : paving;
+            if (ring != null) {
+                // Una rotonda manda sobre las calles que llegan a ella, menos en la acera, que la cortan.
+                Paving round = fromCenter < ring.inner() - 1 ? Paving.VERGE : fromCenter < ring.inner() ? Paving.SIDEWALK : fromCenter < ring.outer() ? Paving.ASPHALT
+                        : fromCenter < ring.edge() ? Paving.SIDEWALK : null;
+                if (fromCenter < ring.outer() || round != null && (paving == null || paving == Paving.MEDIAN || round.compareTo(paving) < 0)) {
+                    paving = round;
+                }
+                add(Math.abs(fromCenter - ring.radius()), fromCenter - ring.edge(), ringHeight(roads, ring, px, pz));
+            }
             for (Road road : roads) {
                 double t = road.nearest(px, pz);
                 double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
-                if (distance > road.type().half + BANK) {
+                if (road.type().ring > 0 || distance > road.type().half + BANK) {
                     continue;
                 }
                 if (road.isOver() == over) {
@@ -400,6 +448,9 @@ public final class Landscape {
                 return null;
             }
         }
+        if (network.roundaboutAt(tree.x() + 0.5, tree.z() + 0.5, TREE_ROOM) != null) {
+            return null;
+        }
         for (Road road : near(tree.x(), tree.z())) {
             if (road.distance(tree.x() + 0.5, tree.z() + 0.5) < road.type().half + TREE_ROOM) {
                 return null;
@@ -410,7 +461,7 @@ public final class Landscape {
 
     /** Los arboles que se plantan donde queda hierba a los lados, uno por tramo a cada lado. */
     public List<Terrain.Tree> plantedBy(Road road) {
-        if (road.isOver() || road.type().half - road.type().sidewalk < 2 || (road.x() + road.z()) % 2 == 0) {
+        if (road.isOver() || road.type().ring > 0 || road.type().half - road.type().sidewalk < 2 || (road.x() + road.z()) % 2 == 0) {
             return List.of();
         }
         double dx = (road.worldX(1) - road.worldX(0)) / road.length();
@@ -471,6 +522,12 @@ public final class Landscape {
         double side = (road.type().sidewalk - 0.5) * (Math.floorDiv(turn, 2) % 2 == 0 ? 1 : -1);
         int x = (int) Math.floor(road.worldX(0.5) - dz * side);
         int z = (int) Math.floor(road.worldZ(0.5) + dx * side);
+        Roundabout ring = network.roundabout(road);
+        if (ring != null) {
+            double away = (ring.edge() - 0.8) / ring.distance(road.worldX(0.5), road.worldZ(0.5));
+            x = (int) Math.floor(ring.centerX() + (road.worldX(0.5) - ring.centerX()) * away);
+            z = (int) Math.floor(ring.centerZ() + (road.worldZ(0.5) - ring.centerZ()) * away);
+        }
         Column column = column(x, z);
         return column.paving() != Paving.SIDEWALK || column.edge() ? null : new Lamp(x, z, power.served().contains(road.start()));
     }

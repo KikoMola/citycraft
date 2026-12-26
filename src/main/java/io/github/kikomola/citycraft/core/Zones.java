@@ -59,7 +59,7 @@ public final class Zones {
     static List<Front> fronts(RoadNetwork network) {
         Set<Front> fronts = new HashSet<>();
         for (Road road : network.roads()) {
-            if (!road.type().street || road.isDiagonal() || road.isOver()) {
+            if (!road.type().street || road.type().ring > 0 || road.isDiagonal() || road.isOver()) {
                 continue;
             }
             // Una carretera de este a oeste tiene frentes al norte y al sur, y al reves.
@@ -100,6 +100,9 @@ public final class Zones {
 
     /** Si una carretera se mete en una celda. */
     static boolean isPaved(RoadNetwork network, int x, int z) {
+        if (network.roundaboutAt(Grid.center(x), Grid.center(z), Grid.CELL / 2.0 - 0.5) != null) {
+            return true;
+        }
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 for (Road road : network.around(Road.node(x + dx, z + dz))) {

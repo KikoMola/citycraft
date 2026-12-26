@@ -93,6 +93,10 @@ public final class GameEvents {
         change(context, game -> game.build(message.order()));
     }
 
+    public static void handleRoundabout(Payloads.PlaceRoundabout message, IPayloadContext context) {
+        change(context, game -> game.roundabout(message.kind(), message.x(), message.z()));
+    }
+
     public static void handleDemolish(Payloads.Demolish message, IPayloadContext context) {
         change(context, game -> game.demolish(message.road()));
     }

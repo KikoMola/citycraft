@@ -1,9 +1,12 @@
 package io.github.kikomola.citycraft.world;
 
+import javax.annotation.Nullable;
+
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.Roundabout;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
@@ -165,6 +168,70 @@ public final class WorksPainter {
                             canvas.leaf(x + cx + dx, y + dy, z + cz + dz, Blocks.OAK_LEAVES);
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /** Lo que lleva una rotonda en medio, menos los arboles. */
+    void island(Canvas canvas, Roundabout ring) {
+        int cx = (int) ring.centerX();
+        int cz = (int) ring.centerZ();
+        int y = landscape.column(cx, cz).deck() / 2;
+        // El centro cae entre cuatro bloques.
+        double x = ring.centerX() - 0.5;
+        double z = ring.centerZ() - 0.5;
+        switch (ring.type()) {
+            case ROUNDABOUT_FLOWERS -> {
+                hedge(canvas, x, y, z, 11.4, 1);
+                ring(canvas, x, y, z, 9.4, 1.5, Blocks.DANDELION);
+                petals(canvas, x, y, z, 7.6, 2.4, Blocks.CHERRY_LEAVES);
+                ring(canvas, x, y, z, 4.6, 1.6, Blocks.WHITE_TULIP);
+                box(canvas, cx - 1, y, cz - 1, cx, y + 4, cz, Blocks.CHERRY_LOG);
+                for (int dy = 3; dy <= 6; dy++) {
+                    petals(canvas, x, y + dy, z, dy == 3 || dy == 6 ? 2.4 : 3.6, 4, Blocks.CHERRY_LEAVES);
+                }
+            }
+            case ROUNDABOUT_OBELISK -> {
+                hedge(canvas, x, y, z, 11.4, 1);
+                disc(canvas, x, y - 1, z, 7.4, Blocks.POLISHED_DIORITE);
+                ring(canvas, x, y - 1, z, 7.4, 1.2, Blocks.POLISHED_ANDESITE);
+                box(canvas, cx - 3, y, cz - 3, cx + 2, y, cz + 2, Blocks.SMOOTH_QUARTZ);
+                box(canvas, cx - 2, y + 1, cz - 2, cx + 1, y + 1, cz + 1, Blocks.SMOOTH_QUARTZ);
+                box(canvas, cx - 1, y + 2, cz - 1, cx, y + 14, cz, Blocks.QUARTZ_BLOCK);
+                box(canvas, cx - 1, y + 15, cz - 1, cx, y + 15, cz, Blocks.GOLD_BLOCK);
+            }
+            case ROUNDABOUT_FOUNTAIN -> {
+                hedge(canvas, x, y, z, 18.4, 1);
+                disc(canvas, x, y - 1, z, 13.4, Blocks.POLISHED_DIORITE);
+                ring(canvas, x, y - 1, z, 13.4, 1.2, Blocks.POLISHED_ANDESITE);
+                disc(canvas, x, y - 1, z, 9, Blocks.PRISMARINE_BRICKS);
+                disc(canvas, x, y, z, 8.6, Blocks.WATER);
+                ring(canvas, x, y, z, 9.4, 1.1, Blocks.STONE_BRICKS);
+                disc(canvas, x, y, z, 3.6, Blocks.SMOOTH_QUARTZ);
+                disc(canvas, x, y + 1, z, 2.6, Blocks.SMOOTH_QUARTZ);
+                box(canvas, cx - 1, y + 2, cz - 1, cx, y + 4, cz, Blocks.QUARTZ_BLOCK);
+                disc(canvas, x, y + 5, z, 2.6, Blocks.SMOOTH_QUARTZ);
+                disc(canvas, x, y + 6, z, 1.6, Blocks.WATER);
+                ring(canvas, x, y + 6, z, 2.6, 1.1, Blocks.QUARTZ_BLOCK);
+                box(canvas, cx - 1, y + 7, cz - 1, cx, y + 8, cz, Blocks.WATER);
+            }
+            default -> hedge(canvas, x, y, z, 18.4, 1);
+        }
+    }
+
+    /** Un seto en circulo. */
+    private static void hedge(Canvas canvas, double centerX, int y, double centerZ, double radius, double thickness) {
+        petals(canvas, centerX, y, centerZ, radius, thickness, null);
+    }
+
+    /** Hojas en circulo. @param leaves {@code null} para un seto con alguna flor */
+    private static void petals(Canvas canvas, double centerX, int y, double centerZ, double radius, double thickness, @Nullable Block leaves) {
+        for (int x = (int) Math.floor(centerX - radius); x <= centerX + radius; x++) {
+            for (int z = (int) Math.floor(centerZ - radius); z <= centerZ + radius; z++) {
+                double distance = Math.hypot(x - centerX, z - centerZ);
+                if (distance <= radius && distance > radius - thickness) {
+                    canvas.leaf(x, y, z, leaves != null ? leaves : Math.floorMod(x * 7 + z * 3, 5) == 0 ? Blocks.FLOWERING_AZALEA_LEAVES : Blocks.AZALEA_LEAVES);
                 }
             }
         }

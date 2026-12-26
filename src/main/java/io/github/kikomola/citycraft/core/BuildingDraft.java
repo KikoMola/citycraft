@@ -49,7 +49,10 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         for (Road other : city.roads().roads()) {
             double gap = gap(building, other) - other.type().half;
             occupied |= gap < -0.5;
-            road |= other.type().street && faces(building, other);
+            road |= other.type().street && other.type().ring == 0 && faces(building, other);
+        }
+        for (Roundabout ring : city.roads().roundabouts()) {
+            occupied |= building.distance(ring.centerX(), ring.centerZ()) < ring.edge();
         }
         return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > UNEVEN ? Problem.UNEVEN
                 : kind.site == BuildingKind.Site.STREET && !road ? Problem.NO_ROAD
@@ -77,7 +80,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
     private static int ahead(RoadNetwork network, Building building) {
         int count = 0;
         for (Road road : network.roads()) {
-            if (!road.type().street || road.isOver() || !faces(building, road)) {
+            if (!road.type().street || road.type().ring > 0 || road.isOver() || !faces(building, road)) {
                 continue;
             }
             double x = road.worldX(0.5) / Grid.CELL;

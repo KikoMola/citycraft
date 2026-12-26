@@ -18,6 +18,7 @@ public final class RoadNetwork {
     /** El bloque de calzada mas alto en el centro de cada celda con carretera. */
     private final Map<Integer, Integer> levels;
     private final Map<Integer, List<Road>> byNode = new HashMap<>();
+    private final List<Roundabout> roundabouts = new ArrayList<>();
 
     private RoadNetwork(Map<Integer, Road> roads, Map<Integer, Integer> levels) {
         this.roads = roads;
@@ -29,6 +30,15 @@ public final class RoadNetwork {
         levels.keySet().retainAll(byNode.keySet());
         if (!levels.keySet().equals(byNode.keySet())) {
             throw new IllegalArgumentException("Hay carreteras sin altura");
+        }
+        for (Road road : roads.values()) {
+            // El anillo se reconoce por sus dos tramos de mas al norte, que van hacia el oeste.
+            if (road.type().ring > 0 && road.direction() == 0 && road.reversed()) {
+                Road after = roads.get(Road.between(road.endX(), road.endZ(), road.endX() + 1, road.endZ(), road.type()).key());
+                if (after != null && after.type() == road.type()) {
+                    roundabouts.add(new Roundabout(road.endX(), road.endZ() + road.type().ring, road.type()));
+                }
+            }
         }
     }
 
@@ -57,6 +67,33 @@ public final class RoadNetwork {
     @Nullable
     public Road road(int key) {
         return roads.get(key);
+    }
+
+    public List<Roundabout> roundabouts() {
+        return roundabouts;
+    }
+
+    /** La rotonda de la que es un tramo, o {@code null}. */
+    @Nullable
+    public Roundabout roundabout(Road road) {
+        return road.type().ring == 0 ? null : roundabouts.stream().filter(ring -> ring.type() == road.type() && ring.distance(road.worldX(0.5), road.worldZ(0.5)) < ring.outer()).findFirst().orElse(null);
+    }
+
+    /** La rotonda que ocupa un punto, o {@code null}. @param margin lo que se aparta de ella, en bloques */
+    @Nullable
+    public Roundabout roundaboutAt(double worldX, double worldZ, double margin) {
+        for (Roundabout ring : roundabouts) {
+            if (ring.distance(worldX, worldZ) < ring.edge() + margin) {
+                return ring;
+            }
+        }
+        return null;
+    }
+
+    /** Si en un cruce hay semaforos: donde a una avenida se le une otra calle. */
+    public boolean hasLights(int node) {
+        List<Road> here = at(node);
+        return here.size() > 2 && here.stream().allMatch(road -> road.type().street && road.type().ring == 0) && here.stream().anyMatch(road -> road.type().base == RoadType.AVENUE);
     }
 
     /** Los tramos que salen de una celda. */
@@ -139,6 +176,10 @@ public final class RoadNetwork {
 
     /** La celda a la que engancha un trazado: el eje de la carretera sobre la que esta el raton, o la propia celda. */
     public int snap(double worldX, double worldZ) {
+        Roundabout ring = roundaboutAt(worldX, worldZ, 0);
+        if (ring != null) {
+            return ring.port(worldX, worldZ);
+        }
         int cell = Road.node(Grid.cell(worldX), Grid.cell(worldZ));
         Road road = hasNode(cell) ? null : roadAt(worldX, worldZ);
         return road == null ? cell : (road.nearest(worldX, worldZ) < 0.5 ? road.start() : road.end()) & ~Road.UP;
