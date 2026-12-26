@@ -135,7 +135,7 @@
   "citycraft.zone.com_low": "Low-density shops",
   "citycraft.zone.com_low.desc": "Corner shops. They need residents",
   "citycraft.zone.com_high": "High-density shops",
-  "citycraft.zone.com_high.desc": "Towers with shops and offices",
+  "citycraft.zone.com_high.desc": "Department stores and shopping towers",
   "citycraft.zone.industry": "Industry",
   "citycraft.zone.industry.desc": "Plants. They bring the first jobs",
   "citycraft.zone.none": "Remove zone",
@@ -516,5 +516,9 @@
   "citycraft.build.colossus": "Colossus",
   "citycraft.build.colossus.desc": "To whoever built the metropolis.",
   "citycraft.services.sport": "Sport",
-  "citycraft.services.monuments": "Monuments"
+  "citycraft.services.monuments": "Monuments",
+  "citycraft.zone.offices": "Offices",
+  "citycraft.zone.offices.desc": "From one floor to skyscrapers, in five levels",
+  "citycraft.demand.offices": "Offices",
+  "citycraft.build.office": "Offices"
 }

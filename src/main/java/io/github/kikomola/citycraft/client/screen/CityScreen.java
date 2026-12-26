@@ -86,7 +86,7 @@ public class CityScreen extends Screen {
     private static final int ZONE = 26;
     private static final int LINE = 21;
     private static final int UTILITY_PANEL = 70;
-    private static final int UTILITY_PANEL_WIDTH = 300;
+    private static final int UTILITY_PANEL_WIDTH = 348;
     private static final int TAB = 20;
     private static final int SWATCH = 18;
     private static final int NAME_WIDTH = 150;
@@ -100,6 +100,7 @@ public class CityScreen extends Screen {
     private static final int SOUND_HEIGHT = 36;
     private static final int BUDGET_WIDTH = 210;
     private static final int BUDGET_HEIGHT = 194;
+    private static final int TAX_ROW = 14;
     private static final int BUDGET_Y = 26;
     private static final int GOALS_WIDTH = 210;
     private static final int GOALS_HEIGHT = 178;
@@ -125,14 +126,14 @@ public class CityScreen extends Screen {
             Tool.WATER, new ItemStack(Items.WATER_BUCKET),
             Tool.BULLDOZE, new ItemStack(Items.IRON_PICKAXE)));
 
-    private static final Map<Zone, Integer> ZONE_COLORS = Map.of(Zone.RES_LOW, 0xFF7ED957, Zone.RES_HIGH, 0xFF3FBF55, Zone.COM_LOW, 0xFF63C5F2,
+    private static final Map<Zone, Integer> ZONE_COLORS = new EnumMap<>(Map.of(Zone.RES_LOW, 0xFF7ED957, Zone.RES_HIGH, 0xFF3FBF55, Zone.COM_LOW, 0xFF63C5F2,
             Zone.COM_HIGH, 0xFF4C8DF5, Zone.INDUSTRY, 0xFFF2C230, Zone.LEISURE_LOW, 0xFFFF8AC4, Zone.LEISURE_HIGH, 0xFFE8509E, Zone.CULTURE_LOW, 0xFFC3A6FF,
-            Zone.CULTURE_HIGH, 0xFF9A6BF0);
+            Zone.CULTURE_HIGH, 0xFF9A6BF0, Zone.OFFICES, 0xFF35D9C4));
     private static final Map<Zone.Group, Integer> GROUP_COLORS = Map.of(Zone.Group.HOMES, 0xFF7ED957, Zone.Group.SHOPS, 0xFF63C5F2,
-            Zone.Group.LEISURE, 0xFFFF6FB5, Zone.Group.CULTURE, 0xFFB08CFF, Zone.Group.INDUSTRY, 0xFFF2C230);
+            Zone.Group.LEISURE, 0xFFFF6FB5, Zone.Group.CULTURE, 0xFFB08CFF, Zone.Group.INDUSTRY, 0xFFF2C230, Zone.Group.OFFICES, 0xFF35D9C4);
     /** Las barras de demanda de abajo. */
     private static final int METER = 14;
-    private static final int METERS_WIDTH = 34;
+    private static final int METERS_WIDTH = 41;
 
     private final Map<Speed, UiButton> speeds = new EnumMap<>(Speed.class);
     private final Map<Tool, UiButton> tools = new EnumMap<>(Tool.class);
@@ -382,10 +383,10 @@ public class CityScreen extends Screen {
     private void budgetButtons() {
         int x = budgetX();
         for (Zone.Group group : Zone.Group.TAXED) {
-            int y = BUDGET_Y + 20 + group.ordinal() * 16;
+            int y = BUDGET_Y + 20 + Zone.Group.TAXED.indexOf(group) * TAX_ROW;
             for (int step = -1; step <= 1; step += 2) {
                 int change = step;
-                UiButton button = UiButton.icon(x + (step < 0 ? 84 : 128), y, 14, 14, Component.translatable(step < 0 ? "citycraft.budget.lower" : "citycraft.budget.raise"),
+                UiButton button = UiButton.icon(x + (step < 0 ? 84 : 128), y, 14, TAX_ROW - 1, Component.translatable(step < 0 ? "citycraft.budget.lower" : "citycraft.budget.raise"),
                         UiButton.glyph(step < 0 ? Ui.MINUS : Ui.PLUS), () -> PacketDistributor.sendToServer(
                                 new Payloads.SetTax(group, ClientCity.current().city().budget().tax(group) + change)));
                 button.setTooltip(Tooltip.create(button.getMessage()));
@@ -653,6 +654,7 @@ public class CityScreen extends Screen {
             case COM_LOW -> Ui.SHOP;
             case COM_HIGH -> Ui.OFFICES;
             case INDUSTRY -> Ui.FACTORY;
+            case OFFICES -> Ui.BRIEFCASE;
             case LEISURE_LOW -> Ui.GLASS;
             case LEISURE_HIGH -> Ui.WHEEL;
             case CULTURE_LOW -> Ui.PAINTING;
@@ -1075,11 +1077,11 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable(key + ".desc"), x + 8, y + 17, Ui.MUTED, false);
         int column = 0;
         for (Zone.Group group : Zone.Group.SHOWN) {
-            int left = x + 8 + column++ * 58;
+            int left = x + 8 + column++ * 56;
             int demand = city.demand().of(group);
             g.drawString(font, Component.translatable(groupKey(group)), left, y + 54, Ui.TEXT, false);
-            g.fill(left, y + 64, left + 52, y + 66, Ui.RAISED);
-            g.fill(left, y + 64, left + 52 * demand / 100, y + 66, GROUP_COLORS.get(group));
+            g.fill(left, y + 64, left + 50, y + 66, Ui.RAISED);
+            g.fill(left, y + 64, left + 50 * demand / 100, y + 66, GROUP_COLORS.get(group));
         }
     }
 
@@ -1108,14 +1110,14 @@ public class CityScreen extends Screen {
         } else {
             if (kind.zone != null) {
                 lines.add(Component.translatable(kind.zone.group == Zone.Group.HOMES ? "citycraft.building.homes" : "citycraft.building.jobs", inspected.room()));
-                lines.add(Component.translatable("citycraft.building.grade", inspected.grade(), Grade.MOST));
+                lines.add(Component.translatable("citycraft.building.grade", inspected.grade(), kind.grades()));
             }
             if (kind.isPlant()) {
                 lines.add(Component.translatable("citycraft.power.output", Ui.number(inspected.power(city.terrain()))));
             }
             if (kind.zone != null) {
                 lines.add(Component.translatable("citycraft.building.value", Math.round(city.land().value(inspected))));
-                if (inspected.grade() < Grade.MOST) {
+                if (inspected.grade() < kind.grades()) {
                     // Solo lo que falta para subir.
                     int value = Grade.value(kind.zone, inspected.grade() + 1);
                     int studies = Grade.studies(kind.zone, inspected.grade() + 1);
@@ -1196,19 +1198,19 @@ public class CityScreen extends Screen {
         Ui.panel(g, x, BUDGET_Y, BUDGET_WIDTH, BUDGET_HEIGHT);
         Ui.heading(g, Component.translatable("citycraft.budget"), x + 8, BUDGET_Y + 7);
         for (Zone.Group group : Zone.Group.TAXED) {
-            int row = BUDGET_Y + 23 + group.ordinal() * 16;
+            int row = BUDGET_Y + 23 + Zone.Group.TAXED.indexOf(group) * TAX_ROW;
             g.drawString(font, Component.translatable(groupKey(group)), x + 8, row, Ui.TEXT, false);
             Component tax = Component.translatable("citycraft.budget.tax", now.tax(group));
             g.drawString(font, tax, x + 113 - font.width(tax) / 2, row, now.tax(group) > 12 ? Ui.BAD : Ui.TEXT, false);
             amount(g, accounts.tax(group), right, row);
         }
-        int row = BUDGET_Y + 74;
+        int row = BUDGET_Y + 80;
         long[] costs = {accounts.power(), accounts.water(), accounts.services(), accounts.roads(), accounts.transport(), accounts.loan(), accounts.interest()};
         String[] names = {"power", "water", "services", "roads", "transport", "loan", "interest"};
         for (int i = 0; i < costs.length; i++) {
             g.drawString(font, Component.translatable("citycraft.budget." + names[i]), x + 8, row, Ui.MUTED, false);
             amount(g, -costs[i], right, row);
-            row += 10;
+            row += 9;
         }
         g.fill(x + 8, row + 1, right, row + 2, Ui.LINE);
         g.drawString(font, Component.translatable("citycraft.budget.total"), x + 8, row + 6, Ui.TEXT, false);

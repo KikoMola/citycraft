@@ -135,7 +135,7 @@
   "citycraft.zone.com_low": "Comercio de baja densidad",
   "citycraft.zone.com_low.desc": "Tiendas de barrio. Piden vecinos",
   "citycraft.zone.com_high": "Comercio de alta densidad",
-  "citycraft.zone.com_high.desc": "Torres con tiendas y oficinas",
+  "citycraft.zone.com_high.desc": "Grandes almacenes y torres comerciales",
   "citycraft.zone.industry": "Industria",
   "citycraft.zone.industry.desc": "Naves. Dan el primer empleo",
   "citycraft.zone.none": "Quitar zona",
@@ -516,5 +516,9 @@
   "citycraft.build.colossus": "Coloso",
   "citycraft.build.colossus.desc": "A quien levantó la metrópolis.",
   "citycraft.services.sport": "Deporte",
-  "citycraft.services.monuments": "Monumentos"
+  "citycraft.services.monuments": "Monumentos",
+  "citycraft.zone.offices": "Oficinas",
+  "citycraft.zone.offices.desc": "De un piso a rascacielos, en cinco niveles",
+  "citycraft.demand.offices": "Oficinas",
+  "citycraft.build.office": "Oficinas"
 }

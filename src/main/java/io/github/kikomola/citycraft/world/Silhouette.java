@@ -34,7 +34,7 @@ public record Silhouette(int x, int z, int width, int depth, int top, int side, 
     /** Las cajas de un edificio. Se guardan: iguales salen muchos. */
     public static List<Silhouette> of(Building building) {
         int look = Math.floorMod(building.x() * 7 + building.z() * 13, 4);
-        int key = (((building.kind().ordinal() * 4 + building.grade()) * 8 + building.design()) * 4 + look) * 4 + building.facing();
+        int key = (((building.kind().ordinal() * 8 + building.grade()) * 8 + building.design()) * 4 + look) * 4 + building.facing();
         return KNOWN.computeIfAbsent(key * 2 + (building.abandoned() ? 1 : 0), fresh -> trace(building));
     }
 

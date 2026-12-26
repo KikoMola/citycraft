@@ -137,6 +137,20 @@ class ZoneTest {
         assertTrue(Demand.of(later).leisure() < before.leisure(), Demand.of(later).toString());
     }
 
+    /** Las oficinas se piden mas cuanto mas se ha estudiado, y le quitan empleos a la industria. Tienen su impuesto. */
+    @Test
+    void officesNeedStudies() {
+        City city = new Simulation(PLAINS).advance(zoned(), 480 * DAY);
+        City before = city.withStudies(0);
+        City after = city.withStudies(City.EDUCATED);
+        assertTrue(Demand.of(before).offices() > 0 && Demand.of(after).offices() > Demand.of(before).offices(), Demand.of(before) + " " + Demand.of(after));
+        assertTrue(Demand.of(before.tax(Zone.Group.OFFICES, Budget.MAX_TAX)).offices() < Demand.of(before).offices());
+        assertEquals(Demand.of(after).shops(), Demand.of(after.tax(Zone.Group.OFFICES, Budget.MAX_TAX)).shops());
+        City later = new Simulation(PLAINS).advance(zoned().paint(PLAINS, Zone.OFFICES, Road.node(X + 14, Z + 10), Road.node(X + 26, Z + 18)), 480 * DAY);
+        assertTrue(later.utilities().buildings().stream().anyMatch(building -> building.kind() == BuildingKind.OFFICE));
+        assertTrue(Accounts.of(later).offices() > 0);
+    }
+
     /** Las partidas de la 0.1 guardaban la zona en tres bits. */
     @Test
     void oldZonesStillLoad() {

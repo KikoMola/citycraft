@@ -16,7 +16,7 @@ class BudgetTest {
     private static City spender(long money, int peak) {
         City city = new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).build(PLAINS, new RoadOrder(RoadType.STREET, 30, 30, 40, 30, false))
                 .place(PLAINS, BuildingKind.COAL, 32, 31);
-        return city.with(0, money, 0, new Budget(9, 9, 9, null, 0, 0, peak, false));
+        return city.with(0, money, 0, new Budget(9, 9, 9, 9, null, 0, 0, peak, false));
     }
 
     private static City later(City city, int days) {
@@ -33,7 +33,7 @@ class BudgetTest {
     @Test
     void turnsAddUpToTheDay() {
         for (int loss : new int[] {0, 1, 29, 31, 1000, 1007}) {
-            Accounts accounts = new Accounts(0, 0, 0, loss, 0, 0, 0, 0, 0, 0);
+            Accounts accounts = new Accounts(0, 0, 0, 0, loss, 0, 0, 0, 0, 0, 0);
             long sum = 0;
             for (int turn = 1; turn <= Calendar.TURNS_PER_DAY; turn++) {
                 sum += accounts.now(turn);

@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
-import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Terrain;
@@ -97,7 +96,7 @@ class DesignTest {
     void everyDesignFitsItsLot() {
         List<String> wrong = new ArrayList<>();
         for (BuildingKind kind : kinds()) {
-            for (int grade = 1; grade <= Grade.MOST; grade++) {
+            for (int grade = 1; grade <= kind.grades(); grade++) {
                 for (Building building : samples(kind, grade, grade % 4, false)) {
                     Paper paper = paint(building);
                     if (paper.outside > 0 || paper.top > TALLEST || paper.blocks.size() < 200) {
@@ -115,7 +114,7 @@ class DesignTest {
         int drawings = 0;
         for (BuildingKind kind : kinds()) {
             Set<Map<Integer, BlockState>> seen = new HashSet<>();
-            for (int grade = 1; grade <= Grade.MOST; grade++) {
+            for (int grade = 1; grade <= kind.grades(); grade++) {
                 Set<Integer> designs = new HashSet<>();
                 for (Building building : samples(kind, grade, 0, false)) {
                     if (designs.add(building.design())) {
@@ -125,8 +124,8 @@ class DesignTest {
                 }
             }
         }
-        // Treinta de cada cosa, y los de la 0.1.
-        assertEquals(4 * 30 + 4 * 9 + 9, drawings);
+        // Treinta de cada cosa, quince fabricas, veinticinco oficinas y los de la 0.1.
+        assertEquals(4 * 30 + 15 + 25 + 5 * 9, drawings);
     }
 
     /** Miren hacia donde miren, tienen los mismos bloques. */
@@ -163,7 +162,7 @@ class DesignTest {
     @Test
     void theyFitInTheWorld() {
         for (BuildingKind kind : kinds()) {
-            for (Building building : samples(kind, 3, 2, true)) {
+            for (Building building : samples(kind, kind.grades(), 2, true)) {
                 assertTrue(paint(building).blocks.size() > 100);
             }
         }

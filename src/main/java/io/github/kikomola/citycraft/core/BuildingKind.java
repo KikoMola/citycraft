@@ -71,7 +71,8 @@ public enum BuildingKind {
     LIGHTHOUSE(2, 2, 9_000, 45, 20, 0, Service.LEISURE, 400, 20, Milestone.BIG_CITY),
     ARCH(3, 2, 14_000, 50, 15, 0, Service.LEISURE, 500, 22, Milestone.BIG_CITY),
     CASTLE(4, 3, 26_000, 110, 20, 4, Service.LEISURE, 1_200, 34, Milestone.CAPITAL),
-    COLOSSUS(3, 3, 60_000, 180, 60, 0, Service.LEISURE, 2_500, 60, Milestone.METROPOLIS);
+    COLOSSUS(3, 3, 60_000, 180, 60, 0, Service.LEISURE, 2_500, 60, Milestone.METROPOLIS),
+    OFFICE(2, 2, Zone.OFFICES, 40, 5, 14);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -155,15 +156,20 @@ public enum BuildingKind {
             case LEISURE_HIGH -> LEISURE_CENTRE;
             case CULTURE_LOW -> GALLERY;
             case CULTURE_HIGH -> CULTURE_CENTRE;
+            case OFFICES -> OFFICE;
         };
+    }
+
+    /** Hasta que nivel llega. */
+    public int grades() {
+        return this == OFFICE ? Grade.HIGHEST : Grade.MOST;
     }
 
     /** Cuantas formas distintas tiene en cada nivel. */
     public int designs() {
         return switch (this) {
-            case HOUSE, APARTMENTS, SHOP, STORE -> 8;
-            case VENUE, LEISURE_CENTRE, GALLERY, CULTURE_CENTRE -> 5;
-            case FACTORY -> 3;
+            case HOUSE, APARTMENTS, SHOP, STORE, FACTORY -> 8;
+            case VENUE, LEISURE_CENTRE, GALLERY, CULTURE_CENTRE, OFFICE -> 5;
             default -> 1;
         };
     }

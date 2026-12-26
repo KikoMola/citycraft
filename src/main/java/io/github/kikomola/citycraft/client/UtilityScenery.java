@@ -244,6 +244,7 @@ final class UtilityScenery implements AutoCloseable {
         return switch (building.kind()) {
             case APARTMENTS -> 12 * (building.grade() + 1);
             case STORE, LEISURE_CENTRE -> 21 + 12 * building.grade();
+            case OFFICE -> 14 * building.grade();
             case SHOP, VENUE, GALLERY -> 4 + 4 * building.grade();
             default -> 8;
         };
@@ -390,6 +391,7 @@ final class UtilityScenery implements AutoCloseable {
             case LEISURE_HIGH -> 0xD12F85;
             case CULTURE_LOW -> 0xC3A6FF;
             case CULTURE_HIGH -> 0x7B45E0;
+            case OFFICES -> 0x1FC7B0;
         };
     }
 

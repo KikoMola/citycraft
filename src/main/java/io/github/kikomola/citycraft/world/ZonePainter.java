@@ -24,6 +24,7 @@ final class ZonePainter extends Plan {
             case LEISURE_CENTRE -> Resorts.paint(canvas, building, design);
             case GALLERY -> Galleries.paint(canvas, building, design);
             case CULTURE_CENTRE -> Museums.paint(canvas, building, design);
+            case OFFICE -> Offices.paint(canvas, building, design);
             default -> {
                 if (design < OLD) {
                     first(canvas, building);
@@ -40,6 +41,7 @@ final class ZonePainter extends Plan {
             case APARTMENTS -> Flats.paint(canvas, building, form);
             case SHOP -> Shops.paint(canvas, building, form);
             case STORE -> Stores.paint(canvas, building, form);
+            case FACTORY -> Factories.paint(canvas, building, form);
             default -> throw new IllegalArgumentException(building.kind().id());
         }
     }

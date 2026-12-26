@@ -34,8 +34,27 @@ class GradeTest {
         assertTrue(HOME.graded(2).room() > HOME.room() && HOME.graded(3).room() == 2 * HOME.room());
         assertTrue(HOME.graded(3).load() > HOME.load());
         assertTrue(FACTORY.graded(3).pollution() < FACTORY.pollution());
+        for (int grade = 1; grade <= Grade.HIGHEST; grade++) {
+            Building office = new Building(BuildingKind.OFFICE, 9, 80, 70, 3, true, grade);
+            assertEquals(office, Building.unpack(office.packPlace(), office.packKind()));
+        }
         Building best = new Building(BuildingKind.UNIVERSITY, 9, 80, 70, 3, true, 3);
         assertEquals(best, Building.unpack(best.packPlace(), best.packKind()));
+    }
+
+    /** Las oficinas llegan al nivel cinco, y cada uno pide mas que el anterior. */
+    @Test
+    void officesHaveFiveGrades() {
+        Building office = new Building(BuildingKind.OFFICE, 40, 40, 70);
+        for (int grade = 1; grade < Grade.HIGHEST; grade++) {
+            int value = Grade.value(Zone.OFFICES, grade + 1);
+            int studies = Grade.studies(Zone.OFFICES, grade + 1) * City.EDUCATED / 100;
+            assertTrue(value > Grade.value(Zone.OFFICES, grade) && studies > Grade.studies(Zone.OFFICES, grade) * City.EDUCATED / 100);
+            assertTrue(Grade.rises(office.graded(grade), value, studies));
+            assertFalse(Grade.rises(office.graded(grade), value - 1, studies) || Grade.rises(office.graded(grade), value, studies - 1));
+            assertTrue(office.graded(grade + 1).room() > office.graded(grade).room());
+        }
+        assertFalse(Grade.rises(office.graded(Grade.HIGHEST), 100, City.EDUCATED));
     }
 
     /** En una calle salen todas las formas, y mejorar un edificio no se la cambia. */
