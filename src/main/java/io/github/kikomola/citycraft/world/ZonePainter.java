@@ -5,22 +5,29 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /** Los edificios que crecen en las zonas. */
-final class ZonePainter extends Lot {
+final class ZonePainter extends Plan {
     private static final Block[] WALLS = {Blocks.WHITE_TERRACOTTA, Blocks.SMOOTH_SANDSTONE, Blocks.BRICKS, Blocks.LIGHT_GRAY_TERRACOTTA};
     private static final Block[] ROOFS = {Blocks.BRICKS, Blocks.DEEPSLATE_TILES, Blocks.DARK_OAK_PLANKS, Blocks.RED_TERRACOTTA};
     private static final Block[] AWNINGS = {Blocks.RED_WOOL, Blocks.GREEN_WOOL, Blocks.BLUE_WOOL, Blocks.ORANGE_WOOL};
 
-    /** Para que no todas las casas sean del mismo color. */
-    private final int look;
-    private final int grade;
+    /** Las formas que ya habia. */
+    private static final int OLD = 3;
 
     private ZonePainter(Canvas canvas, Building building) {
         super(canvas, building);
-        this.grade = building.grade();
-        this.look = Math.floorMod(building.x() * 7 + building.z() * 13, 4);
     }
 
+    /** Las tres primeras formas son las de la 0.1 y valen para los tres niveles; las otras cinco cambian con el nivel. */
     static void paint(Canvas canvas, Building building) {
+        int form = building.design() - OLD;
+        if (form >= 0) {
+            switch (building.kind()) {
+                case HOUSE -> Homes.paint(canvas, building, form);
+                case APARTMENTS -> Flats.paint(canvas, building, form);
+                default -> throw new IllegalArgumentException(building.kind().id());
+            }
+            return;
+        }
         ZonePainter painter = new ZonePainter(canvas, building);
         switch (building.kind()) {
             case HOUSE -> {
