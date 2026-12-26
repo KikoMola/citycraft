@@ -85,8 +85,12 @@ class ServiceTest {
         assertTrue(Demand.of(town, coverage(town)).homes() <= Demand.of(grown, coverage(grown)).homes());
         City soon = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience - 5) * Calendar.STEPS_PER_DAY);
         assertTrue(soon.population() >= town.population() * 9 / 10, soon.population() + " de " + town.population());
-        City late = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + 45) * Calendar.STEPS_PER_DAY);
-        assertTrue(late.population() < town.population() * 2 / 3, late.population() + " de " + town.population());
+        // Se va vaciando: al mes de empezar aun queda buena parte, y al final se nota.
+        City month = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + 30) * Calendar.STEPS_PER_DAY);
+        assertTrue(month.population() > town.population() / 2, month.population() + " de " + town.population());
+        City late = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + Service.SPREAD + 20) * Calendar.STEPS_PER_DAY);
+        assertTrue(late.population() < month.population(), late.population() + " de " + month.population());
+        assertTrue(late.utilities().buildings().stream().anyMatch(Building::abandoned));
     }
 
     @Test
@@ -112,8 +116,12 @@ class ServiceTest {
         for (int day = 0; day < 200; day++) {
             wait = Life.wait(Service.BURIAL, wait, true);
         }
-        assertEquals(Service.BURIAL.patience + 1, wait);
-        assertTrue(Life.wait(Service.BURIAL, wait, false) <= Service.BURIAL.patience);
+        assertEquals(Service.BURIAL.patience + Service.SPREAD, wait);
+        assertTrue(Life.wait(Service.BURIAL, wait, false) < wait);
+        for (int key = 0; key < 500; key++) {
+            int patience = Service.BURIAL.patience(key);
+            assertTrue(patience >= Service.BURIAL.patience && patience < Service.BURIAL.patience + Service.SPREAD);
+        }
     }
 
     /** Los estudios suben poco a poco hasta lo que ensenan las escuelas que hay, y con ellos los impuestos. */

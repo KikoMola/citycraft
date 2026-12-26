@@ -130,7 +130,7 @@ public final class Simulation {
             Life now = city.life().getOrDefault(key, Life.NEW);
             int trash = Life.wait(Service.GARBAGE, now.trash(), coverage.lacks(Service.GARBAGE, building));
             int dead = Life.wait(Service.BURIAL, now.dead(), coverage.lacks(Service.BURIAL, building));
-            boolean well = !building.abandoned() && trash <= Service.GARBAGE.patience && dead <= Service.BURIAL.patience && power.served().contains(key) && water.served().contains(key);
+            boolean well = !building.abandoned() && trash <= Service.GARBAGE.patience(key) && dead <= Service.BURIAL.patience(key) && power.served().contains(key) && water.served().contains(key);
             int trouble = well ? Math.max(0, now.trouble() - 2) : now.trouble() + 1;
             int people = now.people();
             if (building.kind().zone.group == Zone.Group.HOMES) {
