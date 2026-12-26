@@ -104,6 +104,32 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 4. **Sonido.** Hecho. Tráfico, pájaros, obras y sirenas según lo que se tenga cerca, con sonidos de Minecraft y su volumen.
 5. **Equilibrio y primeros pasos.** Hecho, a falta de lo que diga el dueño al jugar. Una guía corta para la primera ciudad y un repaso de la dificultad.
 
+## Sexto bloque: la 0.2
+
+El encargo: cinco diseños más por cada nivel y densidad en vivienda y en comercio, separar del comercio genérico el de
+ocio y el de cultura, y al menos veinte zonas comunes. La rama es `version/0.2.0`, y no se fusiona hasta que esté
+publicada la 0.1.0.
+
+| Qué | Cuentas | Diseños |
+| --- | --- | --- |
+| Vivienda | 2 densidades × 3 niveles × 5 | 30 |
+| Comercio genérico | 2 × 3 × 5 | 30 |
+| Ocio | 2 × 3 × 5 | 30 |
+| Cultura | 2 × 3 × 5 | 30 |
+| Zonas comunes | 6 parques, 7 de deporte y 8 monumentos | 21 |
+
+- El ocio y la cultura son zonas y no una norma de barrio: se eligen y se ven como las demás, y cada una tiene su
+  demanda. El impuesto es el del comercio, para no llenar el presupuesto de barras.
+- La diferencia tiene que notarse al jugar: el ocio deja más y molesta; la cultura deja menos y mejora el barrio. Varios
+  juntos no suman, o una calle de bares hundiría todo a su alrededor.
+- Hay un pintor por clase (`Homes`, `Flats`, `Shops`, `Stores`, `Venues`, `Resorts`, `Galleries`, `Museums`, `Commons`) sobre
+  `Plan`, que tiene las piezas comunes: fachadas, tejados, terrazas y jardines.
+- `Silhouette` saca la versión lejana de los propios bloques. Un diseño nuevo no hay que dibujarlo dos veces.
+- `DesignTest` pinta todas las formas con los bloques del juego: que quepan en su solar, que no haya dos iguales y que no
+  pasen de 96 de alto.
+- Las zonas se guardan en cuatro bits, con los números en negativo para distinguirlos de los de la 0.1.
+- El mundo mide 208 de alto en vez de 160: un rascacielos en una colina se salía.
+
 ## Decidido en los objetivos
 
 - **`core/Milestone`** sale del máximo de vecinos que ha tenido la ciudad (`Budget.peak`), así que no se guarda y no se

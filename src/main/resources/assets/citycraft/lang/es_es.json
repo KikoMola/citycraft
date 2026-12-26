@@ -352,7 +352,7 @@
   "citycraft.view.fire": "Bomberos",
   "citycraft.services.leisure": "Parques",
   "citycraft.services.leisure.missing": "Sin parque: %s",
-  "citycraft.services.leisure.all": "Todos tienen uno",
+  "citycraft.services.leisure.all": "Llega a todos",
   "citycraft.build.playground": "Parque infantil",
   "citycraft.build.playground.desc": "Toboganes y columpios para una manzana.",
   "citycraft.build.park": "Parque",

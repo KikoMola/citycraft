@@ -1,5 +1,22 @@
 # Registro de cambios
 
+## 0.2.0
+
+- 120 edificios nuevos: cinco por nivel en cada densidad de vivienda, de comercio, de ocio y de cultura. En la vivienda y
+  el comercio se suman a los que ya había, y una casa que sube de nivel ya no es la misma con más adornos.
+- Zonas de ocio, de baja y de alta densidad: bares, recreativos, cines, casinos, hoteles. Pagan un 35 % más de impuestos
+  que una tienda, pero hacen ruido y bajan el valor del suelo de lo que tienen pegado.
+- Zonas de cultura, de baja y de alta densidad: librerías, galerías, teatros, museos. Pagan un 30 % menos y mejoran el
+  barrio. Las piden más los vecinos con estudios.
+- El ocio y la cultura tienen su propia demanda, y pagan el impuesto del comercio.
+- 21 sitios de todos, en tres pestañas: parques, deporte y monumentos. Del parque canino al estadio, y de la estatua que
+  cabe en una esquina al coloso, que es solo para las metrópolis.
+- Los monumentos atienden a pocos vecinos, pero suben mucho el valor del suelo.
+- Llegar a capital y a metrópolis abre ya cosas que construir.
+- De lejos, los edificios se ven con su forma y sus colores de verdad.
+- Los edificios más altos ya no pueden toparse con el techo del mundo si están en una colina.
+- Las partidas de la 0.1 se abren igual. Muchos edificios cambian de aspecto, porque ahora hay más donde elegir.
+
 ## 0.1.0
 
 - Botones «Nueva ciudad» y «Continuar» en el menú principal.
