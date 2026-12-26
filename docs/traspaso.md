@@ -133,6 +133,10 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
   pisos. `Landscape.Column` lleva el de encima en `over`, y `RoadNetwork.around` da los tramos de los dos.
 - **Las rampas** (`RoadDraft.rampWay`) deciden su sentido por el lado de la autopista del que salen: se conduce por la
   derecha. Para la autopista no son un cruce (`RoadNetwork.main`).
+- **El primer enlace** lo pone `core/Highway` al fundar: prueba los recorridos de mejor a peor hasta que cabe. La cámara
+  de una ciudad nueva empieza mirándolo.
+- A la autopista se le une cualquier carretera en cualquier celda, porque así lo quiere el dueño. Con una calle a ras hay
+  un cruce normal, con la mediana abierta; con rampas, no.
 - Lo que hay de autopista fuera del mapa no se puede demoler. El mantenimiento de las autopistas no lo paga la ciudad.
 
 ## Decidido en el tráfico

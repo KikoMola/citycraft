@@ -122,28 +122,44 @@ class RoadTest {
             Terrain terrain = new Terrain(kind, seed);
             City city = City.found(terrain);
             RoadNetwork network = city.roads();
-            List<Integer> ends = network.roads().stream().flatMap(road -> Stream.of(road.start(), road.end()))
-                    .distinct().filter(node -> network.at(node).size() == 1).toList();
-            assertEquals(2, ends.size());
-            int inside = ends.stream().filter(node -> Grid.contains(Road.nodeX(node), Road.nodeZ(node))).findFirst().orElseThrow();
+            List<Integer> path = network.roads().stream().filter(road -> road.type() == RoadType.HIGHWAY).flatMap(road -> Stream.of(road.start(), road.end()))
+                    .distinct().toList();
+            int inside = path.stream().filter(node -> network.at(node).size() == 1 && Grid.contains(Road.nodeX(node), Road.nodeZ(node))).findFirst().orElseThrow();
             assertTrue(terrain.isBuildable(Road.nodeX(inside), Road.nodeZ(inside)), kind + " " + seed);
             assertSlopes(network, seed);
-            Road one = network.at(inside).getFirst();
+            // El primer enlace: una calle por encima y cuatro rampas que llevan a ella.
+            assertEquals(16, network.roads().stream().filter(road -> road.type() == RoadType.RAMP).count(), kind + " " + seed);
+            assertTrue(network.roads().stream().anyMatch(Road::isOver));
             // Lo de dentro se puede quitar, sin que devuelvan nada; lo de fuera, no.
+            Road one = network.at(inside).getFirst();
             assertEquals(city.money(), city.demolish(one.key()).money());
             assertFalse(city.demolish(one.key()).roads().hasNode(inside));
             Road outer = network.roads().stream().filter(road -> !Grid.contains(road.x(), road.z())).findFirst().orElseThrow();
             assertSame(city, city.demolish(outer.key()));
-            // Se puede seguir desde el final, y no desde la mitad.
-            int awayX = 2 * Road.nodeX(inside) - (one.start() == inside ? one.endX() : one.x());
-            int awayZ = 2 * Road.nodeZ(inside) - (one.start() == inside ? one.endZ() : one.z());
-            RoadOrder on = new RoadOrder(RoadType.AVENUE, Road.nodeX(inside), Road.nodeZ(inside), awayX, awayZ, false);
-            assertNull(RoadDraft.of(terrain, city, on).problem(), kind + " " + seed);
-            int before = one.start() == inside ? one.end() : one.start();
-            RoadOrder halfway = new RoadOrder(RoadType.STREET, Road.nodeX(before), Road.nodeZ(before),
-                    Road.nodeX(before) + (one.direction() == 0 ? 0 : 3), Road.nodeZ(before) + (one.direction() == 0 ? 3 : 0), false);
-            assertEquals(RoadDraft.Problem.HIGHWAY, RoadDraft.of(terrain, city, halfway).problem());
         }
+    }
+
+    /** A una autopista se une cualquier calle en cualquier punto, y tambien la puede cruzar a ras. */
+    @Test
+    void streetsJoinTheHighwayAnywhere() {
+        City city = empty().build(PLAINS, order(RoadType.HIGHWAY, -12, 0, 12, 0));
+        for (RoadType type : List.of(RoadType.STREET, RoadType.AVENUE, RoadType.ONE_WAY)) {
+            for (int side : new int[] {-6, 6}) {
+                assertNull(draft(city, order(type, 3, 0, 3, side)).problem(), type.id());
+                assertNull(draft(city, order(type, 3, 0, 3 + side, side)).problem(), type.id());
+            }
+        }
+        City crossed = city.build(PLAINS, order(RoadType.STREET, 0, -6, 0, 6));
+        RoadNetwork network = crossed.roads();
+        int node = Road.node(X, Z);
+        assertTrue(network.isJunction(node));
+        for (Road from : network.at(node)) {
+            for (Road to : network.at(node)) {
+                assertEquals(from != to, Traffic.turns(network, from, from.end() == node, to, to.start() == node));
+            }
+        }
+        // Repasarla con otra clase no la cambia.
+        assertFalse(draft(city, order(RoadType.AVENUE, -3, 0, 3, 0)).isValid());
     }
 
     private static void assertSlopes(RoadNetwork network, long seed) {
@@ -265,7 +281,6 @@ class RoadTest {
         // Hacia el este se circula por el sur de la autopista, y hacia el oeste, por el norte.
         City city = empty().build(PLAINS, order(RoadType.HIGHWAY, -12, 0, 12, 0));
         assertEquals(RoadDraft.Problem.RAMP, draft(city, order(RoadType.RAMP, 0, 0, 0, 5)).problem());
-        assertEquals(RoadDraft.Problem.HIGHWAY, draft(city, order(RoadType.STREET, 0, 0, 5, 5)).problem());
         assertEquals(List.of(Road.node(X, Z), Road.node(X + 4, Z + 4)), ends(city, order(RoadType.RAMP, 0, 0, 4, 4)), "salida al sudeste");
         assertEquals(List.of(Road.node(X - 4, Z + 4), Road.node(X, Z)), ends(city, order(RoadType.RAMP, 0, 0, -4, 4)), "entrada desde el sudoeste");
         assertEquals(List.of(Road.node(X, Z), Road.node(X - 4, Z - 4)), ends(city, order(RoadType.RAMP, -4, -4, 0, 0)), "salida al noroeste");

@@ -32,7 +32,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     private static final int MAX_LENGTH = 2 * Grid.SIZE;
 
     public enum Problem {
-        OUTSIDE, HIGHWAY, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY;
+        OUTSIDE, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -84,12 +84,10 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             if (old != null && (old.equals(road) || old.type() == road.type() && !road.type().isOneWay())) {
                 continue; // ya esta hecho
             }
-            if (old != null && old.type() != RoadType.HIGHWAY && old.type().half > road.type().half) {
-                continue; // pasar por encima de una carretera mas ancha no la estrecha
+            if (old != null && (old.type() == RoadType.HIGHWAY || old.type().half > road.type().half)) {
+                continue; // pasar por encima de una carretera mas ancha no la estrecha, y una autopista no se cambia
             }
-            if (old != null && old.type() == RoadType.HIGHWAY) {
-                problem = Problem.HIGHWAY;
-            } else if (road.isDiagonal() && !road.isOver() && network.road(crossing(road)) != null) {
+            if (road.isDiagonal() && !road.isOver() && network.road(crossing(road)) != null) {
                 problem = problem == null ? Problem.CROSSING : problem;
             }
             boolean bridge = isBridge(terrain, road, levels);
@@ -98,8 +96,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             roads.add(road);
         }
         if (problem == null) {
-            problem = !roads.isEmpty() && meetsHighway(network, path, order.type()) ? Problem.HIGHWAY
-                    : blocked(city.utilities(), roads) ? Problem.BLOCKED : tooClose(network, path, roads, levels) ? Problem.TOO_CLOSE : cost > money ? Problem.MONEY : null;
+            problem = blocked(city.utilities(), roads) ? Problem.BLOCKED : tooClose(network, path, roads, levels) ? Problem.TOO_CLOSE : cost > money ? Problem.MONEY : null;
         }
         return new RoadDraft(path, roads, levels, cost, bridges, problem);
     }
@@ -112,18 +109,6 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     /** El tramo diagonal que cruzaria a otro entre dos celdas, donde no hay forma de unirlos. */
     private static int crossing(Road road) {
         return road.direction() == 1 ? Road.node(road.x() + 1, road.z()) << 2 | 3 : Road.node(road.x() - 1, road.z()) << 2 | 1;
-    }
-
-    /** A una autopista solo se entra por donde acaba, o con una rampa. Y una nueva no puede tener cruces. */
-    private static boolean meetsHighway(RoadNetwork network, List<Integer> path, RoadType type) {
-        for (int i = 0; i < path.size(); i++) {
-            boolean end = i == 0 || i == path.size() - 1;
-            if (network.isHighway(path.get(i)) && !(end && type == RoadType.RAMP)
-                    || type == RoadType.HIGHWAY && !end && network.at(path.get(i)).stream().anyMatch(road -> road.type() != RoadType.HIGHWAY)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // --- Rampas ---
@@ -285,8 +270,11 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         return path.stream().anyMatch(node -> network.hasNode(node) && near(node, road) && near(node, other));
     }
 
+    /** Hasta donde se rozan dos carreteras anchas que salen en diagonal del mismo sitio, en celdas. */
+    private static final int JOIN = 6;
+
     private static boolean near(int node, Road road) {
-        return Math.max(Math.abs(Road.nodeX(node) - road.x()), Math.abs(Road.nodeZ(node) - road.z())) <= 4;
+        return Math.max(Math.abs(Road.nodeX(node) - road.x()), Math.abs(Road.nodeZ(node) - road.z())) <= JOIN;
     }
 
     // --- Alturas ---

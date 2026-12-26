@@ -1,8 +1,12 @@
 package io.github.kikomola.citycraft.core;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import javax.annotation.Nullable;
 
 /** La autopista que ya esta hecha al fundar la ciudad: viene de fuera en linea recta y acaba cerca de donde se empieza. */
 final class Highway {
@@ -15,28 +19,73 @@ final class Highway {
     private Highway() {
     }
 
+    /** Lo que sigue la autopista tras el enlace, lo que miden las calles que salen de el y las rampas, en celdas. */
+    private static final int AFTER = 6;
+    private static final int[] ARMS = {8, 6};
+    private static final int RAMP = 4;
+
+    /** La autopista con su primer enlace: una calle que le pasa por encima y cuatro rampas. */
     static RoadNetwork lay(Terrain terrain) {
         int start = terrain.start();
-        List<Integer> best = List.of();
-        double bestCost = Double.MAX_VALUE;
+        Map<List<Integer>, Double> costs = new HashMap<>();
         for (int side = 0; side < 4; side++) {
             for (int aside = -ASIDE; aside <= ASIDE; aside += 2) {
                 List<Integer> path = path(Grid.cellX(start), Grid.cellZ(start), side, aside);
-                double cost = cost(terrain, path) + Math.abs(aside);
-                if (cost < bestCost) {
-                    bestCost = cost;
-                    best = path;
+                costs.put(path, cost(terrain, path) + Math.abs(aside));
+            }
+        }
+        List<List<Integer>> paths = costs.keySet().stream()
+                .sorted(Comparator.<List<Integer>>comparingDouble(costs::get).thenComparingInt(List::getLast).thenComparingInt(List::getFirst)).toList();
+        // Vale mas dar un pequeno rodeo que empezar sin enlace.
+        for (int arm : ARMS) {
+            for (List<Integer> path : paths) {
+                RoadNetwork joined = interchange(terrain, straight(terrain, path), path, arm);
+                if (joined != null) {
+                    return joined;
                 }
             }
         }
-        Map<Integer, Integer> levels = RoadDraft.levels(terrain, RoadNetwork.EMPTY, best, RoadType.HIGHWAY.maxRise, Map.of(), Map.of());
+        return straight(terrain, paths.getFirst());
+    }
+
+    private static RoadNetwork straight(Terrain terrain, List<Integer> path) {
+        Map<Integer, Integer> levels = RoadDraft.levels(terrain, RoadNetwork.EMPTY, path, RoadType.HIGHWAY.maxRise, Map.of(), Map.of());
         List<Road> roads = new ArrayList<>();
-        for (int i = 0; i + 1 < best.size(); i++) {
-            int from = best.get(i);
-            int to = best.get(i + 1);
-            roads.add(Road.between(Road.nodeX(from), Road.nodeZ(from), Road.nodeX(to), Road.nodeZ(to), RoadType.HIGHWAY));
+        for (int i = 0; i + 1 < path.size(); i++) {
+            roads.add(Road.between(path.get(i), path.get(i + 1), RoadType.HIGHWAY));
         }
         return RoadNetwork.EMPTY.with(roads, levels);
+    }
+
+    /** Pone el enlace cerca del final, o {@code null} si el terreno no deja. */
+    @Nullable
+    private static RoadNetwork interchange(Terrain terrain, RoadNetwork highway, List<Integer> path, int arm) {
+        int middle = path.get(path.size() - 1 - AFTER);
+        int x = Road.nodeX(middle);
+        int z = Road.nodeZ(middle);
+        int alongX = Road.nodeX(path.getLast()) - x == 0 ? 0 : 1;
+        int alongZ = 1 - alongX;
+        for (int i = -arm; i <= arm; i++) {
+            if (!terrain.isBuildable(x + alongZ * i, z + alongX * i)) {
+                return null;
+            }
+        }
+        City city = new City(0, Long.MAX_VALUE / 2, 0, highway, Utilities.EMPTY);
+        List<RoadOrder> orders = new ArrayList<>();
+        orders.add(new RoadOrder(RoadType.STREET, x - alongZ * arm, z - alongX * arm, x + alongZ * arm, z + alongX * arm, false, true));
+        for (int ahead = -RAMP; ahead <= RAMP; ahead += 2 * RAMP) {
+            for (int side = -RAMP; side <= RAMP; side += 2 * RAMP) {
+                orders.add(new RoadOrder(RoadType.RAMP, x + alongX * ahead, z + alongZ * ahead, x + alongZ * side, z + alongX * side, false));
+            }
+        }
+        for (RoadOrder order : orders) {
+            City next = city.build(terrain, order);
+            if (next == city) {
+                return null;
+            }
+            city = next;
+        }
+        return city.roads();
     }
 
     /** De fuera hacia dentro. @param side de que lado viene: norte, este, sur u oeste */
