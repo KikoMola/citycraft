@@ -38,12 +38,14 @@ public class CityCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("5");
+        var registrar = event.registrar("6");
         registrar.playToClient(Payloads.Welcome.TYPE, Payloads.Welcome.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.Pulse.TYPE, Payloads.Pulse.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.RoadChange.TYPE, Payloads.RoadChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.UtilityChange.TYPE, Payloads.UtilityChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.ZoneChange.TYPE, Payloads.ZoneChange.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToServer(Payloads.SetTax.TYPE, Payloads.SetTax.CODEC, GameEvents::handleTax);
+        registrar.playToServer(Payloads.Bank.TYPE, Payloads.Bank.CODEC, GameEvents::handleBank);
         registrar.playToServer(Payloads.Paint.TYPE, Payloads.Paint.CODEC, GameEvents::handlePaint);
         registrar.playToServer(Payloads.Place.TYPE, Payloads.Place.CODEC, GameEvents::handlePlace);
         registrar.playToServer(Payloads.Wire.TYPE, Payloads.Wire.CODEC, GameEvents::handleWire);

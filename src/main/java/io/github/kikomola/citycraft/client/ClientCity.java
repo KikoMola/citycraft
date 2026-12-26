@@ -6,6 +6,7 @@ import java.util.Set;
 
 import javax.annotation.Nullable;
 
+import io.github.kikomola.citycraft.core.Accounts;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
@@ -42,12 +43,14 @@ public final class ClientCity {
     private City city;
     private Landscape landscape;
     private Demand demand;
+    private Accounts accounts;
     private Speed speed;
     /** A que velocidad se vuelve al quitar la pausa. */
     private Speed pace = Speed.NORMAL;
     @Nullable
     private Tool tool;
     private boolean showHelp;
+    private boolean showBudget;
 
     private ClientCity(Payloads.Welcome welcome) {
         setup = welcome.setup();
@@ -68,7 +71,7 @@ public final class ClientCity {
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
         zoneTool = new ZoneTool(this);
-        demand = Demand.of(city);
+        count();
         // Los chunks que ya hubieran llegado estan sin vestir.
         city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
         city.utilities().buildings().forEach(building -> works.rebuild(Landscape.regions(building)));
@@ -85,9 +88,8 @@ public final class ClientCity {
             clear();
             current = new ClientCity(welcome);
         } else if (message instanceof Payloads.Pulse pulse && current != null) {
-            current.city = new City(pulse.step(), pulse.money(), pulse.population(), current.city.roads(), current.city.utilities(),
-                    current.city.zones(), current.city.life());
-            current.demand = Demand.of(current.city);
+            current.city = current.city.with(pulse.step(), pulse.money(), pulse.population(), pulse.budget());
+            current.count();
             current.speed = pulse.speed();
         } else if (message instanceof Payloads.RoadChange change && current != null) {
             current.change(current.city.roads().apply(change.patch()), current.city.utilities());
@@ -101,8 +103,7 @@ public final class ClientCity {
                         || now.pipes().size() < before.pipes().size());
             }
         } else if (message instanceof Payloads.ZoneChange change && current != null) {
-            City now = current.city;
-            current.city = new City(now.step(), now.money(), now.population(), now.roads(), now.utilities(), now.zones().apply(change.patch()), now.life());
+            current.city = current.city.with(current.city.zones().apply(change.patch()));
             current.scenery.refreshZones(change.patch().stream().map(packed -> packed >>> 3).toList());
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.GRASS_PLACE, 0.9F, 0.7F));
         }
@@ -120,8 +121,8 @@ public final class ClientCity {
     /** Cambia lo construido y pone al dia todo lo que se dibuja alrededor. */
     private void change(RoadNetwork roads, Utilities utilities) {
         Landscape before = landscape;
-        city = new City(city.step(), city.money(), city.population(), roads, utilities, city.zones(), city.life());
-        demand = Demand.of(city);
+        city = city.with(roads, utilities);
+        count();
         landscape = new Landscape(terrain, city);
         camera.setLandscape(landscape);
         Set<Long> regions = new HashSet<>();
@@ -146,6 +147,12 @@ public final class ClientCity {
         farLand.rebuild(regions);
         marks.rebuild(regions);
         scenery.rebuild(regions);
+    }
+
+    /** Lo que se deduce de la ciudad y no viaja. */
+    private void count() {
+        demand = Demand.of(city);
+        accounts = Accounts.of(city);
     }
 
     private void sound(boolean demolished) {
@@ -204,6 +211,10 @@ public final class ClientCity {
         return zoneTool;
     }
 
+    public Accounts accounts() {
+        return accounts;
+    }
+
     /** Lo que pide la ciudad de cada zona. */
     public Demand demand() {
         return demand;
@@ -259,5 +270,15 @@ public final class ClientCity {
 
     public void toggleHelp() {
         showHelp = !showHelp;
+        showBudget = false;
+    }
+
+    public boolean showBudget() {
+        return showBudget;
+    }
+
+    public void toggleBudget() {
+        showBudget = !showBudget;
+        showHelp = false;
     }
 }

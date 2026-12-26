@@ -3,7 +3,9 @@ package io.github.kikomola.citycraft.game;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -13,11 +15,13 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import io.github.kikomola.citycraft.core.Budget;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Life;
+import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.MapKind;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -76,6 +80,21 @@ public final class GameCodecs {
             life -> life.entrySet().stream().sorted(Map.Entry.comparingByKey())
                     .flatMap(entry -> Stream.of(entry.getKey(), entry.getValue().people(), entry.getValue().trouble())).toList());
 
+    private static final Codec<Integer> TAX = Codec.intRange(0, Budget.MAX_TAX);
+    public static final Codec<Loan> LOAN = byId(Loan.values(), Loan::id);
+    public static final Codec<Zone.Group> ZONE_GROUP = byId(Zone.Group.values(), group -> group.name().toLowerCase(Locale.ROOT));
+    public static final Codec<Budget> BUDGET = RecordCodecBuilder.create(i -> i.group(
+            TAX.fieldOf("homes").forGetter(Budget::homes),
+            TAX.fieldOf("shops").forGetter(Budget::shops),
+            TAX.fieldOf("industry").forGetter(Budget::industry),
+            LOAN.optionalFieldOf("loan").forGetter(budget -> Optional.ofNullable(budget.loan())),
+            Codec.INT.fieldOf("loan_days").forGetter(Budget::loanDays),
+            Codec.INT.fieldOf("red_days").forGetter(Budget::redDays),
+            Codec.INT.fieldOf("peak").forGetter(Budget::peak),
+            Codec.BOOL.fieldOf("broke").forGetter(Budget::broke)
+    ).apply(i, (homes, shops, industry, loan, loanDays, redDays, peak, broke) ->
+            new Budget(homes, shops, industry, loan.orElse(null), loanDays, redDays, peak, broke)));
+
     public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.fieldOf("step").forGetter(City::step),
             Codec.LONG.fieldOf("money").forGetter(City::money),
@@ -83,7 +102,8 @@ public final class GameCodecs {
             ROADS.optionalFieldOf("network", RoadNetwork.EMPTY).forGetter(City::roads),
             UTILITIES.optionalFieldOf("utilities", Utilities.EMPTY).forGetter(City::utilities),
             NUMBERS.xmap(Zones::unpack, Zones::pack).optionalFieldOf("zones", Zones.EMPTY).forGetter(City::zones),
-            LIFE.optionalFieldOf("life", Map.of()).forGetter(City::life)
+            LIFE.optionalFieldOf("life", Map.of()).forGetter(City::life),
+            BUDGET.optionalFieldOf("budget", Budget.START).forGetter(City::budget)
     ).apply(i, City::new));
 
     private GameCodecs() {

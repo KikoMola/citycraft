@@ -7,14 +7,14 @@ import javax.annotation.Nullable;
 /** Los edificios: unos se colocan a mano y otros crecen solos en las zonas. */
 public enum BuildingKind {
     /** Produce segun el viento que haga donde esta. */
-    WIND(1, 1, 3_000, Site.ANYWHERE, 0, 0, 0),
-    COAL(4, 3, 15_000, Site.STREET, 0, 0, 0),
-    PUMP(2, 2, 4_000, Site.SHORE, 60, 300, 0),
+    WIND(1, 1, 3_000, 60, Site.ANYWHERE, 0, 0, 0),
+    COAL(4, 3, 15_000, 800, Site.STREET, 0, 0, 0),
+    PUMP(2, 2, 4_000, 120, Site.SHORE, 60, 300, 0),
     /** Saca menos que una bomba, pero vale en cualquier sitio: para empezar. */
-    TOWER(1, 1, 1_500, Site.ANYWHERE, 15, 80, 0),
-    DRAIN(2, 2, 3_500, Site.SHORE, 40, 300, 0),
+    TOWER(1, 1, 1_500, 50, Site.ANYWHERE, 15, 80, 0),
+    DRAIN(2, 2, 3_500, 120, Site.SHORE, 40, 300, 0),
     /** Una plaza con su fuente. */
-    FOUNTAIN(2, 2, 1_500, Site.STREET, 10, 0, 20),
+    FOUNTAIN(2, 2, 1_500, 30, Site.STREET, 10, 0, 20),
     HOUSE(1, 2, Zone.RES_LOW, 10, 3, 5),
     APARTMENTS(2, 2, Zone.RES_HIGH, 60, 20, 40),
     SHOP(1, 2, Zone.COM_LOW, 15, 3, 6),
@@ -34,6 +34,8 @@ public enum BuildingKind {
     public final int width;
     public final int depth;
     public final int cost;
+    /** Lo que se va en el cada mes. */
+    public final int upkeep;
     public final Site site;
     /** Kilovatios que gasta. */
     public final int load;
@@ -47,18 +49,19 @@ public enum BuildingKind {
     /** Vecinos o empleos que caben. */
     public final int room;
 
-    BuildingKind(int width, int depth, int cost, Site site, int load, int flow, int water) {
-        this(width, depth, cost, site, load, flow, water, null, 0);
+    BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water) {
+        this(width, depth, cost, upkeep, site, load, flow, water, null, 0);
     }
 
     BuildingKind(int width, int depth, Zone zone, int load, int water, int room) {
-        this(width, depth, 0, Site.ZONE, load, 0, water, zone, room);
+        this(width, depth, 0, 0, Site.ZONE, load, 0, water, zone, room);
     }
 
-    BuildingKind(int width, int depth, int cost, Site site, int load, int flow, int water, @Nullable Zone zone, int room) {
+    BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water, @Nullable Zone zone, int room) {
         this.width = width;
         this.depth = depth;
         this.cost = cost;
+        this.upkeep = upkeep;
         this.site = site;
         this.load = load;
         this.flow = flow;

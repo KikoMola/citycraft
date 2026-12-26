@@ -108,6 +108,14 @@ public final class GameEvents {
         change(context, game -> game.pipe(message.from(), message.to()));
     }
 
+    public static void handleTax(Payloads.SetTax message, IPayloadContext context) {
+        change(context, game -> game.tax(message.group(), message.percent()));
+    }
+
+    public static void handleBank(Payloads.Bank message, IPayloadContext context) {
+        change(context, game -> game.bank(message.loan().orElse(null)));
+    }
+
     public static void handlePaint(Payloads.Paint message, IPayloadContext context) {
         change(context, game -> game.paint(message.zone().orElse(null), message.from(), message.to()));
     }
@@ -142,6 +150,6 @@ public final class GameEvents {
     }
 
     private static void pulse(CityGame game) {
-        PacketDistributor.sendToAllPlayers(new Payloads.Pulse(game.city().step(), game.city().money(), game.city().population(), game.speed()));
+        PacketDistributor.sendToAllPlayers(new Payloads.Pulse(game.city().step(), game.city().money(), game.city().population(), game.city().budget(), game.speed()));
     }
 }

@@ -1,0 +1,69 @@
+package io.github.kikomola.citycraft.core;
+
+import javax.annotation.Nullable;
+
+/**
+ * Lo que decide quien gobierna sobre el dinero, y como de mal va.
+ *
+ * @param homes    impuesto a la vivienda, en tanto por ciento
+ * @param shops    impuesto al comercio
+ * @param industry impuesto a la industria
+ * @param loan     el prestamo que se esta pagando
+ * @param loanDays dias que faltan para acabar de pagarlo
+ * @param redDays  dias seguidos en numeros rojos
+ * @param peak     los vecinos que ha llegado a tener la ciudad
+ * @param broke    si ha quebrado: la partida se ha perdido
+ */
+public record Budget(int homes, int shops, int industry, @Nullable Loan loan, int loanDays, int redDays, int peak, boolean broke) {
+    public static final int MAX_TAX = 20;
+    /** El impuesto que ni atrae ni espanta. */
+    public static final int FAIR_TAX = 9;
+    public static final Budget START = new Budget(FAIR_TAX, FAIR_TAX, FAIR_TAX, null, 0, 0, 0, false);
+
+    /** Los vecinos con los que una ciudad ya no es un pueblo: desde ahi se puede perder. */
+    public static final int GROWN = 500;
+    /** Dias seguidos en numeros rojos que aguanta. */
+    public static final int RED_DAYS = 6 * Calendar.DAYS_PER_MONTH;
+    /** Lo mas que puede deber un pueblo: del resto se hace cargo el estado. */
+    public static final int TOWN_DEBT = 10_000;
+
+    public int tax(Zone.Group group) {
+        return switch (group) {
+            case HOMES -> homes;
+            case SHOPS -> shops;
+            case INDUSTRY -> industry;
+        };
+    }
+
+    /** Si la ciudad ya se puede perder. */
+    public boolean isGrown() {
+        return peak >= GROWN;
+    }
+
+    /** Dias que quedan para la quiebra, o -1 si no la hay a la vista. */
+    public int daysLeft() {
+        return isGrown() && redDays > 0 && !broke ? RED_DAYS - redDays : -1;
+    }
+
+    /** Lo que costaria acabar ya con el prestamo. */
+    public long owed() {
+        return loan == null ? 0 : Math.ceilDiv((long) loan.amount * loanDays, loan.months * Calendar.DAYS_PER_MONTH);
+    }
+
+    Budget tax(Zone.Group group, int percent) {
+        return new Budget(group == Zone.Group.HOMES ? percent : homes, group == Zone.Group.SHOPS ? percent : shops,
+                group == Zone.Group.INDUSTRY ? percent : industry, loan, loanDays, redDays, peak, broke);
+    }
+
+    Budget borrow(@Nullable Loan taken) {
+        return new Budget(homes, shops, industry, taken, taken == null ? 0 : taken.months * Calendar.DAYS_PER_MONTH, redDays, peak, broke);
+    }
+
+    /** Pasa un dia. @param money lo que queda en caja al acabarlo */
+    Budget day(long money, int population) {
+        int left = Math.max(0, loanDays - 1);
+        int red = money < 0 ? redDays + 1 : 0;
+        int most = Math.max(peak, population);
+        return new Budget(homes, shops, industry, left == 0 ? null : loan, left, red, most, broke || most >= GROWN && red >= RED_DAYS);
+    }
+}
