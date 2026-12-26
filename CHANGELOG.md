@@ -2,13 +2,15 @@
 
 ## 0.3.1
 
-- Los edificios se levantan en vez de aparecer de golpe: una excavadora allana el solar, se echan los cimientos y la obra
-  sube planta a planta, con su estructura y sus andamios. En lo alto trabaja una grúa. Al subir de nivel se parte de lo
-  que había, y los parques se hacen de una punta a la otra. En una vivienda no entra nadie hasta que se acaba.
-- La luz pasa de un edificio a los que tiene cerca, así que una calle se enciende casa a casa. Los postes quedan para los
-  huecos.
-- Un poste que está cerca de una central, de otro poste o de un edificio con luz ya queda unido, aunque no tenga cable.
-  Los que no llevan corriente se ven en rojo, y el panel de la electricidad los cuenta.
+- Los edificios se levantan en vez de aparecer de golpe: una excavadora allana el solar, se echan los cimientos y la
+  obra sube planta a planta, con su estructura y sus andamios. En lo alto trabaja una grúa. Al subir de nivel se parte
+  de lo que había, y los parques se hacen de una punta a la otra. En una vivienda no entra nadie hasta que se acaba.
+- Cada central, cada poste y cada edificio tiene alrededor una zona de corriente, y las zonas que se tocan son una sola
+  red. Ya no hay que llevar el cable hasta nada: los postes solo sirven para saltar de una zona a otra.
+- La capa de electricidad enseña el borde de cada zona, en amarillo si tiene corriente y en rojo si no, y los edificios
+  enteros con su color. La del agua también los colorea enteros. Al trazar un tendido se ve la zona que va a cubrir y si
+  quedará unido a la red.
+- Los almacenes y los parques que no gastan agua ya no salen en rojo en su capa.
 - Si se pide algo y no crece en la zona libre, un aviso dice por qué: no llega la luz o el agua, o no sobra.
 - Con la herramienta de zonas, al pasar el ratón por un solar vacío se ve qué le falta.
 - Solo se construye si sobran luz y agua para el edificio nuevo. Antes se la quitaba a los más lejanos, que acababan

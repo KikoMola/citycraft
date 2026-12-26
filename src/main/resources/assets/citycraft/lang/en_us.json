@@ -722,7 +722,7 @@
   "citycraft.hitch.apart": "Nobody comes: pipe the drain to the street (F)",
   "citycraft.hitch.no_water": "Nobody comes: water does not reach the homes (F)",
   "citycraft.water.apart": "Not joined up: %s. Lay a pipe to the street",
-  "citycraft.power.idle": "Pylons with no power: %s. Bring them closer to a plant or a building with power",
+  "citycraft.power.idle": "Pylons with no power: %s. Make their area touch a powered one",
   "citycraft.building.rising": "Under construction",
   "citycraft.stall.no_power": "Demand for %s, but the free zone has no power (P)",
   "citycraft.stall.no_water": "Demand for %s, but the free zone has no water (F)",
@@ -735,5 +735,7 @@
   "citycraft.stall.short_power": "Demand for %s, but no power to spare: add plants (P)",
   "citycraft.stall.short_water": "Demand for %s, but no water or drains to spare (F)",
   "citycraft.stall.at.short_power": "No power to spare for another building: add plants (P)",
-  "citycraft.stall.at.short_water": "No water to spare for another building: add pumps or drains (F)"
+  "citycraft.stall.at.short_water": "No water to spare for another building: add pumps or drains (F)",
+  "citycraft.power.joined": "Joined to the grid: it has power",
+  "citycraft.power.apart": "Does not touch any powered area"
 }

@@ -164,7 +164,7 @@ class ServiceTest {
     private static Coverage police(City city) {
         Set<Integer> all = new HashSet<>();
         city.utilities().buildings().forEach(building -> all.add(building.key()));
-        return Coverage.of(city.roads(), city.utilities(), new PowerStatus(Set.of(), all, 0, 0, 0, Set.of(), Map.of()), new WaterStatus(all, 0, 0, 0, 0, 0, 0, Map.of()), Set.of(), city.needs());
+        return Coverage.of(city.roads(), city.utilities(), new PowerStatus(Set.of(), Set.of(), all, 0, 0, 0, Set.of(), Map.of()), new WaterStatus(all, 0, 0, 0, 0, 0, 0, Map.of()), Set.of(), city.needs());
     }
 
     /** A los dos lados de una calle, la fachada mira hacia ella. */

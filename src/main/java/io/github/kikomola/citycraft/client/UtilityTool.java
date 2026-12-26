@@ -2,9 +2,11 @@ package io.github.kikomola.citycraft.client;
 
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
@@ -16,6 +18,7 @@ import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.PipeDraft;
+import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.network.Payloads;
@@ -221,6 +224,16 @@ public final class UtilityTool {
     public LineDraft line() {
         return mode() != Mode.LINE || anchor == NONE || hover == NONE ? null
                 : (LineDraft) cached((long) anchor << 32 | hover, () -> LineDraft.of(city.terrain(), city.city(), anchor, hover));
+    }
+
+    /** La zona a la que daria luz lo que se esta trazando, o el primer poste si aun no se ha empezado. */
+    public Set<Integer> zone() {
+        LineDraft line = line();
+        Set<Integer> cells = new HashSet<>();
+        for (int node : line == null ? List.of(hover) : line.nodes()) {
+            cells.addAll(PowerStatus.around(Road.nodeX(node), Road.nodeZ(node), 1, 1));
+        }
+        return cells;
     }
 
     /** La tuberia que se enterraria ahora. */

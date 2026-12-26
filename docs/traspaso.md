@@ -259,9 +259,10 @@ que el dueño haga su primera partida larga y lo diga.** Lo que pidió:
 - **Los edificios** (`core/Building`) ocupan celdas enteras y allanan su solar. Sus clases están en `core/BuildingKind`.
 - **El tendido** (`core/Utilities`) guarda solo los cables: donde acaba uno hay un poste. Un cable mide 5 celdas como
   mucho, y un poste o una central dan luz a 4 celdas a la redonda.
-- **La corriente pasa sin cables** (`PowerStatus.grids`): un poste al que llega queda unido, y un edificio con luz se la da
-  a lo que tiene a 3 celdas (`RELAY`). Sale de la partida del dueño: había trazado los tendidos al lado de la central, y no
-  desde ella, y no llevaban nada.
+- **La corriente va por zonas** (`PowerStatus`), como pidió el dueño: 4 celdas alrededor de centrales y postes y 3 de los
+  demás edificios (`RELAY`), y las que se tocan son una red. Los cables solo unen zonas separadas. La red es una inundación
+  por celdas, y si falta luz se apaga primero lo que queda a más pasos de una central.
+- **Los edificios se colorean enteros** en las capas (`UtilityScenery.shell`) con las alturas que ya calcula `SunLight`.
 - **`core/PowerStatus`** calcula a dónde llega la corriente. No se guarda: sale de lo construido, igual en los dos lados.
 - **Consumen las farolas**, y desde la fase 4 también las bombas, los desagües y las fuentes. El gasto diario de
   cada uno es `BuildingKind.upkeep`.
