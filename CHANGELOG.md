@@ -16,8 +16,8 @@
   fábricas se decide a mano, y se ve lo que se hace, se gasta, se vende y se guarda, y a cuánto está fuera.
 - Almacenes: tres tamaños para guardar de todo y uno propio para cada una de las 29 mercancías. Guardan cuando fuera se
   paga poco y venden cuando sube el precio.
-- Seis tiendas que venden lo que se fabrica según lo que piden los vecinos: supermercado, almacén de construcción, tienda
-  del hogar, gasolinera, centro de jardinería y concesionario.
+- Seis tiendas que venden lo que se fabrica según lo que piden los vecinos: supermercado, almacén de construcción,
+  tienda del hogar, gasolinera, centro de jardinería y concesionario.
 - 117 edificios de industria nuevos, tres niveles por rama, y otros 38 entre almacenes y tiendas.
 - Cada rama ensucia lo suyo: una granja casi nada, y una acería o una refinería más que cualquier fábrica.
 - Los camiones de una industria especializada van a los almacenes y a las tiendas, y no todos a la autopista.

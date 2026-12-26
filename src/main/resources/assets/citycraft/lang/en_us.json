@@ -689,7 +689,7 @@
   "citycraft.industry.none_raw": "Give this speciality to a district (Z) with a deposit",
   "citycraft.industry.plants": "The factories can make %s a day",
   "citycraft.industry.works": "%1$s extracted a day; the factories can make %2$s",
-  "citycraft.industry.how": "First, what is exported. Below, what is made",
+  "citycraft.industry.how": "Top, the %% that is always exported. Below, what is made",
   "citycraft.industry.needs": "Needs:",
   "citycraft.industry.price": "Price abroad: %1$s (%2$s %%)",
   "citycraft.industry.made_of": "Made from: %s",
@@ -700,7 +700,7 @@
   "citycraft.industry.sent.tip": "Exported: %s",
   "citycraft.industry.no_room": "No warehouse to store it",
   "citycraft.industry.kept.tip": "Stored: %1$s of %2$s",
-  "citycraft.industry.export.tip": "%s %% is exported untouched",
+  "citycraft.industry.export.tip": "%s %% is always exported, plus whatever is left over",
   "citycraft.industry.effort.tip": "Effort: %1$s. Takes %2$s %% of the factories",
   "citycraft.industry.holds": "Holds %s",
   "citycraft.industry.buyers": "For %s customers",
@@ -712,5 +712,6 @@
   "citycraft.building.sells": "Sells %1$s: %2$s a day",
   "citycraft.milestones.depots": "Stores for: %s",
   "citycraft.milestones.branch": "Industry: %s",
-  "citycraft.industry.no_deposit": "Nothing is extracted: it needs industry on %s (Z)"
+  "citycraft.industry.no_deposit": "Nothing is extracted: it needs industry on %s (Z)",
+  "citycraft.industry.waste": "You export what you then import dearer: lower the %%"
 }

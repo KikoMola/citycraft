@@ -169,10 +169,12 @@ que el dueño haga su primera partida larga y lo diga.** Lo que pidió:
 
 - `Trade` no guarda nada: sale de la ciudad, como `Accounts`. Lo único que se guarda es `Industry`: el plan y lo que hay
   en los almacenes, en centésimas de unidad.
-- `Good` va en orden de fabricación, así que basta recorrerlo una vez. Un empleo ocupado saca o fabrica una unidad al día.
+- `Good` va en orden de fabricación, así que basta recorrerlo una vez. Un empleo ocupado saca o fabrica una unidad al
+  día.
 - El reparto de lo hecho es siempre el mismo: fábricas de casa, tiendas, y lo que sobra se guarda o se exporta. Importar
   cuesta un 25 % más que el precio de fuera, y vender en una tienda deja un 50 % más.
-- El plan de una materia prima es el tanto por ciento que se exporta; el de lo demás, el empeño que se le pone frente a
+- El plan de una materia prima es el tanto por ciento que se exporta sí o sí, y de entrada es 0: primero, las fábricas
+  de casa, y lo que sobra se exporta igual. El de lo demás, el empeño que se le pone frente a
   lo otro que hace su rama. Se cambia de diez en diez.
 - El precio de fuera sube y baja un 18 %, cada cosa a su ritmo. Los almacenes guardan por debajo de 100 y sueltan por
   encima de 105. El sitio propio de una mercancía se llena antes que el de todo.

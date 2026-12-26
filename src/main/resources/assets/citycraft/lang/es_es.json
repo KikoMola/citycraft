@@ -689,7 +689,7 @@
   "citycraft.industry.none_raw": "Dale esta especialidad a un barrio (Z) con yacimiento",
   "citycraft.industry.plants": "Las fábricas dan para %s al día",
   "citycraft.industry.works": "Se sacan %1$s al día y las fábricas dan para %2$s",
-  "citycraft.industry.how": "Primero, lo que se exporta. Debajo, lo que se fabrica",
+  "citycraft.industry.how": "Arriba, el %% que se exporta sí o sí. Debajo, lo que se fabrica",
   "citycraft.industry.needs": "Necesita:",
   "citycraft.industry.price": "Precio fuera: %1$s (%2$s %%)",
   "citycraft.industry.made_of": "Se hace con: %s",
@@ -700,7 +700,7 @@
   "citycraft.industry.sent.tip": "Se exportan: %s",
   "citycraft.industry.no_room": "Sin almacén donde guardarlo",
   "citycraft.industry.kept.tip": "Guardado: %1$s de %2$s",
-  "citycraft.industry.export.tip": "Se exporta sin tocar el %s %%",
+  "citycraft.industry.export.tip": "Se exporta sí o sí el %s %%, y además lo que sobre",
   "citycraft.industry.effort.tip": "Empeño: %1$s. Se lleva el %2$s %% de las fábricas",
   "citycraft.industry.holds": "Caben %s",
   "citycraft.industry.buyers": "Para %s clientes",
@@ -712,5 +712,6 @@
   "citycraft.building.sells": "Vende %1$s: %2$s al día",
   "citycraft.milestones.depots": "Almacenes de: %s",
   "citycraft.milestones.branch": "Industria: %s",
-  "citycraft.industry.no_deposit": "Nadie saca nada: hace falta industria sobre %s (Z)"
+  "citycraft.industry.no_deposit": "Nadie saca nada: hace falta industria sobre %s (Z)",
+  "citycraft.industry.waste": "Exportas lo que luego importas más caro: baja el %%"
 }

@@ -12,7 +12,8 @@ import java.util.Map;
  */
 public record Industry(Map<Good, Integer> plan, Map<Good, Integer> stock) {
     public static final Industry NONE = new Industry(Map.of(), Map.of());
-    public static final int EXPORT = 30;
+    /** De entrada, todo para las fabricas de casa. Lo que sobra se exporta igual. */
+    public static final int EXPORT = 0;
     public static final int EFFORT = 50;
     /** De cuanto en cuanto se cambia. */
     public static final int STEP = 10;

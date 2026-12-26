@@ -298,6 +298,10 @@ final class IndustryPanel {
             g.drawString(Ui.font(), plan, x + 316 - Ui.font().width(plan) / 2, top + 3, Ui.TEXT, false);
         }
         int foot = y + HEIGHT - 17;
+        if (wastes(city, trade)) {
+            g.drawString(Ui.font(), Ui.fit(Component.translatable("citycraft.industry.waste"), width - 16), x + 8, foot + 4, PART, false);
+            return;
+        }
         if (chosen.raw() != null) {
             g.drawString(Ui.font(), Ui.fit(Component.translatable("citycraft.industry.how"), width - 16), x + 8, foot + 4, Ui.MUTED, false);
             return;
@@ -313,6 +317,11 @@ final class IndustryPanel {
             g.drawString(Ui.font(), name(need), left + 18, foot + 4, color, false);
             left += 26 + Ui.font().width(name(need));
         }
+    }
+
+    /** Si se exporta a proposito una materia prima que luego hay que volver a comprar, mas cara. */
+    private boolean wastes(City city, Trade trade) {
+        return chosen.raw() != null && city.industry().plan(chosen.raw()) > 0 && trade.of(chosen.raw()).sent() > 0 && trade.of(chosen.raw()).bought() > 0;
     }
 
     private void cell(GuiGraphics g, int column, int top, String text, String under, int color) {
