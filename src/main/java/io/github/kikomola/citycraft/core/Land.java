@@ -48,11 +48,15 @@ public final class Land {
                 stamp(nice, x, z, 4, -8);
             } else if (kind.zone != null) {
                 stamp(built, x, z, 6, 1.2 + kind.room / 16.0);
-                if (coverage.isTown() && !coverage.serves(Service.GARBAGE, building.key())) {
-                    stamp(nice, x, z, 2.5, -7);
+                for (Service service : Service.values()) {
+                    if (coverage.lacks(service, building)) {
+                        stamp(nice, x, z, 2.5, -service.lack);
+                    }
                 }
             } else if (kind == BuildingKind.FOUNTAIN) {
                 stamp(nice, x, z, 9, 16);
+            } else if (kind == BuildingKind.PRISON) {
+                stamp(nice, x, z, 9, -14); // nadie la quiere cerca
             }
         }
         double[] noise = new double[land.value.length];

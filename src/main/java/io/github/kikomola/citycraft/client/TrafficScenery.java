@@ -108,6 +108,7 @@ final class TrafficScenery implements AutoCloseable {
     private static Vehicle vehicle(Service service) {
         return switch (service) {
             case GARBAGE -> Vehicle.GARBAGE;
+            case POLICE -> Vehicle.POLICE;
         };
     }
 
@@ -234,7 +235,7 @@ final class TrafficScenery implements AutoCloseable {
         }
 
         private Car(Road road, boolean forward, double done, Vehicle kind) {
-            this(road, forward, done, kind, kind == Vehicle.GARBAGE ? 0x3F9A52 : Vehicle.paint(random.nextInt(1000)));
+            this(road, forward, done, kind, kind == Vehicle.GARBAGE ? 0x3F9A52 : kind == Vehicle.POLICE ? 0xE8ECEF : Vehicle.paint(random.nextInt(1000)));
         }
 
         Car(Road road, boolean forward, double done, Vehicle kind, int color) {

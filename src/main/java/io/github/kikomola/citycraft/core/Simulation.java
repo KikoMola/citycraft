@@ -34,7 +34,7 @@ public final class Simulation {
     private Land land;
     private Coverage coverage;
     private Set<Integer> stuffed;
-    private boolean town;
+    private Set<Service> needed;
     private List<Zones.Front> fronts;
 
     public Simulation(Terrain terrain) {
@@ -59,10 +59,10 @@ public final class Simulation {
             water = WaterStatus.of(roads, utilities, power);
             coverage = null;
         }
-        if (coverage == null || town != city.isTown() || !stuffed.equals(city.stuffed())) {
-            town = city.isTown();
+        if (coverage == null || !needed.equals(city.needs()) || !stuffed.equals(city.stuffed())) {
+            needed = city.needs();
             stuffed = city.stuffed();
-            coverage = Coverage.of(roads, utilities, power, water, stuffed, town);
+            coverage = Coverage.of(roads, utilities, power, water, stuffed, needed);
         }
         if (city.roads() != frontsOf) {
             frontsOf = city.roads();
@@ -122,7 +122,7 @@ public final class Simulation {
             }
             int key = building.key();
             Life now = city.life().getOrDefault(key, Life.NEW);
-            int trash = coverage.isTown() && !building.abandoned() && !coverage.serves(Service.GARBAGE, key) ? now.trash() + 1 : Math.max(0, now.trash() - Life.CLEAN);
+            int trash = coverage.lacks(Service.GARBAGE, building) ? now.trash() + 1 : Math.max(0, now.trash() - Life.CLEAN);
             boolean well = !building.abandoned() && trash <= Life.TRASH && power.served().contains(key) && water.served().contains(key);
             int trouble = well ? Math.max(0, now.trouble() - 2) : now.trouble() + 1;
             int people = now.people();

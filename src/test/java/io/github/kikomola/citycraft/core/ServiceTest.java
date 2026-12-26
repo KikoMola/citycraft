@@ -15,7 +15,7 @@ class ServiceTest {
     private static final Terrain PLAINS = new Terrain(MapKind.PLAINS, 1);
     private static final int X = 20;
     private static final int Z = 30;
-    private static final Budget TOWN = Budget.START.day(0, Coverage.TOWN);
+    private static final Budget TOWN = Budget.START.day(0, Service.GARBAGE.from);
 
     /** Una calle de este a oeste, una central y su edificio publico al principio. */
     private static City street(int length, BuildingKind kind) {
@@ -78,7 +78,7 @@ class ServiceTest {
     @Test
     void onlyATownNeedsCollection() {
         City grown = new Simulation(PLAINS).advance(ZoneTest.zoned().clear(ZoneTest.LANDFILL), 25 * Calendar.STEPS_PER_DAY);
-        assertTrue(grown.population() > 0 && grown.budget().peak() < Coverage.TOWN, "" + grown.budget().peak());
+        assertTrue(grown.population() > 0 && grown.budget().peak() < Service.GARBAGE.from, "" + grown.budget().peak());
         assertTrue(grown.life().values().stream().allMatch(life -> life.trash() == 0));
         City town = grown.with(grown.step(), grown.money(), grown.population(), TOWN);
         assertTrue(Land.of(town, coverage(town)).averageValue() < Land.of(grown, coverage(grown)).averageValue());
@@ -96,6 +96,29 @@ class ServiceTest {
         assertEquals(BuildingDraft.Problem.TOO_SMALL, BuildingDraft.of(PLAINS, city, BuildingKind.RECYCLER, X + 10, Z - 3, 2).problem());
         City grown = city.with(0, city.money(), 0, Budget.START.day(0, BuildingKind.RECYCLER.grown));
         assertTrue(grown.place(PLAINS, BuildingKind.RECYCLER, X + 10, Z - 3, 2).utilities().building(Road.node(X + 10, Z - 3)) != null);
+    }
+
+    /** Con una carcel, las comisarias a las que se llega desde ella atienden a la mitad mas. */
+    @Test
+    void aPrisonHelpsTheStations() {
+        City city = street(40, BuildingKind.TOWER).with(0, 1_000_000, 0, Budget.START.day(0, 1_000));
+        city = city.with(city.roads(), city.utilities().with(new Building(BuildingKind.STATION, X + 20, Z - 2, 70, 2, false)));
+        for (int x = X + 4; x < X + 38; x += 2) {
+            city = x == X + 20 ? city : with(city, BuildingKind.APARTMENTS, x);
+        }
+        // La luz y el agua van aparte: aqui se dan por puestas.
+        City jailed = city.with(city.roads(), city.utilities().with(new Building(BuildingKind.PRISON, X + 20, Z + 1, 70, 0, false)));
+        assertEquals(480, police(city).given(Service.POLICE));
+        assertEquals(750, police(jailed).most(jailed.utilities().building(Road.node(X + 20, Z - 2))));
+        assertTrue(police(jailed).given(Service.POLICE) > 480);
+        Building home = city.utilities().building(Road.node(X + 22, Z - 2));
+        assertTrue(Land.of(jailed).value(home) < Land.of(city).value(home) - 5);
+    }
+
+    private static Coverage police(City city) {
+        Set<Integer> all = new HashSet<>();
+        city.utilities().buildings().forEach(building -> all.add(building.key()));
+        return Coverage.of(city.roads(), city.utilities(), new PowerStatus(Set.of(), all, 0, 0, 0), new WaterStatus(all, 0, 0, 0, 0, 0), Set.of(), city.needs());
     }
 
     /** A los dos lados de una calle, la fachada mira hacia ella. */
