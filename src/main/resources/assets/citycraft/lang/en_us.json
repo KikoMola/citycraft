@@ -181,5 +181,18 @@
   "citycraft.broke.text": "Six months in a row in the red. It once had %s residents.",
   "citycraft.broke.menu": "Open the menu",
   "citycraft.help.budget": "Budget",
-  "citycraft.help.budget.key": "M"
+  "citycraft.help.budget.key": "M",
+  "citycraft.road.street_parking": "Street with parking",
+  "citycraft.road.street_parking.desc": "One lane each way, angle parking",
+  "citycraft.road.avenue_parking": "Avenue with parking",
+  "citycraft.road.avenue_parking.desc": "Two lanes each way, kerb parking",
+  "citycraft.road.avenue_bus": "Avenue with bus lanes",
+  "citycraft.road.avenue_bus.desc": "Two lanes each way plus one for buses",
+  "citycraft.road.one_way_parking": "One-way street with parking",
+  "citycraft.road.one_way_parking.desc": "One lane, parking on the right",
+  "citycraft.road.one_way_bus": "One-way street with a bus lane",
+  "citycraft.road.one_way_bus.desc": "One lane, plus one for buses",
+  "citycraft.road.extra.none": "Nothing at the sides",
+  "citycraft.road.extra.parking": "With parking",
+  "citycraft.road.extra.bus": "With bus lane"
 }

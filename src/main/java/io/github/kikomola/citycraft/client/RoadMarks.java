@@ -106,7 +106,7 @@ final class RoadMarks implements AutoCloseable {
                 Road last = current;
                 if (network.isJunction(node)) {
                     double room = here.stream().filter(other -> other.direction() != last.direction())
-                            .mapToDouble(other -> other.type().asphalt).max().orElse(0.5);
+                            .mapToDouble(other -> other.type().crossing()).max().orElse(0.5);
                     boolean acute = here.stream().anyMatch(other -> other.direction() != last.direction() && other.isDiagonal() != last.isDiagonal());
                     return new Approach(room * (acute ? 1.5 : 1) - hop * length, here.size() > 2 && type != RoadType.HIGHWAY);
                 }
@@ -127,13 +127,34 @@ final class RoadMarks implements AutoCloseable {
         void paint() {
             switch (type) {
                 case STREET -> dash(0);
-                case AVENUE -> {
+                case STREET_PARKING -> {
+                    dash(0);
+                    bays(type.extraFrom, type.extraTo, 3);
+                    bays(-type.extraTo, -type.extraFrom, 3);
+                }
+                case AVENUE, AVENUE_PARKING, AVENUE_BUS -> {
                     dash(-4);
                     dash(4);
+                    if (type.extra == RoadType.Extra.PARKING) {
+                        bays(type.extraFrom, type.extraTo, 2);
+                        bays(-type.extraTo, -type.extraFrom, 2);
+                    } else if (type.extra == RoadType.Extra.BUS) {
+                        solid(-type.extraFrom);
+                        solid(type.extraFrom);
+                    }
                 }
                 case ONE_WAY -> arrow(0);
+                case ONE_WAY_PARKING -> {
+                    arrow(-1 * way());
+                    bays(way() > 0 ? type.extraFrom : -type.extraTo, way() > 0 ? type.extraTo : -type.extraFrom, 2);
+                }
                 case ONE_WAY_DOUBLE -> {
                     dash(0);
+                    arrow(-1.5);
+                    arrow(1.5);
+                }
+                case ONE_WAY_BUS -> {
+                    solid(0);
                     arrow(-1.5);
                     arrow(1.5);
                 }
@@ -166,6 +187,24 @@ final class RoadMarks implements AutoCloseable {
             strip(from(), to(), side - LINE, side + LINE);
         }
 
+        private int way() {
+            return road.reversed() ? -1 : 1;
+        }
+
+        /** Las plazas de aparcamiento: dos por tramo en linea y tres en bateria. */
+        private void bays(double left, double right, int count) {
+            if (!landscape.hasParking(road)) {
+                return;
+            }
+            for (int i = 0; i < count; i++) {
+                double at = length * (i + 0.5) / count;
+                double middle = (left + right) / 2;
+                if (landscape.column((int) Math.floor(x(at, middle)), (int) Math.floor(z(at, middle))).paving() == Landscape.Paving.PARKING) {
+                    strip(at - LINE, at + LINE, left, right);
+                }
+            }
+        }
+
         /** Hacia donde se circula, en un tramo si y otro no. */
         private void arrow(double side) {
             double middle = length / 2;
@@ -173,7 +212,7 @@ final class RoadMarks implements AutoCloseable {
                     || middle - 1.8 < from() || middle + 1.8 > to()) {
                 return;
             }
-            double way = road.reversed() ? -1 : 1;
+            double way = way();
             strip(Math.min(middle - 1.6 * way, middle + 0.3 * way), Math.max(middle - 1.6 * way, middle + 0.3 * way), side - 0.16, side + 0.16);
             double y = height(middle, side);
             vertex(middle + 0.2 * way, side - 0.8, y);
@@ -186,7 +225,7 @@ final class RoadMarks implements AutoCloseable {
             if (!approach.zebra) {
                 return;
             }
-            for (double side = -type.asphalt + 0.3; side + 0.7 <= type.asphalt; side += 1.3) {
+            for (double side = -type.crossing() + 0.3; side + 0.7 <= type.crossing(); side += 1.3) {
                 if (Math.abs(side + 0.35) >= type.median) {
                     across(approach.clear + ZEBRA_FROM, approach.clear + ZEBRA_TO, side, side + 0.7, atEnd);
                 }
@@ -194,9 +233,9 @@ final class RoadMarks implements AutoCloseable {
             // Solo se detiene quien llega al cruce: por la derecha, o por toda la calzada si es de un sentido.
             double gap = Math.max(type.median, 0.2);
             if (!type.isOneWay()) {
-                across(approach.clear + STOP_FROM, approach.clear + STOP_TO, atEnd ? gap : -type.asphalt + 0.2, atEnd ? type.asphalt - 0.2 : -gap, atEnd);
+                across(approach.clear + STOP_FROM, approach.clear + STOP_TO, atEnd ? gap : -type.crossing() + 0.2, atEnd ? type.crossing() - 0.2 : -gap, atEnd);
             } else if (atEnd != road.reversed()) {
-                across(approach.clear + STOP_FROM, approach.clear + STOP_TO, -type.asphalt + 0.2, type.asphalt - 0.2, atEnd);
+                across(approach.clear + STOP_FROM, approach.clear + STOP_TO, -type.crossing() + 0.2, type.crossing() - 0.2, atEnd);
             }
         }
 

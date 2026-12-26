@@ -27,7 +27,7 @@ public final class Landscape {
     private static final int PYLON_ROOM = 4;
 
     public enum Paving {
-        ASPHALT, SIDEWALK, MEDIAN, VERGE,
+        ASPHALT, BUS, PARKING, SIDEWALK, MEDIAN, VERGE,
         /** El solar de un edificio. */
         LOT
     }
@@ -240,7 +240,18 @@ public final class Landscape {
         if (distance < type.median && !opens(road.start(), px, pz) && !opens(road.end(), px, pz)) {
             return Paving.MEDIAN;
         }
+        if (type.extra != RoadType.Extra.NONE && distance < type.sidewalk) {
+            double side = ((pz - road.worldZ(0)) * (road.worldX(1) - road.worldX(0)) - (px - road.worldX(0)) * (road.worldZ(1) - road.worldZ(0))) / road.length();
+            if (type.hasExtra(road.reversed() ? -side : side)) {
+                return type.extra == RoadType.Extra.BUS ? Paving.BUS : hasParking(road) ? Paving.PARKING : Paving.SIDEWALK;
+            }
+        }
         return distance < type.asphalt ? Paving.ASPHALT : distance < type.sidewalk ? Paving.SIDEWALK : distance < type.half ? Paving.VERGE : null;
+    }
+
+    /** Junto a un cruce no se aparca. */
+    public boolean hasParking(Road road) {
+        return road.type().extra == RoadType.Extra.PARKING && !network.isJunction(road.start()) && !network.isJunction(road.end());
     }
 
     private boolean opens(int node, double px, double pz) {
@@ -285,9 +296,9 @@ public final class Landscape {
         return column(tree.x(), tree.z()).ground() == terrain.groundY(tree.x(), tree.z()) ? tree : null;
     }
 
-    /** Los arboles que se plantan en los lados de una avenida, uno por tramo a cada lado. */
+    /** Los arboles que se plantan donde queda hierba a los lados, uno por tramo a cada lado. */
     public List<Terrain.Tree> plantedBy(Road road) {
-        if (road.type() != RoadType.AVENUE || (road.x() + road.z()) % 2 != 0) {
+        if (road.type().half - road.type().sidewalk < 2 || (road.x() + road.z()) % 2 == 0) {
             return List.of();
         }
         double dx = (road.worldX(1) - road.worldX(0)) / road.length();

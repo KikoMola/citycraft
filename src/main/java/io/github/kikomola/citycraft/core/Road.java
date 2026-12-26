@@ -13,6 +13,9 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed)
     /** Las celdas se guardan en 10 bits: caben de -512 a 511. */
     private static final int OFFSET = 512;
     private static final int MASK = 1023;
+    /** Los bits de una clave, y donde va lo que no cabe de la clase. */
+    private static final int KEYS = (1 << 24) - 1;
+    private static final int TYPE_REST = 28;
 
     /** El tramo que va de una celda a otra vecina. */
     static Road between(int fromX, int fromZ, int toX, int toZ, RoadType type) {
@@ -95,12 +98,14 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed)
     }
 
     int pack() {
-        return key() << 4 | type.ordinal() << 1 | (reversed ? 1 : 0);
+        // Las clases que no cabian en los tres bits de antes llevan el resto arriba, y asi valen las partidas viejas.
+        return type.ordinal() >> 3 << TYPE_REST | key() << 4 | (type.ordinal() & 7) << 1 | (reversed ? 1 : 0);
     }
 
     static Road unpack(int packed) {
-        int key = packed >>> 4;
+        int key = packed >>> 4 & KEYS;
+        int ordinal = packed >>> TYPE_REST << 3 | packed >> 1 & 7;
         RoadType[] types = RoadType.values();
-        return new Road(nodeX(key >> 2), nodeZ(key >> 2), key & 3, types[Math.min(packed >> 1 & 7, types.length - 1)], (packed & 1) != 0);
+        return new Road(nodeX(key >> 2), nodeZ(key >> 2), key & 3, types[Math.min(ordinal, types.length - 1)], (packed & 1) != 0);
     }
 }

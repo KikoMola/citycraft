@@ -15,6 +15,8 @@
 - Cuatro clases de carretera: calle de un carril por sentido, avenida de dos, y calles de sentido único de uno y de dos
   carriles. Se trazan arrastrando o con dos clics, en línea recta (también en diagonal) o en ángulo, y se ve antes el
   recorrido, el coste y lo que lo impide.
+- Las carreteras pueden llevar algo junto a la acera: aparcamiento, en batería o en línea, o carril bus. Se elige al
+  trazarlas, o se cambia trazando encima.
 - Los cruces se unen solos, con sus pasos de peatones. Las carreteras suben cuestas, abren desmontes y cruzan el agua
   con puentes. Trazar encima otra clase igual o más ancha la cambia, y repetir una de sentido único al
   revés le da la vuelta.

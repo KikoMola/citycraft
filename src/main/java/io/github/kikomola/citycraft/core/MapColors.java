@@ -25,6 +25,12 @@ public final class MapColors {
         if (column.paving() == Landscape.Paving.ASPHALT) {
             return 0x484849;
         }
+        if (column.paving() == Landscape.Paving.BUS) {
+            return 0x45070A;
+        }
+        if (column.paving() == Landscape.Paving.PARKING) {
+            return 0x7D7D7D;
+        }
         if (column.paving() == Landscape.Paving.SIDEWALK) {
             return 0x9E9E9E;
         }
