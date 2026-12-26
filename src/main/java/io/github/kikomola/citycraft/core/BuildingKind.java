@@ -43,7 +43,36 @@ public enum BuildingKind {
     FIRE_HEADQUARTERS(3, 3, 17_000, 350, 80, 40, Service.FIRE, 3_200, 48, Milestone.CITY),
     PLAYGROUND(2, 2, 1_800, 20, 0, 0, Service.LEISURE, 300, 14, Milestone.VILLAGE),
     PARK(4, 4, 6_000, 60, 0, 6, Service.LEISURE, 1_500, 28, Milestone.VILLAGE),
-    SPORTS(4, 3, 9_000, 100, 40, 6, Service.LEISURE, 2_500, 40, Milestone.TOWN);
+    SPORTS(4, 3, 9_000, 100, 40, 6, Service.LEISURE, 2_500, 40, Milestone.TOWN),
+    VENUE(1, 2, Zone.LEISURE_LOW, 20, 5, 6),
+    LEISURE_CENTRE(2, 2, Zone.LEISURE_HIGH, 110, 26, 30),
+    GALLERY(1, 2, Zone.CULTURE_LOW, 12, 3, 5),
+    CULTURE_CENTRE(2, 2, Zone.CULTURE_HIGH, 70, 14, 26),
+    // Los parques
+    SQUARE(3, 3, 4_500, 45, 10, 2, Service.LEISURE, 900, 22, Milestone.VILLAGE),
+    ROSE_GARDEN(2, 2, 2_600, 30, 0, 4, Service.LEISURE, 400, 16, Milestone.TOWN),
+    DOG_PARK(2, 2, 1_600, 18, 0, 2, Service.LEISURE, 350, 16, Milestone.TOWN),
+    POND(4, 3, 7_000, 60, 0, 10, Service.LEISURE, 1_600, 30, Milestone.CITY),
+    ZEN_GARDEN(3, 2, 8_000, 70, 5, 6, Service.LEISURE, 900, 26, Milestone.BIG_CITY),
+    BOTANIC(4, 3, 16_000, 160, 40, 20, Service.LEISURE, 2_600, 42, Milestone.BIG_CITY),
+    // El deporte
+    BASKETBALL(2, 2, 1_500, 15, 5, 0, Service.LEISURE, 350, 14, Milestone.VILLAGE),
+    TENNIS(3, 2, 3_200, 35, 10, 2, Service.LEISURE, 600, 20, Milestone.TOWN),
+    SKATE_PARK(2, 2, 2_400, 22, 5, 0, Service.LEISURE, 500, 20, Milestone.TOWN),
+    CLIMBING(2, 2, 3_800, 35, 10, 0, Service.LEISURE, 600, 22, Milestone.CITY),
+    SWIMMING_POOL(3, 3, 11_000, 140, 60, 40, Service.LEISURE, 1_800, 34, Milestone.CITY),
+    GYMNASIUM(3, 3, 15_000, 180, 90, 15, Service.LEISURE, 2_600, 40, Milestone.BIG_CITY),
+    STADIUM(6, 5, 75_000, 700, 400, 60, Service.LEISURE, 9_000, 110, Milestone.CAPITAL),
+    // Los monumentos: atienden a pocos, pero suben mucho el suelo
+    STATUE(1, 1, 1_200, 6, 2, 0, Service.LEISURE, 100, 8, Milestone.VILLAGE),
+    OBELISK(2, 2, 5_000, 20, 5, 0, Service.LEISURE, 250, 14, Milestone.CITY),
+    CLOCK_TOWER(2, 2, 6_500, 35, 10, 0, Service.LEISURE, 350, 16, Milestone.CITY),
+    OLD_MILL(2, 2, 5_500, 30, 0, 0, Service.LEISURE, 300, 16, Milestone.CITY),
+    LIGHTHOUSE(2, 2, 9_000, 45, 20, 0, Service.LEISURE, 400, 20, Milestone.BIG_CITY),
+    ARCH(3, 2, 14_000, 50, 15, 0, Service.LEISURE, 500, 22, Milestone.BIG_CITY),
+    CASTLE(4, 3, 26_000, 110, 20, 4, Service.LEISURE, 1_200, 34, Milestone.CAPITAL),
+    COLOSSUS(3, 3, 60_000, 180, 60, 0, Service.LEISURE, 2_500, 60, Milestone.METROPOLIS),
+    OFFICE(2, 2, Zone.OFFICES, 40, 5, 14);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -123,6 +152,25 @@ public enum BuildingKind {
             case COM_LOW -> SHOP;
             case COM_HIGH -> STORE;
             case INDUSTRY -> FACTORY;
+            case LEISURE_LOW -> VENUE;
+            case LEISURE_HIGH -> LEISURE_CENTRE;
+            case CULTURE_LOW -> GALLERY;
+            case CULTURE_HIGH -> CULTURE_CENTRE;
+            case OFFICES -> OFFICE;
+        };
+    }
+
+    /** Hasta que nivel llega. */
+    public int grades() {
+        return this == OFFICE ? Grade.HIGHEST : Grade.MOST;
+    }
+
+    /** Cuantas formas distintas tiene en cada nivel. */
+    public int designs() {
+        return switch (this) {
+            case HOUSE, APARTMENTS, SHOP, STORE, FACTORY -> 8;
+            case VENUE, LEISURE_CENTRE, GALLERY, CULTURE_CENTRE, OFFICE -> 5;
+            default -> 1;
         };
     }
 
@@ -136,6 +184,37 @@ public enum BuildingKind {
             case INCINERATOR -> 60;
             case CREMATORIUM -> 12;
             default -> 0;
+        };
+    }
+
+    /** Lo que sube el valor del suelo que tiene al lado un sitio de todos, o 0. */
+    public int beauty() {
+        return switch (this) {
+            case PLAYGROUND, SPORTS -> 9;
+            case BASKETBALL, TENNIS, SKATE_PARK, CLIMBING, SWIMMING_POOL, GYMNASIUM -> 8;
+            case STADIUM -> 5; // los dias de partido no se puede dormir
+            case DOG_PARK -> 7;
+            case STATUE -> 10;
+            case SQUARE -> 12;
+            case ROSE_GARDEN -> 13;
+            case OLD_MILL -> 14;
+            case ZEN_GARDEN -> 15;
+            case PARK, POND, BOTANIC, OBELISK, CLOCK_TOWER -> 16;
+            case LIGHTHOUSE -> 17;
+            case ARCH -> 20;
+            case CASTLE -> 24;
+            case COLOSSUS -> 26;
+            default -> 0;
+        };
+    }
+
+    /** La pestana en la que esta, si es de algun servicio. */
+    @Nullable
+    public Service.Group group() {
+        return switch (this) {
+            case SPORTS, BASKETBALL, TENNIS, SKATE_PARK, CLIMBING, SWIMMING_POOL, GYMNASIUM, STADIUM -> Service.Group.SPORT;
+            case STATUE, OBELISK, CLOCK_TOWER, OLD_MILL, LIGHTHOUSE, ARCH, CASTLE, COLOSSUS -> Service.Group.MONUMENTS;
+            default -> service == null ? null : service.group;
         };
     }
 

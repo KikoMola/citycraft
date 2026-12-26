@@ -107,7 +107,7 @@ class ZoneTest {
                 }
             }
         }
-        for (Zone zone : Zone.values()) {
+        for (Zone zone : List.of(Zone.RES_LOW, Zone.RES_HIGH, Zone.COM_LOW, Zone.COM_HIGH, Zone.INDUSTRY)) {
             assertTrue(kinds.contains(BuildingKind.of(zone)), zone.id());
         }
         assertTrue(city.population() > 150, "vecinos: " + city.population());
@@ -116,6 +116,54 @@ class ZoneTest {
         // El reparto de empleos acompana a los vecinos.
         Demand demand = Demand.of(city);
         assertTrue(demand.jobs() > city.population() / 4 && demand.jobs() < city.population() * 2, demand + " con " + city.population());
+    }
+
+    /** Con gente suficiente, tambien se piden ocio y cultura, y crecen en sus zonas y no en las de las tiendas. */
+    @Test
+    void leisureAndCultureGrowToo() {
+        City city = new Simulation(PLAINS).advance(zoned(), 480 * DAY);
+        Demand before = Demand.of(city);
+        assertTrue(before.leisure() > 0 && before.culture() > 0, before.toString());
+        assertTrue(city.utilities().buildings().stream().noneMatch(building -> building.kind() == BuildingKind.VENUE || building.kind() == BuildingKind.GALLERY));
+        // Lo que era industria al otro lado de la ultima calle, para ellos.
+        Set<Integer> free = new HashSet<>(city.zones().cells());
+        free.removeIf(cell -> !city.utilities().isFree(cell));
+        int middle = X + 13;
+        City mixed = city.paint(PLAINS, Zone.LEISURE_LOW, Road.node(X, Z), Road.node(middle, Z + 31)).paint(PLAINS, Zone.CULTURE_LOW, Road.node(middle + 1, Z), Road.node(X + 26, Z + 31));
+        City later = new Simulation(PLAINS).advance(mixed, 480 * DAY);
+        Set<BuildingKind> kinds = new HashSet<>();
+        later.utilities().buildings().forEach(building -> kinds.add(building.kind()));
+        assertTrue(kinds.contains(BuildingKind.VENUE) && kinds.contains(BuildingKind.GALLERY), kinds + " en " + free.size() + " celdas");
+        assertTrue(Demand.of(later).leisure() < before.leisure(), Demand.of(later).toString());
+    }
+
+    /** Las oficinas se piden mas cuanto mas se ha estudiado, y le quitan empleos a la industria. Tienen su impuesto. */
+    @Test
+    void officesNeedStudies() {
+        City city = new Simulation(PLAINS).advance(zoned(), 480 * DAY);
+        City before = city.withStudies(0);
+        City after = city.withStudies(City.EDUCATED);
+        assertTrue(Demand.of(before).offices() > 0 && Demand.of(after).offices() > Demand.of(before).offices(), Demand.of(before) + " " + Demand.of(after));
+        assertTrue(Demand.of(before.tax(Zone.Group.OFFICES, Budget.MAX_TAX)).offices() < Demand.of(before).offices());
+        assertEquals(Demand.of(after).shops(), Demand.of(after.tax(Zone.Group.OFFICES, Budget.MAX_TAX)).shops());
+        City later = new Simulation(PLAINS).advance(zoned().paint(PLAINS, Zone.OFFICES, Road.node(X + 14, Z + 10), Road.node(X + 26, Z + 18)), 480 * DAY);
+        assertTrue(later.utilities().buildings().stream().anyMatch(building -> building.kind() == BuildingKind.OFFICE));
+        assertTrue(Accounts.of(later).offices() > 0);
+    }
+
+    /** Las partidas de la 0.1 guardaban la zona en tres bits. */
+    @Test
+    void oldZonesStillLoad() {
+        int cell = Road.node(X, Z);
+        Zones old = Zones.unpack(List.of(cell << 3 | Zone.COM_HIGH.ordinal(), Road.node(X + 1, Z) << 3 | Zone.INDUSTRY.ordinal()));
+        assertEquals(Zone.COM_HIGH, old.at(cell));
+        assertEquals(Zone.INDUSTRY, old.at(Road.node(X + 1, Z)));
+        assertEquals(old, Zones.unpack(old.pack()));
+        for (Zone zone : Zone.values()) {
+            Zones one = Zones.EMPTY.paint(Set.of(cell, 0), zone);
+            assertEquals(one, Zones.unpack(one.pack()));
+            assertEquals(Zones.EMPTY, one.apply(one.patchTo(Zones.EMPTY)));
+        }
     }
 
     @Test

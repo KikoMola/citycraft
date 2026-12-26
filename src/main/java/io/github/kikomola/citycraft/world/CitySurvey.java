@@ -72,8 +72,6 @@ public record CitySurvey(float[] heights, List<Window> windows, List<Lamp> lamps
     }
 
     private static boolean isWindow(BlockState state) {
-        Block block = state.getBlock();
-        return block == Blocks.LIGHT_BLUE_STAINED_GLASS || block == Blocks.BLUE_STAINED_GLASS || block == Blocks.CYAN_STAINED_GLASS || block == Blocks.GREEN_STAINED_GLASS
-                || block == Blocks.LIGHT_GRAY_STAINED_GLASS || block == Blocks.GLASS || block == Blocks.YELLOW_STAINED_GLASS;
+        return Lot.PANES.contains(state.getBlock());
     }
 }

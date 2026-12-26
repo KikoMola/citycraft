@@ -43,7 +43,7 @@ public final class ServicePainter extends Lot {
             case PLAYGROUND -> painter.playground();
             case PARK -> painter.park(landscape.water().served().contains(building.key()));
             case SPORTS -> painter.sports();
-            default -> throw new IllegalArgumentException(building.kind().id());
+            default -> Commons.paint(canvas, building);
         }
     }
 

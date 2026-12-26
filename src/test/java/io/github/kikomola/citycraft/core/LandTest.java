@@ -33,6 +33,22 @@ class LandTest {
         assertTrue(crowd > alone + 3, alone + " " + crowd);
     }
 
+    /** El ocio paga mas, pero al lado se vive peor; la cultura, al reves. Diez bares juntos molestan lo mismo que uno. */
+    @Test
+    void leisureIsNoisyAndCultureIsNice() {
+        Building bar = new Building(BuildingKind.VENUE, 42, 40, 70);
+        Building shop = new Building(BuildingKind.SHOP, 42, 40, 70);
+        Building gallery = new Building(BuildingKind.GALLERY, 42, 40, 70);
+        double beside = Land.of(with(HOME, shop)).value(HOME);
+        double noisy = Land.of(with(HOME, bar)).value(HOME);
+        double nice = Land.of(with(HOME, gallery)).value(HOME);
+        assertTrue(noisy < beside - 4 && nice > beside + 4, noisy + " " + beside + " " + nice);
+        double party = Land.of(with(HOME, bar, new Building(BuildingKind.VENUE, 39, 40, 70))).value(HOME);
+        assertTrue(party > noisy - 4, noisy + " " + party);
+        assertTrue(Land.of(with(bar)).taxed(bar) > Land.of(with(shop)).taxed(shop));
+        assertTrue(Land.of(with(gallery)).taxed(gallery) < Land.of(with(shop)).taxed(shop));
+    }
+
     /** Un parque anima mas que un parque infantil, y los dos, algo. */
     @Test
     void parksRaiseIt() {

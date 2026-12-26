@@ -226,12 +226,15 @@ public final class Simulation {
             }
             double value = ground.value(building);
             Life life = city.life().getOrDefault(building.key(), Life.NEW);
-            boolean home = building.kind().zone.group == Zone.Group.HOMES;
-            Building better = building.graded(Math.min(Grade.MOST, building.grade() + 1));
+            Zone.Group group = building.kind().zone.group;
+            boolean home = group == Zone.Group.HOMES;
+            // El ocio, la cultura y las oficinas crecen con lo que se pide de cada uno, sobren o no empleos.
+            boolean own = group == Zone.Group.LEISURE || group == Zone.Group.CULTURE || group == Zone.Group.OFFICES;
+            Building better = building.graded(Math.min(building.kind().grades(), building.grade() + 1));
             if (Grade.falls(building, value, city.studies())) {
                 changed.add(building.graded(building.grade() - 1));
             } else if (Grade.rises(building, value, city.studies()) && life.trouble() == 0
-                    && (home ? demand.homes() > 0 && life.people() >= capacity(city, building) : jobs + better.room() - building.room() <= mostJobs) && power.served().contains(building.key()) && water.served().contains(building.key())
+                    && (home ? demand.homes() > 0 && life.people() >= capacity(city, building) : own ? demand.of(group) > 0 : jobs + better.room() - building.room() <= mostJobs) && power.served().contains(building.key()) && water.served().contains(building.key())
                     && better.load() - building.load() <= sparePower && better.water() - building.water() <= spareWater) {
                 sparePower -= better.load() - building.load();
                 spareWater -= better.water() - building.water();

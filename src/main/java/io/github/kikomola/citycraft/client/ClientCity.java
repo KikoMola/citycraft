@@ -492,6 +492,14 @@ public final class ClientCity {
         showSound = false;
     }
 
+    /** Cierra el panel que haya abierto a la derecha. */
+    public void closeSide() {
+        showBudget = false;
+        showSun = false;
+        showGoals = false;
+        showSound = false;
+    }
+
     /** Si estan abiertos los objetivos. */
     public boolean showGoals() {
         return showGoals;

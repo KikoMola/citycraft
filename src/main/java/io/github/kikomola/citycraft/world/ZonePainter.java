@@ -5,22 +5,48 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /** Los edificios que crecen en las zonas. */
-final class ZonePainter extends Lot {
+final class ZonePainter extends Plan {
     private static final Block[] WALLS = {Blocks.WHITE_TERRACOTTA, Blocks.SMOOTH_SANDSTONE, Blocks.BRICKS, Blocks.LIGHT_GRAY_TERRACOTTA};
     private static final Block[] ROOFS = {Blocks.BRICKS, Blocks.DEEPSLATE_TILES, Blocks.DARK_OAK_PLANKS, Blocks.RED_TERRACOTTA};
     private static final Block[] AWNINGS = {Blocks.RED_WOOL, Blocks.GREEN_WOOL, Blocks.BLUE_WOOL, Blocks.ORANGE_WOOL};
 
-    /** Para que no todas las casas sean del mismo color. */
-    private final int look;
-    private final int grade;
-
     private ZonePainter(Canvas canvas, Building building) {
         super(canvas, building);
-        this.grade = building.grade();
-        this.look = Math.floorMod(building.x() * 7 + building.z() * 13, 4);
     }
 
+    /** Las formas que ya habia en la 0.1, que valen para los tres niveles. Las nuevas cambian con el nivel. */
+    private static final int OLD = 3;
+
     static void paint(Canvas canvas, Building building) {
+        int design = building.design();
+        switch (building.kind()) {
+            case VENUE -> Venues.paint(canvas, building, design);
+            case LEISURE_CENTRE -> Resorts.paint(canvas, building, design);
+            case GALLERY -> Galleries.paint(canvas, building, design);
+            case CULTURE_CENTRE -> Museums.paint(canvas, building, design);
+            case OFFICE -> Offices.paint(canvas, building, design);
+            default -> {
+                if (design < OLD) {
+                    first(canvas, building);
+                } else {
+                    more(canvas, building, design - OLD);
+                }
+            }
+        }
+    }
+
+    private static void more(Canvas canvas, Building building, int form) {
+        switch (building.kind()) {
+            case HOUSE -> Homes.paint(canvas, building, form);
+            case APARTMENTS -> Flats.paint(canvas, building, form);
+            case SHOP -> Shops.paint(canvas, building, form);
+            case STORE -> Stores.paint(canvas, building, form);
+            case FACTORY -> Factories.paint(canvas, building, form);
+            default -> throw new IllegalArgumentException(building.kind().id());
+        }
+    }
+
+    private static void first(Canvas canvas, Building building) {
         ZonePainter painter = new ZonePainter(canvas, building);
         switch (building.kind()) {
             case HOUSE -> {

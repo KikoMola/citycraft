@@ -68,7 +68,7 @@ public final class GameCodecs {
             Codec.INT.fieldOf("level").forGetter(Building::level),
             Codec.intRange(0, 3).optionalFieldOf("facing", 0).forGetter(Building::facing),
             Codec.BOOL.optionalFieldOf("abandoned", false).forGetter(Building::abandoned),
-            Codec.intRange(1, Grade.MOST).optionalFieldOf("grade", 1).forGetter(Building::grade)
+            Codec.intRange(1, Grade.HIGHEST).optionalFieldOf("grade", 1).forGetter(Building::grade)
     ).apply(i, Building::new));
     /** Cada cable o tramo de tuberia son dos numeros seguidos. */
     private static final Codec<Collection<Span>> SPANS = NUMBERS.xmap(
@@ -110,13 +110,14 @@ public final class GameCodecs {
             TAX.fieldOf("homes").forGetter(Budget::homes),
             TAX.fieldOf("shops").forGetter(Budget::shops),
             TAX.fieldOf("industry").forGetter(Budget::industry),
+            TAX.optionalFieldOf("offices", Budget.FAIR_TAX).forGetter(Budget::offices),
             LOAN.optionalFieldOf("loan").forGetter(budget -> Optional.ofNullable(budget.loan())),
             Codec.INT.fieldOf("loan_days").forGetter(Budget::loanTurns),
             Codec.INT.fieldOf("red_days").forGetter(Budget::redTurns),
             Codec.INT.fieldOf("peak").forGetter(Budget::peak),
             Codec.BOOL.fieldOf("broke").forGetter(Budget::broke)
-    ).apply(i, (homes, shops, industry, loan, loanTurns, redTurns, peak, broke) ->
-            new Budget(homes, shops, industry, loan.orElse(null), loanTurns, redTurns, peak, broke)));
+    ).apply(i, (homes, shops, industry, offices, loan, loanTurns, redTurns, peak, broke) ->
+            new Budget(homes, shops, industry, offices, loan.orElse(null), loanTurns, redTurns, peak, broke)));
 
     /** Cada estacion de tranvia en un numero: su celda y si es un final. */
     public static final Codec<Map<Integer, Boolean>> STATIONS = NUMBERS.xmap(

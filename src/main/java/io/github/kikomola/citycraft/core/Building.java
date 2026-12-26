@@ -7,7 +7,7 @@ package io.github.kikomola.citycraft.core;
  * @param level     el bloque de suelo sobre el que se levanta, el mismo en todo el solar
  * @param facing    hacia donde tiene la calle: 0, norte; 1, este; 2, sur; 3, oeste
  * @param abandoned si se ha quedado vacio por faltarle algo
- * @param grade     el nivel de lo que crece en una zona, de 1 a {@link Grade#MOST}
+ * @param grade     el nivel de lo que crece en una zona, de 1 a {@link BuildingKind#grades}
  */
 public record Building(BuildingKind kind, int x, int z, int level, int facing, boolean abandoned, int grade) {
     public Building(BuildingKind kind, int x, int z, int level, int facing, boolean abandoned) {
@@ -26,12 +26,9 @@ public record Building(BuildingKind kind, int x, int z, int level, int facing, b
         return new Building(kind, x, z, level, facing, abandoned, now);
     }
 
-    /** Cuantas formas tiene lo que crece en cada zona. */
-    public static final int DESIGNS = 3;
-
-    /** Cual de ellas le toca, segun donde esta. */
+    /** Cual de las formas de su clase le toca, segun donde esta. */
     public int design() {
-        return (int) Math.floorMod(Noise.hash(key(), 7, 61), (long) DESIGNS);
+        return (int) Math.floorMod(Noise.hash(key(), 7, 61), (long) kind.designs());
     }
 
     /** Vecinos o empleos que caben. */
@@ -97,17 +94,22 @@ public record Building(BuildingKind kind, int x, int z, int level, int facing, b
 
     // --- Para guardarlo en dos numeros ---
 
+    private static final int HIGH_GRADE = 20;
+
     int packPlace() {
         return key() << 8 | level;
     }
 
     int packKind() {
-        return kind.ordinal() << 5 | grade - 1 << 3 | facing << 1 | (abandoned ? 1 : 0);
+        // El nivel ocupa dos bits, como en la 0.1, y el que falta para las oficinas va arriba del todo.
+        return grade - 1 >> 2 << HIGH_GRADE | kind.ordinal() << 5 | (grade - 1 & 3) << 3 | facing << 1 | (abandoned ? 1 : 0);
     }
 
     static Building unpack(int place, int kind) {
         BuildingKind[] kinds = BuildingKind.values();
         int node = place >>> 8;
-        return new Building(kinds[Math.min(kind >>> 5, kinds.length - 1)], Road.nodeX(node), Road.nodeZ(node), place & 0xFF, kind >> 1 & 3, (kind & 1) != 0, Math.min(Grade.MOST, (kind >> 3 & 3) + 1));
+        BuildingKind what = kinds[Math.min((kind & (1 << HIGH_GRADE) - 1) >>> 5, kinds.length - 1)];
+        int grade = (kind >>> HIGH_GRADE << 2 | kind >> 3 & 3) + 1;
+        return new Building(what, Road.nodeX(node), Road.nodeZ(node), place & 0xFF, kind >> 1 & 3, (kind & 1) != 0, Math.min(what.grades(), grade));
     }
 }
