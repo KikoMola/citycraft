@@ -33,6 +33,7 @@ import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Coverage;
+import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.Loan;
@@ -42,6 +43,7 @@ import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Service;
+import io.github.kikomola.citycraft.core.Simulation;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Trams;
@@ -707,13 +709,29 @@ public class CityScreen extends Screen {
             problems++;
         } else {
             if (kind.zone != null) {
-                lines.add(Component.translatable(kind.zone.group == Zone.Group.HOMES ? "citycraft.building.homes" : "citycraft.building.jobs", kind.room));
+                lines.add(Component.translatable(kind.zone.group == Zone.Group.HOMES ? "citycraft.building.homes" : "citycraft.building.jobs", inspected.room()));
+                lines.add(Component.translatable("citycraft.building.grade", inspected.grade(), Grade.MOST));
             }
             if (kind.isPlant()) {
                 lines.add(Component.translatable("citycraft.power.output", Ui.number(inspected.power(city.terrain()))));
             }
             if (kind.zone != null) {
                 lines.add(Component.translatable("citycraft.building.value", Math.round(city.land().value(inspected))));
+                if (inspected.grade() < Grade.MOST) {
+                    // Solo lo que falta para subir.
+                    int value = Grade.value(kind.zone, inspected.grade() + 1);
+                    int studies = Grade.studies(kind.zone, inspected.grade() + 1);
+                    if (city.land().value(inspected) < value) {
+                        lines.add(Component.translatable("citycraft.building.needs_value", inspected.grade() + 1, value));
+                    }
+                    if (100 * city.city().studies() < studies * City.EDUCATED) {
+                        lines.add(Component.translatable("citycraft.building.needs_studies", inspected.grade() + 1, studies));
+                    }
+                    if (Simulation.sparePower(city.city().utilities(), city.landscape().power()) < kind.load / 2
+                            || Simulation.spareWater(city.city().utilities(), city.landscape().water()) < kind.water / 2) {
+                        lines.add(Component.translatable("citycraft.building.needs_supply", inspected.grade() + 1));
+                    }
+                }
             }
             Coverage coverage = city.landscape().coverage();
             if (kind.service != null && kind.serves > 0) {

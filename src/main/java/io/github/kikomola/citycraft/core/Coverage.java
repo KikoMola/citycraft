@@ -59,10 +59,10 @@ public final class Coverage {
             Reach reach = coverage.reaches.get(service);
             List<Building> asking = utilities.buildings().stream().filter(service::isFor).toList();
             reach.places = asking.size();
-            reach.asked = asking.stream().mapToInt(building -> building.kind().room).sum();
+            reach.asked = asking.stream().mapToInt(building -> building.room()).sum();
             List<Offer> offers = new ArrayList<>();
             List<Building> working = utilities.buildings().stream().filter(from -> from.kind().service == service && !full.contains(from.key())
-                    && (from.kind().load == 0 || power.served().contains(from.key())) && (from.kind().water == 0 || water.served().contains(from.key()))).toList();
+                    && (from.load() == 0 || power.served().contains(from.key())) && (from.water() == 0 || water.served().contains(from.key()))).toList();
             // Los que no atienden a nadie ayudan a los demas a los que llegan.
             Set<Integer> helped = new HashSet<>();
             working.stream().filter(from -> from.kind().serves == 0)
@@ -85,7 +85,7 @@ public final class Coverage {
             offers.sort(Comparator.comparingDouble(Offer::distance).thenComparingInt(offer -> offer.to.key()).thenComparingInt(offer -> offer.from.key()));
             for (Offer offer : offers) {
                 int busy = coverage.used.getOrDefault(offer.from.key(), 0);
-                int need = offer.to.kind().room;
+                int need = offer.to.room();
                 if (!reach.served.containsKey(offer.to.key()) && busy + need <= coverage.most(offer.from)) {
                     reach.served.put(offer.to.key(), offer.from.key());
                     coverage.used.put(offer.from.key(), busy + need);

@@ -41,13 +41,13 @@ public final class Land {
             BuildingKind kind = building.kind();
             double x = building.centerX() / Grid.CELL;
             double z = building.centerZ() / Grid.CELL;
-            if (kind.pollution() > 0 && !building.abandoned()) {
-                stamp(land.pollution, x, z, 4 + kind.pollution() / 8.0, kind.pollution());
+            if (building.pollution() > 0 && !building.abandoned()) {
+                stamp(land.pollution, x, z, 4 + building.pollution() / 8.0, building.pollution());
             }
             if (building.abandoned()) {
                 stamp(nice, x, z, 4, -8);
             } else if (kind.zone != null) {
-                stamp(built, x, z, 6, 1.2 + kind.room / 16.0);
+                stamp(built, x, z, 6, 1.2 + building.room() / 16.0);
                 for (Service service : Service.values()) {
                     if (coverage.lacks(service, building)) {
                         stamp(nice, x, z, 2.5, -service.lack);

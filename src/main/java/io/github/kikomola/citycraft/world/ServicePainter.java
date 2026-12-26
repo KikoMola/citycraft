@@ -458,15 +458,6 @@ public final class ServicePainter extends Lot {
         tree(13, 13, 3);
     }
 
-    /** Un seto bajo. */
-    private void low(int u0, int v0, int u1, int v1) {
-        for (int u = u0; u <= u1; u++) {
-            for (int v = v0; v <= v1; v++) {
-                leaf(u, 0, v, Blocks.AZALEA_LEAVES);
-            }
-        }
-    }
-
     /** Dos plantas de ladrillo y un patio con su pista. Mide 24 por 16. */
     private void primary() {
         box(0, -1, 0, 23, -1, 15, Blocks.SMOOTH_STONE);

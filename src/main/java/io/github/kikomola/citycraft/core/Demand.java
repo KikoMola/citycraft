@@ -35,9 +35,9 @@ public record Demand(int homes, int shops, int industry, int jobs) {
             Zone zone = building.kind().zone;
             if (zone != null && !building.abandoned()) {
                 switch (zone.group) {
-                    case HOMES -> housing += building.kind().room;
-                    case SHOPS -> shopJobs += building.kind().room;
-                    case INDUSTRY -> industryJobs += building.kind().room;
+                    case HOMES -> housing += building.room();
+                    case SHOPS -> shopJobs += building.room();
+                    case INDUSTRY -> industryJobs += building.room();
                 }
             }
         }

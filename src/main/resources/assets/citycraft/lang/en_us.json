@@ -338,5 +338,9 @@
   "citycraft.road.street_tram_side.desc": "Single track on the right, parking on the left",
   "citycraft.road.extra.tram": "With tram track in the middle",
   "citycraft.road.extra.tram_side": "With track on one side and parking on the other",
-  "citycraft.budget.transport": "Transport"
+  "citycraft.budget.transport": "Transport",
+  "citycraft.building.grade": "Level %s of %s",
+  "citycraft.building.needs_value": "For level %s: land value of %s or more",
+  "citycraft.building.needs_studies": "For level %s: %s%% educated",
+  "citycraft.building.needs_supply": "For level %s: power and water to spare"
 }

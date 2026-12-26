@@ -78,6 +78,15 @@ abstract class Lot {
         }
     }
 
+    /** Un seto bajo. */
+    final void low(int u0, int v0, int u1, int v1) {
+        for (int u = u0; u <= u1; u++) {
+            for (int v = v0; v <= v1; v++) {
+                leaf(u, 0, v, Blocks.AZALEA_LEAVES);
+            }
+        }
+    }
+
     /** Un cilindro. */
     final void round(double centerU, int y0, double centerV, double radius, int y1, Block block) {
         for (int u = (int) Math.floor(centerU - radius); u <= centerU + radius; u++) {

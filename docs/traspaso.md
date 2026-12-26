@@ -75,6 +75,23 @@ desbloquea hacia los 300 y lo grande hacia los 1.000; si faltan, bajan el valor 
 y los muertos sin enterrar vacían edificios. Los vehículos de los servicios son decorativos. Un botón «Servicios» con
 pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para otro bloque, con los incendios.
 
+## Cuarto bloque
+
+Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
+
+1. **Niveles de edificios.** Hecho. Tres por zona, que suben con el valor del suelo y los estudios.
+2. **Más variedad.** Dos o tres edificios distintos por zona y nivel.
+3. **Incendios y bomberos.** Parque pequeño y central; sin ellos, el fuego puede pasar al edificio de al lado. Pocos
+   incendios, y nunca en pueblos de menos de 200 vecinos.
+4. **Parques y ocio.** Parque infantil, parque grande y campo de deportes.
+5. **Noche, sol y sombras**, con lo que pidió el dueño:
+   - Un día dura **30 segundos a velocidad x1** (antes, 2). El dinero y el crecimiento no pueden ir 15 veces más lentos:
+     hay que separar su ritmo del calendario.
+   - El sol está **fijo por defecto**. Un menú deja moverlo, para hacer tomas de cine, y otra opción hace que siga la
+     hora de la ciudad.
+   - Las **luces y las sombras** tienen que responder a donde esté el sol. Ventanas y farolas encendidas de noche, solo
+     como decoración y con opción de quitarlas.
+
 ## Decidido en la fase 1
 
 - **Cuadrícula de celdas de 8 bloques** (`core/Grid`), media chunk: una celda es una calle de dos carriles con aceras o
@@ -212,6 +229,15 @@ pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para 
 - Al llegar a un final, el tranvía sale por la misma vía y cruza a la suya en un cambio de aguja, tres tramos después.
 - **`RoadType.hasSides`**: una carretera que no es igual por los dos lados cuenta en qué sentido se trazó.
 - Las vías son una malla (`client/RoadMarks`), con las mismas curvas por las que van los tranvías (`core/TramPath`).
+
+## Decidido en los niveles
+
+- **`Building.grade`**, de 1 a 3; `level` es la altura del suelo. Lo que pide cada nivel está en `core/Grade`. Los vecinos,
+  la luz, el agua y la contaminación se piden al edificio (`building.room()`…) y no a su clase, que son los del nivel 1.
+- Las tiendas y las fábricas suben si hay gente para sus empleos, aunque la demanda esté a cero: tiran de la ciudad.
+- Nada sube si no sobran luz y agua: mejorar no puede dejar a nadie sin servicio.
+- **La luz de las torres** (`CityWorks.dress`): el servidor solo manda la del terreno virgen. Por encima hay que rellenarla
+  de cielo, o lo alto sale negro.
 
 ## Lo que vale del otro mod
 

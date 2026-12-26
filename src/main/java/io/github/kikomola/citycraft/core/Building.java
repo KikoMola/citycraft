@@ -7,14 +7,43 @@ package io.github.kikomola.citycraft.core;
  * @param level     el bloque de suelo sobre el que se levanta, el mismo en todo el solar
  * @param facing    hacia donde tiene la calle: 0, norte; 1, este; 2, sur; 3, oeste
  * @param abandoned si se ha quedado vacio por faltarle algo
+ * @param grade     el nivel de lo que crece en una zona, de 1 a {@link Grade#MOST}
  */
-public record Building(BuildingKind kind, int x, int z, int level, int facing, boolean abandoned) {
+public record Building(BuildingKind kind, int x, int z, int level, int facing, boolean abandoned, int grade) {
+    public Building(BuildingKind kind, int x, int z, int level, int facing, boolean abandoned) {
+        this(kind, x, z, level, facing, abandoned, 1);
+    }
+
     public Building(BuildingKind kind, int x, int z, int level) {
         this(kind, x, z, level, 0, false);
     }
 
     Building abandon() {
-        return new Building(kind, x, z, level, facing, true);
+        return new Building(kind, x, z, level, facing, true, grade);
+    }
+
+    Building graded(int now) {
+        return new Building(kind, x, z, level, facing, abandoned, now);
+    }
+
+    /** Vecinos o empleos que caben. */
+    public int room() {
+        return Grade.grown(kind.room, grade);
+    }
+
+    /** Kilovatios que gasta. */
+    public int load() {
+        return Grade.grown(kind.load, grade);
+    }
+
+    /** Metros cubicos al dia que gasta. */
+    public int water() {
+        return Grade.grown(kind.water, grade);
+    }
+
+    /** Lo que ensucia, de 0 a 100. Una fabrica mejor ensucia menos. */
+    public int pollution() {
+        return kind.pollution() * (5 - grade) / 4;
     }
 
     /** Lo que ocupa de oeste a este y de norte a sur, en celdas. */
@@ -65,12 +94,12 @@ public record Building(BuildingKind kind, int x, int z, int level, int facing, b
     }
 
     int packKind() {
-        return kind.ordinal() << 3 | facing << 1 | (abandoned ? 1 : 0);
+        return kind.ordinal() << 5 | grade - 1 << 3 | facing << 1 | (abandoned ? 1 : 0);
     }
 
     static Building unpack(int place, int kind) {
         BuildingKind[] kinds = BuildingKind.values();
         int node = place >>> 8;
-        return new Building(kinds[Math.min(kind >>> 3, kinds.length - 1)], Road.nodeX(node), Road.nodeZ(node), place & 0xFF, kind >> 1 & 3, (kind & 1) != 0);
+        return new Building(kinds[Math.min(kind >>> 5, kinds.length - 1)], Road.nodeX(node), Road.nodeZ(node), place & 0xFF, kind >> 1 & 3, (kind & 1) != 0, Math.min(Grade.MOST, (kind >> 3 & 3) + 1));
     }
 }

@@ -12,9 +12,11 @@ final class ZonePainter extends Lot {
 
     /** Para que no todas las casas sean del mismo color. */
     private final int look;
+    private final int grade;
 
     private ZonePainter(Canvas canvas, Building building) {
         super(canvas, building);
+        this.grade = building.grade();
         this.look = Math.floorMod(building.x() * 7 + building.z() * 13, 4);
     }
 
@@ -60,17 +62,37 @@ final class ZonePainter extends Lot {
         }
         box(1, 0, 15, 6, 0, 15, Blocks.AZALEA_LEAVES);
         tree(look % 2 == 0 ? 2 : 5, 13, 3);
+        if (grade > 1) {
+            // Porche, jardineras y camino de piedra buena
+            box(2, 3, 1, 5, 3, 2, Blocks.SMOOTH_STONE_SLAB);
+            box(2, 0, 1, 2, 2, 1, Blocks.STRIPPED_SPRUCE_WOOD);
+            box(5, 0, 1, 5, 2, 1, Blocks.STRIPPED_SPRUCE_WOOD);
+            box(3, -1, 0, 4, -1, 2, Blocks.POLISHED_ANDESITE);
+            leaf(1, 0, 2, Blocks.FLOWERING_AZALEA_LEAVES);
+            leaf(6, 0, 2, Blocks.FLOWERING_AZALEA_LEAVES);
+        }
+        if (grade > 2) {
+            // Piscina, con su borde, y placas en el tejado
+            int pool = look % 2 == 0 ? 4 : 1;
+            box(pool, -1, 11, pool + 2, -1, 14, Blocks.SMOOTH_QUARTZ);
+            box(pool, 0, 11, pool + 2, 0, 14, Blocks.AIR);
+            box(pool + 1, -1, 12, pool + 1, -1, 13, Blocks.LIGHT_BLUE_CONCRETE);
+            box(1, 8, 4, 1, 8, 6, Blocks.BLUE_STAINED_GLASS);
+            box(2, 9, 4, 2, 9, 6, Blocks.BLUE_STAINED_GLASS);
+        }
     }
 
     /** Seis plantas con balcones corridos y jardin alrededor. Mide 16 por 16. */
     private void apartments() {
         box(0, -1, 0, 15, -1, 15, Blocks.GRASS_BLOCK);
         box(6, -1, 0, 9, -1, 2, Blocks.SMOOTH_STONE);
-        Block wall = look % 2 == 0 ? Blocks.WHITE_CONCRETE : Blocks.ORANGE_TERRACOTTA;
-        walls(1, 0, 3, 14, 23, 12, wall, 4, 2);
+        Block wall = grade == 3 ? look % 2 == 0 ? Blocks.QUARTZ_BLOCK : Blocks.SMOOTH_SANDSTONE : look % 2 == 0 ? Blocks.WHITE_CONCRETE : Blocks.ORANGE_TERRACOTTA;
+        // Seis plantas, y tres mas en cada nivel.
+        int top = 12 * (grade + 1);
+        walls(1, 0, 3, 14, top - 1, 12, wall, 4, 2);
         box(6, 0, 3, 9, 2, 3, Blocks.LIGHT_GRAY_STAINED_GLASS);
         box(5, 3, 2, 10, 3, 2, Blocks.SMOOTH_STONE_SLAB);
-        for (int floor = 4; floor < 24; floor += 4) {
+        for (int floor = 4; floor < top; floor += 4) {
             for (int u : new int[] {2, 10}) {
                 box(u, floor - 1, 2, u + 3, floor - 1, 2, Blocks.SMOOTH_STONE);
                 box(u, floor, 2, u + 3, floor, 2, Blocks.LIGHT_BLUE_STAINED_GLASS);
@@ -78,10 +100,19 @@ final class ZonePainter extends Lot {
             box(1, floor - 1, 3, 14, floor - 1, 3, Blocks.SMOOTH_STONE);
             box(1, floor - 1, 12, 14, floor - 1, 12, Blocks.SMOOTH_STONE);
         }
-        box(1, 24, 3, 14, 24, 12, Blocks.SMOOTH_STONE);
-        rim(1, 25, 3, 14, 12, wall);
-        box(3, 25, 5, 5, 27, 7, Blocks.LIGHT_GRAY_CONCRETE);
-        box(10, 25, 8, 12, 25, 10, Blocks.IRON_BLOCK);
+        box(1, top, 3, 14, top, 12, Blocks.SMOOTH_STONE);
+        rim(1, top + 1, 3, 14, 12, wall);
+        box(3, top + 1, 5, 5, top + 3, 7, Blocks.LIGHT_GRAY_CONCRETE);
+        if (grade < 3) {
+            box(10, top + 1, 8, 12, top + 1, 10, Blocks.IRON_BLOCK);
+        } else {
+            // Una terraza con jardin
+            box(7, top, 4, 13, top, 11, Blocks.GRASS_BLOCK);
+            for (int u = 8; u <= 12; u += 2) {
+                leaf(u, top + 1, 10, Blocks.AZALEA_LEAVES);
+                leaf(u, top + 1, 5, Blocks.FLOWERING_AZALEA_LEAVES);
+            }
+        }
         tree(2, 14, 3);
         tree(13, 14, 4);
         for (int u = 0; u < 16; u++) {
@@ -111,6 +142,13 @@ final class ZonePainter extends Lot {
         box(1, 0, 13, 2, 0, 14, Blocks.BARREL);
         set(1, 1, 13, Blocks.BARREL);
         box(5, 0, 13, 6, 0, 13, Blocks.OAK_PLANKS);
+        if (grade > 1) {
+            // Un atico retranqueado, y en el nivel mas alto otro encima
+            int roof = 9 + 4 * (grade - 1);
+            walls(1, 9, 5, 6, roof - 1, 10, grade == 3 ? Blocks.QUARTZ_BLOCK : wall, 4, 2);
+            box(1, roof, 5, 6, roof, 10, Blocks.GRAY_CONCRETE);
+            rim(1, roof + 1, 5, 6, 10, AWNINGS[look]);
+        }
     }
 
     /** Una torre de cristal sobre dos plantas de tiendas. Mide 16 por 16. */
@@ -121,13 +159,15 @@ final class ZonePainter extends Lot {
         box(6, 0, 1, 9, 2, 1, Blocks.LIGHT_GRAY_STAINED_GLASS);
         box(0, 3, 0, 15, 3, 1, look % 2 == 0 ? Blocks.CYAN_CONCRETE : Blocks.MAGENTA_CONCRETE);
         box(0, 7, 1, 15, 7, 14, Blocks.SMOOTH_STONE);
-        for (int y = 8; y <= 34; y++) {
+        // Siete plantas de cristal, y tres mas en cada nivel.
+        int top = 23 + 12 * grade;
+        for (int y = 8; y < top; y++) {
             boolean slab = y % 4 == 3;
             for (int u = 2; u <= 13; u++) {
                 for (int v = 3; v <= 12; v++) {
                     if (u == 2 || u == 13 || v == 3 || v == 12) {
                         boolean post = (u == 2 || u == 13) && (v == 3 || v == 12);
-                        set(u, y, v, slab || post ? Blocks.QUARTZ_BLOCK : look < 2 ? Blocks.BLUE_STAINED_GLASS : Blocks.CYAN_STAINED_GLASS);
+                        set(u, y, v, slab || post ? Blocks.QUARTZ_BLOCK : grade == 3 ? Blocks.LIGHT_BLUE_STAINED_GLASS : look < 2 ? Blocks.BLUE_STAINED_GLASS : Blocks.CYAN_STAINED_GLASS);
                     } else if (slab) {
                         set(u, y, v, Blocks.SMOOTH_STONE);
                     } else if (u == 3 || u == 12 || v == 4 || v == 11) {
@@ -136,17 +176,17 @@ final class ZonePainter extends Lot {
                 }
             }
         }
-        box(2, 35, 3, 13, 35, 12, Blocks.SMOOTH_STONE);
-        rim(2, 36, 3, 13, 12, Blocks.QUARTZ_BLOCK);
-        box(5, 36, 6, 9, 37, 9, Blocks.LIGHT_GRAY_CONCRETE);
-        box(11, 36, 10, 11, 41, 10, Blocks.IRON_BLOCK);
+        box(2, top, 3, 13, top, 12, Blocks.SMOOTH_STONE);
+        rim(2, top + 1, 3, 13, 12, Blocks.QUARTZ_BLOCK);
+        box(5, top + 1, 6, 9, top + 2, 9, Blocks.LIGHT_GRAY_CONCRETE);
+        box(11, top + 1, 10, 11, top + 6, 10, Blocks.IRON_BLOCK);
     }
 
     /** Nave con tejado en diente de sierra, chimenea y muelle de carga. Mide 24 por 16. */
     private void factory() {
         box(0, -1, 0, 23, -1, 15, Blocks.GRAY_CONCRETE);
         box(0, -1, 0, 23, -1, 0, Blocks.YELLOW_CONCRETE);
-        Block wall = look % 2 == 0 ? Blocks.BRICKS : Blocks.LIGHT_GRAY_TERRACOTTA;
+        Block wall = grade == 3 ? Blocks.WHITE_CONCRETE : grade == 2 ? Blocks.CYAN_TERRACOTTA : look % 2 == 0 ? Blocks.BRICKS : Blocks.LIGHT_GRAY_TERRACOTTA;
         walls(1, 0, 4, 16, 6, 14, wall, 5, 3);
         for (int gate : new int[] {3, 10}) {
             box(gate, 0, 4, gate + 3, 3, 4, Blocks.IRON_BLOCK);
@@ -162,6 +202,16 @@ final class ZonePainter extends Lot {
                 }
                 set(u, 7 + rise, v, Blocks.LIGHT_GRAY_CONCRETE);
             }
+        }
+        if (grade == 3) {
+            // Sin chimenea: laboratorios de cristal y placas solares
+            walls(18, 0, 10, 22, 11, 14, Blocks.QUARTZ_BLOCK, 4, 5);
+            box(18, 12, 10, 22, 12, 14, Blocks.LIGHT_GRAY_CONCRETE);
+            box(19, 13, 11, 21, 13, 13, Blocks.BLUE_STAINED_GLASS);
+            box(18, 0, 3, 22, 0, 7, Blocks.GRASS_BLOCK);
+            low(18, 3, 22, 3);
+            tree(20, 6, 3);
+            return;
         }
         for (int y = 0; y < 17; y++) {
             Block brick = y < 14 ? Blocks.BRICKS : y == 15 ? Blocks.WHITE_CONCRETE : Blocks.RED_CONCRETE;
