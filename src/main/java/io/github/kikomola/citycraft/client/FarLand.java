@@ -196,6 +196,14 @@ final class FarLand implements AutoCloseable {
             case FACTORY -> {
                 part(out, building, 0, 0, 24, 16, 0, 0.1F, 0x4A4E52);
                 part(out, building, 1, 4, 16, 11, 0, 9, 0xA0A09A);
+                if (building.design() == 1) {
+                    part(out, building, 12, 3, 10, 11, 0, 11, 0xC9CDD0);
+                    return;
+                }
+                if (building.design() == 2) {
+                    part(out, building, 1, 5, 22, 10, 0, 10, 0xB4B6B2);
+                    return;
+                }
                 part(out, building, 18, 12, 3, 3, 0, building.grade() == 3 ? 13 : 17, building.grade() == 3 ? 0xE4E0D8 : 0x96614F);
                 part(out, building, 18, 3, 5, 6, 0, 3, 0x4B5F8E);
             }
