@@ -11,6 +11,7 @@ import io.github.kikomola.citycraft.core.BuildingDraft;
 import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.Districts;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.LineDraft;
@@ -89,6 +90,10 @@ final class CityRenderer {
             utility(ribbon, city);
         } else if (city.tool() == Tool.TRANSPORT) {
             lines(ribbon, city);
+        } else if (city.districtTool().isOpen()) {
+            DistrictTool districts = city.districtTool();
+            int color = 0xB0000000 | (districts.chosen() == Districts.NONE ? BAD : DistrictTool.color(districts.chosen()));
+            districts.marked().forEach(cell -> ribbon.cell(Road.nodeX(cell), Road.nodeZ(cell), color));
         } else if (city.tool() == Tool.ZONES) {
             ZoneTool zones = city.zoneTool();
             int color = 0xD0000000 | (zones.zone() == null ? BAD : UtilityScenery.color(zones.zone()));

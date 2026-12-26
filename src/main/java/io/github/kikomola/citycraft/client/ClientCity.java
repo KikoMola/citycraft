@@ -50,6 +50,7 @@ public final class ClientCity {
     private final UtilityTool utilityTool;
     private final RoadTool roadTool;
     private final ZoneTool zoneTool;
+    private final DistrictTool districtTool;
     private final BusTool busTool;
     private final TramTool tramTool;
     private final SunLight sun;
@@ -98,6 +99,7 @@ public final class ClientCity {
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
         zoneTool = new ZoneTool(this);
+        districtTool = new DistrictTool(this);
         busTool = new BusTool(this);
         tramTool = new TramTool(this);
         sun = new SunLight(this);
@@ -149,6 +151,13 @@ public final class ClientCity {
             current.count();
             current.people.hurry();
             current.sound(less);
+        } else if (message instanceof Payloads.DistrictChange change && current != null) {
+            current.city = current.city.with(current.city.districts().apply(change.patch(), change.all()));
+            current.count();
+            current.scenery.refreshDistricts(change.patch().stream().map(packed -> packed >>> 4).toList());
+            if (!change.patch().isEmpty()) {
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WOOL_PLACE, 0.9F, 0.7F));
+            }
         } else if (message instanceof Payloads.ZoneChange change && current != null) {
             current.city = current.city.with(current.city.zones().apply(change.patch()));
             current.scenery.refreshZones(change.patch().stream().map(packed -> packed >>> 3).toList());
@@ -327,6 +336,10 @@ public final class ClientCity {
         return busTool;
     }
 
+    public DistrictTool districtTool() {
+        return districtTool;
+    }
+
     public ZoneTool zoneTool() {
         return zoneTool;
     }
@@ -373,6 +386,7 @@ public final class ClientCity {
         roadTool.cancel();
         utilityTool.cancel();
         zoneTool.cancel();
+        districtTool.cancel();
         busTool.drop();
         tool = tool == wanted ? null : wanted;
         showHelp &= tool == null; // se pisaria con el panel de la herramienta
@@ -382,6 +396,7 @@ public final class ClientCity {
         roadTool.cancel();
         utilityTool.cancel();
         zoneTool.cancel();
+        districtTool.cancel();
         busTool.drop();
         tool = null;
     }

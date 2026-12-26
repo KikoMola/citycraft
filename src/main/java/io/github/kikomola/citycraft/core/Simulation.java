@@ -166,7 +166,7 @@ public final class Simulation {
             int count = chance / 100 + (Math.floorMod(roll, 100) < chance % 100 ? 1 : 0);
             for (int i = 0; i < count; i++) {
                 List<Zones.Plot> plots = city.zones().plots(terrain, city.roads(), now, fronts, group).stream()
-                        .filter(this::hasServices).toList();
+                        .filter(this::hasServices).filter(plot -> city.districts().in(plot.building()).allows(plot.building().kind().zone)).toList();
                 if (plots.isEmpty()) {
                     break;
                 }

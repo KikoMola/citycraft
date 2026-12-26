@@ -81,5 +81,7 @@
 - F1 quita los paneles, para hacer fotos.
 - Objetivos: de aldea a metrópolis, en siete pasos. Cada uno da dinero y abre edificios nuevos, y sustituyen a los límites
   de vecinos que tenía cada edificio. Se ven con la tecla O o al hacer clic en los vecinos.
+- Barrios: hasta ocho, pintados sobre el mapa, con su nombre y sus normas. Sin torres, impuestos bajos o altos, industria
+  limpia y barrio cuidado.
 - Al cambiar el tamaño de la ventana, los botones de las líneas y de los impuestos siguen funcionando.
 - Logo del mod.

@@ -30,6 +30,7 @@ public record Accounts(long homes, long shops, long industry, long power, long w
         long services = 0;
         for (Building building : city.utilities().buildings()) {
             BuildingKind kind = building.kind();
+            services += kind.zone != null && !building.abandoned() && city.districts().in(building).has(District.Rule.CARE) ? District.CARE_COST : 0;
             if (kind.service != null) {
                 services += kind.upkeep;
             } else if (kind.isPlant()) {

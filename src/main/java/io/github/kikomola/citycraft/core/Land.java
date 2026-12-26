@@ -42,7 +42,8 @@ public final class Land {
             double x = building.centerX() / Grid.CELL;
             double z = building.centerZ() / Grid.CELL;
             if (building.pollution() > 0 && !building.abandoned()) {
-                stamp(land.pollution, x, z, 4 + building.pollution() / 8.0, building.pollution());
+                double dirt = building.pollution() * city.districts().in(building).dirt(kind) / 100.0;
+                stamp(land.pollution, x, z, 4 + dirt / 8.0, dirt);
             }
             if (building.abandoned()) {
                 stamp(nice, x, z, 4, -8);
@@ -81,7 +82,7 @@ public final class Land {
         city.stations().keySet().forEach(node -> raise(stops, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 10, 13));
         for (int i = 0; i < land.value.length; i++) {
             land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
-            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i]
+            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + city.districts().in(Road.node(i % Grid.SIZE, i / Grid.SIZE)).value()
                     - DIRT * land.pollution[i] - city.jam() / 5.0, 0, 100);
         }
         return land;
@@ -126,7 +127,8 @@ public final class Land {
 
     /** Si sirve todavia para una ciudad, porque no ha cambiado nada de lo que cuenta. */
     public boolean fits(City now, Coverage cover) {
-        return cover == coverage && now.roads() == city.roads() && now.utilities() == city.utilities() && now.lines() == city.lines() && now.stations().equals(city.stations()) && now.jam() == city.jam();
+        return cover == coverage && now.roads() == city.roads() && now.utilities() == city.utilities() && now.lines() == city.lines() && now.stations().equals(city.stations()) && now.jam() == city.jam()
+                && now.districts() == city.districts();
     }
 
     public double pollution(int cellX, int cellZ) {
@@ -158,10 +160,9 @@ public final class Land {
 
     /** Lo que se paga de impuestos en un edificio, en tanto por ciento de lo normal. */
     int taxed(Building building) {
-        if (building.kind().zone == Zone.INDUSTRY) {
-            return 100; // ella misma ensucia su suelo: ya lo paga el barrio
-        }
-        return LEAST_TAX + (int) Math.round(MORE_TAX * value(building) / 100);
+        Zone zone = building.kind().zone;
+        // La industria no mira el suelo: ella misma lo ensucia, y ya lo paga el barrio.
+        return (zone == Zone.INDUSTRY ? 100 : LEAST_TAX + (int) Math.round(MORE_TAX * value(building) / 100)) * city.districts().in(building).tax(zone) / 100;
     }
 
     /** El valor medio de donde vive y trabaja la gente. */

@@ -134,6 +134,18 @@ public final class GameEvents {
         change(context, game -> game.paint(message.zone().orElse(null), message.from(), message.to()));
     }
 
+    public static void handlePaintDistrict(Payloads.PaintDistrict message, IPayloadContext context) {
+        change(context, game -> game.paintDistrict(message.id(), message.from(), message.to()));
+    }
+
+    public static void handleDistrict(Payloads.SetDistrict message, IPayloadContext context) {
+        change(context, game -> game.setDistrict(message.id(), message.district()));
+    }
+
+    public static void handleRemoveDistrict(Payloads.RemoveDistrict message, IPayloadContext context) {
+        change(context, game -> game.removeDistrict(message.id()));
+    }
+
     public static void handleClear(Payloads.Clear message, IPayloadContext context) {
         change(context, game -> game.clear(message.cell()));
     }
@@ -156,6 +168,9 @@ public final class GameEvents {
         }
         if (before.zones() != now.zones()) {
             PacketDistributor.sendToAllPlayers(new Payloads.ZoneChange(before.zones().patchTo(now.zones())));
+        }
+        if (before.districts() != now.districts()) {
+            PacketDistributor.sendToAllPlayers(new Payloads.DistrictChange(before.districts().patchTo(now.districts()), now.districts().all()));
         }
         if (before.utilities() != now.utilities()) {
             PacketDistributor.sendToAllPlayers(new Payloads.UtilityChange(before.utilities().patchTo(now.utilities()), ordered));
