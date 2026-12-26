@@ -103,7 +103,7 @@ public final class ClientCity {
         } else if (message instanceof Payloads.ZoneChange change && current != null) {
             City now = current.city;
             current.city = new City(now.step(), now.money(), now.population(), now.roads(), now.utilities(), now.zones().apply(change.patch()), now.life());
-            current.scenery.refresh();
+            current.scenery.refreshZones(change.patch().stream().map(packed -> packed >>> 3).toList());
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.GRASS_PLACE, 0.9F, 0.7F));
         }
     }

@@ -300,7 +300,7 @@ public class CityScreen extends Screen {
         } else if (free) {
             label(g, city, mouseX, mouseY);
         } else if (mouseY >= height - BAR && mouseX >= metersX && mouseX < metersX + METERS_WIDTH) {
-            g.renderComponentTooltip(font, demandTexts(city), mouseX, mouseY - 6);
+            card(g, demandTexts(city), 0, mouseX, mouseY);
         }
     }
 
@@ -413,10 +413,15 @@ public class CityScreen extends Screen {
                 problems++;
             }
         }
+        card(g, lines, problems, mouseX, mouseY);
+    }
+
+    /** Una ficha junto al raton, con su titulo. @param problems cuantas de las ultimas lineas son malas noticias */
+    private void card(GuiGraphics g, List<Component> lines, int problems, int mouseX, int mouseY) {
         int w = lines.stream().mapToInt(font::width).max().orElse(0) + 12;
         int h = lines.size() * 10 + 8;
         int x = Math.min(mouseX + 12, width - w - 2);
-        int y = Math.clamp(mouseY - h - 4, 2, height - BAR - h);
+        int y = Math.clamp(mouseY - h - 4, 2, height - BAR - h - 2);
         Ui.panel(g, x, y, w, h);
         for (int i = 0; i < lines.size(); i++) {
             g.drawString(font, lines.get(i), x + 6, y + 5 + i * 10, i == 0 ? Ui.ACCENT : i >= lines.size() - problems ? Ui.BAD : Ui.TEXT, false);

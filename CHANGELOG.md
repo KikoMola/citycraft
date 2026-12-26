@@ -27,4 +27,10 @@
   llevan la suya debajo. Sin desagüe el agua no corre, y si no hay para todos se quedan secos los más lejanos.
 - Torre de agua, que saca menos que una bomba pero vale en cualquier sitio.
 - Plaza con fuente, que se llena cuando le llega agua.
+- Zonas: residencial y comercial de baja y de alta densidad, e industria. Se marcan arrastrando junto a una calle recta, y
+  sus edificios crecen solos si hay calle, luz, agua y demanda: casas, bloques de pisos, tiendas, torres y fábricas.
+- Demanda de vivienda, comercio e industria, en tres barras junto a la población. Los vecinos vienen si hay empleo, y las
+  tiendas y las fábricas, si hay vecinos.
+- Un edificio sin luz o sin agua se vacía, se abandona y acaba por venirse abajo. Al pasar el ratón por encima se ve qué
+  es y qué le falta.
 - Logo del mod.

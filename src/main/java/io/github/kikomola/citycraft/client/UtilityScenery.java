@@ -73,6 +73,14 @@ final class UtilityScenery implements AutoCloseable {
         layers.values().forEach(TiledMesh::rebuildAll);
     }
 
+    /** Solo la capa de zonas, y solo donde ha cambiado alguna celda. */
+    void refreshZones(Collection<Integer> cells) {
+        TiledMesh layer = layers.get(Tool.ZONES);
+        if (layer != null) {
+            layer.rebuild(cells.stream().map(cell -> Landscape.regions(cell)).flatMap(Collection::stream).toList());
+        }
+    }
+
     private void closeLayers() {
         layers.values().forEach(TiledMesh::close);
         layers.clear();
