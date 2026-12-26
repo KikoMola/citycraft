@@ -1,17 +1,17 @@
 package io.github.kikomola.citycraft.core;
 
-/** Lo que entra y lo que sale cada mes tal como esta la ciudad ahora. No se guarda: sale de ella. */
+/** Lo que entra y lo que sale cada dia tal como esta la ciudad ahora. No se guarda: sale de ella. */
 public record Accounts(long homes, long shops, long industry, long power, long water, long services, long roads, long transport, long loan, long interest) {
-    /** Centimos al mes que deja cada vecino y cada empleo ocupado por cada punto de impuesto. */
-    private static final int PER_RESIDENT = 60;
-    private static final int PER_JOB = 90;
-    /** Cada mes se va en mantenimiento esta parte de lo que costo una carretera. Las autopistas las mantiene el estado. */
-    private static final int ROAD_LIFE = 20;
+    /** Centimos al dia que deja cada vecino y cada empleo ocupado por cada punto de impuesto. */
+    private static final int PER_RESIDENT = 30;
+    private static final int PER_JOB = 45;
+    /** Cada dia se va en mantenimiento esta parte de lo que costo una carretera. Las autopistas las mantiene el estado. */
+    private static final int ROAD_LIFE = 40;
     /** El tanto por ciento de mas que pagan los vecinos y los comercios cuando todos tienen estudios. */
     private static final int STUDIED_HOMES = 25;
     private static final int STUDIED_SHOPS = 30;
-    /** Lo que se paga al mes por deber dinero, en tanto por ciento. */
-    private static final int INTEREST = 5;
+    /** Lo que se paga al dia por deber dinero, en tanto por mil. */
+    private static final int INTEREST = 25;
 
     public static Accounts of(City city) {
         return of(city, Land.of(city));
@@ -55,7 +55,7 @@ public record Accounts(long homes, long shops, long industry, long power, long w
         return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() * homesTaxed / Math.max(1, rooms) / 10_000 * (100 + STUDIED_HOMES * city.studies() / City.EDUCATED) / 100,
                 shopsTaxed * taken * PER_JOB * budget.shops() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100,
                 industryTaxed * taken * PER_JOB * budget.industry() / jobs / 10_000, power, water, services, roads, city.lines().stream().mapToLong(BusLine::upkeep).sum() + Trams.upkeep(city), budget.loan() == null ? 0 : budget.loan().payment,
-                Math.max(0, -city.money()) * INTEREST / 100);
+                Math.max(0, -city.money()) * INTEREST / 1_000);
     }
 
     public long tax(Zone.Group group) {
@@ -70,9 +70,9 @@ public record Accounts(long homes, long shops, long industry, long power, long w
         return homes + shops + industry - power - water - services - roads - transport - loan - interest;
     }
 
-    /** Lo que toca hoy del mes, repartido para que en treinta dias sume justo lo del mes. @param day el dia del mes, desde 1 */
-    long today(int day) {
-        long month = balance();
-        return Math.floorDiv(month * day, Calendar.DAYS_PER_MONTH) - Math.floorDiv(month * (day - 1), Calendar.DAYS_PER_MONTH);
+    /** Lo que toca en un turno, repartido para que entre todos sumen justo lo del dia. @param turn el del dia, desde 1 */
+    long now(int turn) {
+        long day = balance();
+        return Math.floorDiv(day * turn, Calendar.TURNS_PER_DAY) - Math.floorDiv(day * (turn - 1), Calendar.TURNS_PER_DAY);
     }
 }

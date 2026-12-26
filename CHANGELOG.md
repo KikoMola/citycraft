@@ -73,4 +73,6 @@
 - Incendios, pocos y solo desde los 200 vecinos, y bomberos: parque pequeño y central (300 vecinos). Con ellos cerca, el
   fuego se apaga sin daños; sin ellos se pierde el edificio y puede arder el de al lado. El aviso lleva la cámara al fuego.
 - Parque infantil, parque con estanque y campo de deportes (300 vecinos), que suben el valor de los barrios.
+- Un día dura 30 segundos a velocidad normal, y las cuentas van por días. La ciudad crece y gana al mismo ritmo que antes.
+  En las partidas ya empezadas cambia la fecha.
 - Logo del mod.

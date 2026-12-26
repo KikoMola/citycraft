@@ -58,9 +58,9 @@ class GradeTest {
     @Test
     void theCityImproves() {
         Simulation simulation = new Simulation(PLAINS);
-        City city = simulation.advance(ZoneTest.zoned(), 200 * Calendar.STEPS_PER_DAY);
+        City city = simulation.advance(ZoneTest.zoned(), 200 * Calendar.STEPS_PER_TURN);
         for (int day = 0; day < 200; day++) {
-            city = simulation.advance(city.withStudies(City.EDUCATED), Calendar.STEPS_PER_DAY);
+            city = simulation.advance(city.withStudies(City.EDUCATED), Calendar.STEPS_PER_TURN);
         }
         assertTrue(above(city, 1) > 0, "ninguno sube");
         Landscape landscape = new Landscape(PLAINS, city);
@@ -72,7 +72,7 @@ class GradeTest {
         }
         City forgotten = city;
         for (int day = 0; day < 300; day++) {
-            forgotten = simulation.advance(forgotten.withStudies(0), Calendar.STEPS_PER_DAY);
+            forgotten = simulation.advance(forgotten.withStudies(0), Calendar.STEPS_PER_TURN);
         }
         assertEquals(0, forgotten.utilities().buildings().stream().filter(b -> b.kind() == BuildingKind.FACTORY && b.grade() > 1).count());
     }

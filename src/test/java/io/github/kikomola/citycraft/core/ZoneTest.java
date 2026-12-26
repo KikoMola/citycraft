@@ -18,7 +18,7 @@ class ZoneTest {
     private static final int X = 30;
     private static final int Z = 30;
     static final int LANDFILL = Road.node(X - 6, Z + 4);
-    private static final int DAY = Calendar.STEPS_PER_DAY;
+    private static final int DAY = Calendar.STEPS_PER_TURN;
 
     /** Cuatro calles paralelas de 26 celdas unidas por otra, con luz y agua para todos. */
     private static City town() {

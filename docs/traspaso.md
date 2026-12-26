@@ -99,7 +99,9 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 - **El terreno es una función de la semilla** (`core/Terrain`), que calculan igual el servidor y el cliente. No viaja.
 - **Lo lejano es una malla** (`client/FarLand`): se dibuja antes que los chunks y luego se borra la profundidad, así que
   cualquier bloque la tapa. Lo que se construya tendrá que salir también en ella.
-- **Un día son 40 pasos** de la simulación, y la velocidad solo dice cuántos se dan por tick (1, 3 u 8).
+- **Un turno son 40 pasos** (2 segundos a x1): cada uno, la ciudad crece, vive y hace cuentas. Un día son 15 turnos, 30
+  segundos, y solo sirve para la fecha y para dar las cifras del presupuesto. La velocidad dice cuántos pasos se dan por
+  tick (1, 3 u 8).
 
 ## Decidido en la fase 2
 

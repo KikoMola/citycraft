@@ -108,12 +108,12 @@ public final class GameCodecs {
             TAX.fieldOf("shops").forGetter(Budget::shops),
             TAX.fieldOf("industry").forGetter(Budget::industry),
             LOAN.optionalFieldOf("loan").forGetter(budget -> Optional.ofNullable(budget.loan())),
-            Codec.INT.fieldOf("loan_days").forGetter(Budget::loanDays),
-            Codec.INT.fieldOf("red_days").forGetter(Budget::redDays),
+            Codec.INT.fieldOf("loan_days").forGetter(Budget::loanTurns),
+            Codec.INT.fieldOf("red_days").forGetter(Budget::redTurns),
             Codec.INT.fieldOf("peak").forGetter(Budget::peak),
             Codec.BOOL.fieldOf("broke").forGetter(Budget::broke)
-    ).apply(i, (homes, shops, industry, loan, loanDays, redDays, peak, broke) ->
-            new Budget(homes, shops, industry, loan.orElse(null), loanDays, redDays, peak, broke)));
+    ).apply(i, (homes, shops, industry, loan, loanTurns, redTurns, peak, broke) ->
+            new Budget(homes, shops, industry, loan.orElse(null), loanTurns, redTurns, peak, broke)));
 
     /** Cada estacion de tranvia en un numero: su celda y si es un final. */
     public static final Codec<Map<Integer, Boolean>> STATIONS = NUMBERS.xmap(
