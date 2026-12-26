@@ -6,6 +6,7 @@ import java.util.Optional;
 import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.core.Budget;
 import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Loan;
@@ -93,6 +94,39 @@ public final class Payloads {
 
         @Override
         public Type<Bank> type() {
+            return TYPE;
+        }
+    }
+
+    /** Servidor a cliente: las lineas de autobus, enteras. */
+    public record LineChange(List<BusLine> lines) implements CustomPacketPayload {
+        public static final Type<LineChange> TYPE = new Type<>(CityCraft.id("line_change"));
+        public static final StreamCodec<ByteBuf, LineChange> CODEC = ByteBufCodecs.fromCodec(GameCodecs.BUS_LINES).map(LineChange::new, LineChange::lines);
+
+        @Override
+        public Type<LineChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: poner una linea de autobus. */
+    public record AddLine(List<Integer> stops) implements CustomPacketPayload {
+        public static final Type<AddLine> TYPE = new Type<>(CityCraft.id("add_line"));
+        public static final StreamCodec<ByteBuf, AddLine> CODEC = ByteBufCodecs.INT.apply(ByteBufCodecs.list(BusLine.MOST_STOPS)).map(AddLine::new, AddLine::stops);
+
+        @Override
+        public Type<AddLine> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: quitar una linea. */
+    public record RemoveLine(int index) implements CustomPacketPayload {
+        public static final Type<RemoveLine> TYPE = new Type<>(CityCraft.id("remove_line"));
+        public static final StreamCodec<ByteBuf, RemoveLine> CODEC = ByteBufCodecs.VAR_INT.map(RemoveLine::new, RemoveLine::index);
+
+        @Override
+        public Type<RemoveLine> type() {
             return TYPE;
         }
     }

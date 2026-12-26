@@ -2,8 +2,13 @@ package io.github.kikomola.citycraft.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+
+import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -75,6 +80,61 @@ class TrafficTest {
         assertFalse(Traffic.turns(network, at(city, X, Z), false, ramp, true), "hacia el oeste, no");
         assertFalse(Traffic.turns(network, at(city, X, Z), true, at(city, X, Z), false), "no se da la vuelta");
         assertTrue(Traffic.allows(ramp, true) && !Traffic.allows(ramp, false));
+    }
+
+    private static BusLine line(int... cells) {
+        return new BusLine(IntStream.range(0, cells.length / 2).mapToObj(i -> Road.node(cells[2 * i], cells[2 * i + 1])).toList());
+    }
+
+    @Test
+    void busesTakeCarsOffTheRoad() {
+        City city = commuters(RoadType.AVENUE, 200).with(0, 10_000, 200, Budget.START);
+        City served = city.addLine(line(X + 1, Z, X + 18, Z));
+        assertEquals(10_000 - 2 * BusLine.STOP_COST, served.money());
+        Traffic before = Traffic.of(city);
+        Traffic after = Traffic.of(served);
+        assertEquals(1, after.lines().size());
+        assertTrue(after.lines().getFirst().riders() > 20, "viajeros " + after.lines().getFirst().riders());
+        assertTrue(Math.abs(before.trips() - after.trips() - after.lines().getFirst().riders()) <= 1);
+        assertTrue(Accounts.of(served).balance() < Accounts.of(city).balance());
+        // Con carril bus sube mas gente.
+        City reserved = commuters(RoadType.AVENUE_BUS, 200).with(0, 10_000, 200, Budget.START).addLine(line(X + 1, Z, X + 18, Z));
+        assertTrue(Traffic.of(reserved).lines().getFirst().riders() > after.lines().getFirst().riders());
+        assertEquals(city.lines(), served.removeLine(0).lines());
+        assertSame(city, city.removeLine(0));
+    }
+
+    @Test
+    void linesNeedStreets() {
+        City city = commuters(RoadType.STREET, 0).with(0, 10_000, 0, Budget.START);
+        assertSame(city, city.addLine(line(X, Z)));
+        assertSame(city, city.addLine(line(X, Z, X, Z)));
+        assertSame(city, city.addLine(line(X, Z, X, Z + 9)));
+        City full = city;
+        for (int i = 0; i < 12; i++) {
+            full = full.addLine(line(X, Z, X + 5, Z));
+        }
+        assertEquals(BusLine.MOST_LINES, full.lines().size());
+        // Si se corta la calle, la linea deja de funcionar.
+        City cut = city.addLine(line(X + 1, Z, X + 18, Z)).demolish(Road.node(X + 10, Z) << 2);
+        assertNull(Traffic.of(cut).lines().getFirst().route());
+    }
+
+    /** Entre dos calles paralelas igual de largas, va por la que tiene carril bus. */
+    @Test
+    void busesPreferTheirLane() {
+        City city = new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY);
+        city = city.build(PLAINS, new RoadOrder(RoadType.STREET, X, Z - 4, X, Z + 4, false)).build(PLAINS, new RoadOrder(RoadType.STREET, X + 20, Z - 4, X + 20, Z + 4, false));
+        city = city.build(PLAINS, new RoadOrder(RoadType.AVENUE, X, Z - 4, X + 20, Z - 4, false)).build(PLAINS, new RoadOrder(RoadType.AVENUE_BUS, X, Z + 4, X + 20, Z + 4, false));
+        Traffic.Route route = Traffic.route(city.roads(), List.of(Road.node(X, Z), Road.node(X + 20, Z)));
+        // La vuelta no la elige: en mitad de una calle no se da media vuelta.
+        assertEquals(20, route.legs().subList(0, route.stops().getFirst() + 1).stream().filter(Traffic.Leg::hasBusLane).count());
+        assertEquals(2, route.stops().size());
+        for (int i = 0; i + 1 < route.legs().size(); i++) {
+            Traffic.Leg one = route.legs().get(i);
+            Traffic.Leg two = route.legs().get(i + 1);
+            assertEquals(one.forward() ? one.road().end() : one.road().start(), two.forward() ? two.road().start() : two.road().end());
+        }
     }
 
     @Test

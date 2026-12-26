@@ -1,5 +1,6 @@
 package io.github.kikomola.citycraft.core;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,14 +20,15 @@ import javax.annotation.Nullable;
  * @param life       lo que pasa dentro de cada edificio de una zona, por su clave
  * @param budget     los impuestos, el prestamo y los numeros rojos
  * @param jam        cuanto se atasca el trafico, de 0 a 100
+ * @param lines      las lineas de autobus
  */
 public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities, Zones zones, Map<Integer, Life> life,
-                   Budget budget, int jam) {
+                   Budget budget, int jam, List<BusLine> lines) {
     public static final long STARTING_MONEY = 70_000;
 
     /** Una ciudad recien fundada, solo con la autopista que la une con el resto del mundo. */
     public static City found(Terrain terrain) {
-        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START, 0);
+        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START, 0, List.of());
     }
 
     public Calendar date() {
@@ -35,34 +37,59 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Una ciudad sin zonas ni vecinos. */
     public City(long step, long money, int population, RoadNetwork roads, Utilities utilities) {
-        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START, 0);
+        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START, 0, List.of());
     }
 
     /** Pasa un instante, sin que ocurra nada mas: de eso se encarga {@link Simulation}. */
     City next() {
-        return new City(step + 1, money, population, roads, utilities, zones, life, budget, jam);
+        return new City(step + 1, money, population, roads, utilities, zones, life, budget, jam, lines);
     }
 
     City with(Utilities now, Map<Integer, Life> lives, int people) {
-        return new City(step, money, people, roads, now, zones, lives, budget, jam);
+        return new City(step, money, people, roads, now, zones, lives, budget, jam, lines);
     }
 
     /** Con otras cifras. */
     public City with(long nowStep, long nowMoney, int people, Budget nowBudget) {
-        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget, jam);
+        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget, jam, lines);
     }
 
     /** Con otras obras. */
     public City with(RoadNetwork network, Utilities now) {
-        return new City(step, money, population, network, now, zones, life, budget, jam);
+        return new City(step, money, population, network, now, zones, life, budget, jam, lines);
     }
 
     public City withJam(int nowJam) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, nowJam);
+        return new City(step, money, population, roads, utilities, zones, life, budget, nowJam, lines);
     }
 
     public City with(Zones painted) {
-        return new City(step, money, population, roads, utilities, painted, life, budget, jam);
+        return new City(step, money, population, roads, utilities, painted, life, budget, jam, lines);
+    }
+
+    public City withLines(List<BusLine> nowLines) {
+        return new City(step, money, population, roads, utilities, zones, life, budget, jam, List.copyOf(nowLines));
+    }
+
+    /** Pone una linea de autobus. Devuelve la misma ciudad si no se puede. */
+    public City addLine(BusLine line) {
+        long cost = BusLine.cost(line.stops().size());
+        if (lines.size() >= BusLine.MOST_LINES || !line.isValid(roads) || cost > money) {
+            return this;
+        }
+        List<BusLine> more = new ArrayList<>(lines);
+        more.add(line);
+        return withLines(more).with(step, money - cost, population, budget);
+    }
+
+    /** Quita una linea y devuelve la mitad de lo que costaron sus paradas. */
+    public City removeLine(int index) {
+        if (index < 0 || index >= lines.size()) {
+            return this;
+        }
+        List<BusLine> less = new ArrayList<>(lines);
+        long back = BusLine.cost(less.remove(index).stops().size()) / 2;
+        return withLines(less).with(step, money + back, population, budget);
     }
 
     /** Cambia un impuesto. Devuelve la misma ciudad si no vale. */
@@ -81,7 +108,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     private City pay(long cost, RoadNetwork network, Utilities now) {
-        return new City(step, money - cost, population, network, now, zones, life, budget, jam);
+        return new City(step, money - cost, population, network, now, zones, life, budget, jam, lines);
     }
 
     /** Reserva las celdas de un rectangulo. Devuelve la misma ciudad si no cambia ninguna. @param zone {@code null} para quitarla */

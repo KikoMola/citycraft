@@ -3,6 +3,7 @@ package io.github.kikomola.citycraft.game;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
@@ -135,6 +136,14 @@ public final class CityGame extends SavedData {
     /** @param loan {@code null} para acabar de pagar el que haya */
     boolean bank(@Nullable Loan loan) {
         return change(loan == null ? city.repay() : city.borrow(loan));
+    }
+
+    boolean addLine(BusLine line) {
+        return change(city.addLine(line));
+    }
+
+    boolean removeLine(int index) {
+        return change(city.removeLine(index));
     }
 
     boolean clear(int cell) {

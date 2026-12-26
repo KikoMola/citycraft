@@ -49,8 +49,8 @@ class UiButton extends AbstractButton {
         int x = getX();
         int y = getY();
         boolean lit = active && isHoveredOrFocused();
-        int fill = primary ? lit ? 0xFF6CC8F5 : Ui.ACCENT : selected ? 0xFF1F5E80 : lit ? Ui.HOVER : Ui.RAISED;
-        Ui.box(g, x, y, width, height, fill, selected || lit ? Ui.ACCENT : primary ? 0xFF2B7FAB : Ui.LINE);
+        int fill = primary && active ? lit ? 0xFF6CC8F5 : Ui.ACCENT : selected ? 0xFF1F5E80 : lit ? Ui.HOVER : Ui.RAISED;
+        Ui.box(g, x, y, width, height, fill, selected || lit ? Ui.ACCENT : primary && active ? 0xFF2B7FAB : Ui.LINE);
         int color = !active ? 0xFF6A7888 : primary ? Ui.DARK : Ui.TEXT;
         if (face != null) {
             face.draw(g, x, y, width, height, color);

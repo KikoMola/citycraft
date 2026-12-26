@@ -3,6 +3,7 @@ package io.github.kikomola.citycraft.game;
 import java.util.function.Predicate;
 
 import io.github.kikomola.citycraft.CityCraft;
+import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Terrain;
@@ -116,6 +117,14 @@ public final class GameEvents {
         change(context, game -> game.bank(message.loan().orElse(null)));
     }
 
+    public static void handleAddLine(Payloads.AddLine message, IPayloadContext context) {
+        change(context, game -> game.addLine(new BusLine(message.stops())));
+    }
+
+    public static void handleRemoveLine(Payloads.RemoveLine message, IPayloadContext context) {
+        change(context, game -> game.removeLine(message.index()));
+    }
+
     public static void handlePaint(Payloads.Paint message, IPayloadContext context) {
         change(context, game -> game.paint(message.zone().orElse(null), message.from(), message.to()));
     }
@@ -145,6 +154,9 @@ public final class GameEvents {
         }
         if (before.utilities() != now.utilities()) {
             PacketDistributor.sendToAllPlayers(new Payloads.UtilityChange(before.utilities().patchTo(now.utilities()), ordered));
+        }
+        if (before.lines() != now.lines()) {
+            PacketDistributor.sendToAllPlayers(new Payloads.LineChange(now.lines()));
         }
         pulse(game);
     }

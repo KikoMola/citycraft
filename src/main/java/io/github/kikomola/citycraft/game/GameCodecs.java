@@ -16,6 +16,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.citycraft.core.Budget;
+import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
@@ -80,6 +81,7 @@ public final class GameCodecs {
             life -> life.entrySet().stream().sorted(Map.Entry.comparingByKey())
                     .flatMap(entry -> Stream.of(entry.getKey(), entry.getValue().people(), entry.getValue().trouble())).toList());
 
+    public static final Codec<List<BusLine>> BUS_LINES = NUMBERS.xmap(BusLine::new, BusLine::stops).listOf();
     private static final Codec<Integer> TAX = Codec.intRange(0, Budget.MAX_TAX);
     public static final Codec<Loan> LOAN = byId(Loan.values(), Loan::id);
     public static final Codec<Zone.Group> ZONE_GROUP = byId(Zone.Group.values(), group -> group.name().toLowerCase(Locale.ROOT));
@@ -104,7 +106,8 @@ public final class GameCodecs {
             NUMBERS.xmap(Zones::unpack, Zones::pack).optionalFieldOf("zones", Zones.EMPTY).forGetter(City::zones),
             LIFE.optionalFieldOf("life", Map.of()).forGetter(City::life),
             BUDGET.optionalFieldOf("budget", Budget.START).forGetter(City::budget),
-            Codec.intRange(0, 100).optionalFieldOf("jam", 0).forGetter(City::jam)
+            Codec.intRange(0, 100).optionalFieldOf("jam", 0).forGetter(City::jam),
+            BUS_LINES.optionalFieldOf("bus_lines", List.of()).forGetter(City::lines)
     ).apply(i, City::new));
 
     private GameCodecs() {

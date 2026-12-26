@@ -49,7 +49,7 @@ Lo que ha decidido el dueño, en el orden en que se hace. Cada punto va en su ra
 3. **Presupuesto.** Hecho. Impuesto por zona, gasto mensual y préstamo. Quedarse en negativo tiene que tener castigo, para que
    la gente gestione bien: perder la partida, pero solo cuando la ciudad haya avanzado.
 4. **Carreteras.** Hecho. Con y sin aparcamiento a los lados, con carril bus, y rampas y pasos elevados para la autopista.
-5. **Tráfico y autobús.** Hecho el tráfico. El autobús va siempre por el carril bus si lo hay. Vecinos: cifras y algún aldeano paseando,
+5. **Tráfico y autobús.** Hecho. El autobús va siempre por el carril bus si lo hay. Vecinos: cifras y algún aldeano paseando,
    que seguir a cada uno baja el rendimiento.
 
 Que las calles lleven la tubería debajo le ha gustado: no se toca.
@@ -145,6 +145,14 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
 - **`client/TrafficScenery`** pone coches solo cerca de la cámara, donde hay carga, y siguen por donde más va. No son
   nadie: aparecen y desaparecen. Los aldeanos son entidades que no están en el mundo, solo se dibujan.
 - Lo que cabe en cada carretera y por dónde van sus carriles está en `RoadType` (`capacity`, `lanes`).
+
+## Decidido en el autobús
+
+- **`core/BusLine`** son solo las paradas. La vuelta que da la busca `Traffic.route`, que prefiere los carriles bus
+  aunque dé un pequeño rodeo; si se corta una calle, la línea se queda sin servicio, pero no se borra.
+- Coge el autobús quien tiene una parada de la misma línea a ocho celdas de casa y del trabajo: tres de cada diez, y
+  hasta seis si toda la vuelta va por carril bus. Esos viajes ya no cargan las calles (`Traffic.board`).
+- Un autobús por cada dos paradas. Cuestan dinero al mes, y no se cobra billete.
 
 ## Lo que vale del otro mod
 
