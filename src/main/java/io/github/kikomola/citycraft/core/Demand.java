@@ -16,7 +16,7 @@ public record Demand(int homes, int shops, int industry, int jobs) {
     /** Lo que quita o pone cada punto de impuesto, y lo que quita estar en numeros rojos. */
     private static final int TAX = 5;
     /** Lo que baja la demanda de vivienda si no llega ningun servicio. */
-    private static final int LACK = 40;
+    private static final int LACK = 25;
     private static final int RED = 30;
     private static final int SHOP_JOBS = 22;
     private static final int INDUSTRY_JOBS = 34;

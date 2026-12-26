@@ -284,7 +284,15 @@ public class CityScreen extends Screen {
         for (UtilityTool.Mode mode : UtilityTool.Mode.values()) {
             int x = utilityPanelX() + 6 + (next.merge(mode.group() == null ? mode.tool : mode.group(), 1, Integer::sum) - 1) * (POWER + 3);
             UiButton button = UiButton.icon(x, utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
-                    (g, fx, fy, w, h, color) -> utilityIcon(g, mode, fx + (w - 16) / 2, fy + (h - 16) / 2), () -> tool.setMode(mode));
+                    (g, fx, fy, w, h, color) -> {
+                        utilityIcon(g, mode, fx + (w - 16) / 2, fy + (h - 16) / 2);
+                        if (mode.building != null && ClientCity.current().city().budget().peak() < mode.building.grown) {
+                            g.pose().pushPose();
+                            g.pose().translate(0, 0, 200);
+                            g.fill(fx + 1, fy + 1, fx + w - 1, fy + h - 1, 0xB018212D);
+                            g.pose().popPose();
+                        }
+                    }, () -> tool.setMode(mode));
             button.setTooltip(Tooltip.create(mode.building == null || mode.building.grown == 0 ? button.getMessage()
                     : Component.translatable("citycraft.services.grown", button.getMessage(), mode.building.grown)));
             utilities.put(mode, addRenderableWidget(button));
@@ -736,8 +744,9 @@ public class CityScreen extends Screen {
             case POLLUTION -> List.of(Component.translatable("citycraft.view.homes", city.land().averagePollution()));
             case POWER -> List.of(Component.translatable("citycraft.power.dark", city.landscape().power().dark()));
             case WATER -> List.of(Component.translatable("citycraft.water.dry", city.landscape().water().dry()));
-            default -> List.of(Component.translatable("citycraft.view.served", Ui.number(city.landscape().coverage().given(view.service)),
-                    Ui.number(city.landscape().coverage().asked(view.service))));
+            case EDUCATION -> List.of(Component.translatable("citycraft.view.studies", 100 * city.city().studies() / City.EDUCATED));
+            default -> List.of(Component.translatable("citycraft.view.served", Ui.number(city.landscape().coverage().given(view.services.getFirst())),
+                    Ui.number(city.landscape().coverage().asked(view.services.getFirst()))));
         };
         for (int i = 0; i < figures.size(); i++) {
             g.drawString(font, figures.get(i), 12, y + 11 + i * 10, Ui.MUTED, false);
@@ -752,7 +761,7 @@ public class CityScreen extends Screen {
             };
             g.fill(12 + i, bar, 13 + i, bar + 3, color);
         }
-        String legend = view.service == null ? view.key() : "citycraft.view.service";
+        String legend = view.services.isEmpty() ? view.key() : "citycraft.view.service";
         g.drawString(font, Component.translatable(legend + ".low"), 12, bar + 6, Ui.MUTED, false);
         Component high = Component.translatable(legend + ".high");
         g.drawString(font, high, VIEWS_WIDTH - 4 - font.width(high), bar + 6, Ui.MUTED, false);
@@ -769,6 +778,7 @@ public class CityScreen extends Screen {
             case POLICE -> Ui.icon(g, Ui.BADGE, x + 3, y + 3, 0xFF6EA8FF);
             case HEALTH -> Ui.icon(g, Ui.MEDICAL, x + 3, y + 3, 0xFF5FD0E0);
             case BURIAL -> Ui.icon(g, Ui.TOMB, x + 3, y + 3, 0xFFC9D3DE);
+            case EDUCATION -> Ui.icon(g, Ui.CAP, x + 1, y + 3, 0xFFF2C94C);
         }
     }
 
@@ -777,6 +787,7 @@ public class CityScreen extends Screen {
             case GARBAGE -> Ui.icon(g, Ui.BIN, centerX - 5, centerY - 5, 0xFF9CCB5A);
             case POLICE -> Ui.icon(g, Ui.BADGE, centerX - 5, centerY - 5, 0xFF6EA8FF);
             case HEALTH -> Ui.icon(g, Ui.MEDICAL, centerX - 5, centerY - 5, 0xFF5FD0E0);
+            case EDUCATION -> Ui.icon(g, Ui.CAP, centerX - 7, centerY - 5, 0xFFF2C94C);
         }
     }
 
@@ -868,6 +879,10 @@ public class CityScreen extends Screen {
             case HOSPITAL -> Ui.icon(g, Ui.HOSPITAL, x + 2, y + 2, 0xFF5FD0E0);
             case CEMETERY -> Ui.icon(g, Ui.TOMB, x + 3, y + 3, 0xFFC9D3DE);
             case CREMATORIUM -> Ui.icon(g, Ui.URN, x + 4, y + 3, 0xFFC9A06A);
+            case NURSERY -> Ui.icon(g, Ui.BLOCKS, x + 2, y + 2, 0xFFF2C94C);
+            case PRIMARY_SCHOOL -> Ui.icon(g, Ui.PENCIL, x + 3, y + 3, 0xFFF2C94C);
+            case SECONDARY_SCHOOL -> Ui.icon(g, Ui.BOOK, x + 2, y + 3, 0xFFF2C94C);
+            case UNIVERSITY -> Ui.icon(g, Ui.CAP, x + 1, y + 3, 0xFFF2C94C);
         }
     }
 

@@ -38,14 +38,14 @@ public class CityCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("10");
+        var registrar = event.registrar("11");
         registrar.playToClient(Payloads.Welcome.TYPE, Payloads.Welcome.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.Pulse.TYPE, Payloads.Pulse.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.RoadChange.TYPE, Payloads.RoadChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.UtilityChange.TYPE, Payloads.UtilityChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.ZoneChange.TYPE, Payloads.ZoneChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.LineChange.TYPE, Payloads.LineChange.CODEC, (message, context) -> clientReceiver.accept(message));
-        registrar.playToClient(Payloads.FillChange.TYPE, Payloads.FillChange.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToClient(Payloads.SlowChange.TYPE, Payloads.SlowChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToServer(Payloads.AddLine.TYPE, Payloads.AddLine.CODEC, GameEvents::handleAddLine);
         registrar.playToServer(Payloads.RemoveLine.TYPE, Payloads.RemoveLine.CODEC, GameEvents::handleRemoveLine);
         registrar.playToServer(Payloads.SetTax.TYPE, Payloads.SetTax.CODEC, GameEvents::handleTax);

@@ -1,40 +1,52 @@
 package io.github.kikomola.citycraft.client;
 
+import java.util.Arrays;
+import java.util.List;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 
 import org.joml.Matrix4f;
 
 import io.github.kikomola.citycraft.core.Building;
+import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.Service;
 import net.minecraft.world.phys.Vec3;
 
 /** El mapa pintado de colores segun un dato de cada celda. */
 final class HeatLayer implements AutoCloseable {
     static final int GIVES = 0xD02F6FD0;
     static final int SERVED = 0xC02FB56A;
+    static final int PARTLY = 0xC8E3B93A;
     static final int MISSING = 0xC8E2452F;
 
     private final ClientCity city;
     private final View view;
+    private final List<Service> services;
     private final TiledMesh mesh;
     private Object painted;
     /** Lo cerca que queda el servicio de la vista, por celda. */
     private double[] reach;
 
-    HeatLayer(ClientCity city, View view) {
+    HeatLayer(ClientCity city, View view, List<Service> services) {
         this.city = city;
         this.view = view;
+        this.services = services;
         this.painted = source();
         this.mesh = new TiledMesh(this::paint);
     }
 
     /** De donde salen los datos: mientras no cambie, tampoco los colores. */
     private Object source() {
-        return view.service == null ? city.land() : city.landscape().coverage();
+        return services.isEmpty() ? city.land() : city.landscape().coverage();
+    }
+
+    List<Service> services() {
+        return services;
     }
 
     View view() {
@@ -53,18 +65,27 @@ final class HeatLayer implements AutoCloseable {
 
     /** De que color va una celda. */
     private int color(int cellX, int cellZ) {
-        if (view.service == null) {
+        if (services.isEmpty()) {
             return color(view, view == View.VALUE ? city.land().value(cellX, cellZ) : city.land().pollution(cellX, cellZ));
         }
         Building building = city.city().utilities().at(Road.node(cellX, cellZ));
-        if (building != null && building.kind().service == view.service) {
+        if (building != null && building.kind().service != null && services.contains(building.kind().service)) {
             return GIVES;
         }
-        if (building != null && view.service.isFor(building)) {
-            return city.landscape().coverage().serves(view.service, building.key()) ? SERVED : MISSING;
+        Coverage coverage = city.landscape().coverage();
+        if (building != null) {
+            List<Service> wanted = services.stream().filter(service -> service.isFor(building) && (services.size() == 1 || coverage.matters(service))).toList();
+            long served = wanted.stream().filter(service -> coverage.serves(service, building.key())).count();
+            if (!wanted.isEmpty()) {
+                return served == wanted.size() ? SERVED : served == 0 ? MISSING : PARTLY;
+            }
         }
         if (reach == null) {
-            reach = Land.reach(city.landscape().coverage(), view.service);
+            reach = new double[Grid.SIZE * Grid.SIZE];
+            for (Service service : services) {
+                double[] one = Land.reach(coverage, service);
+                Arrays.setAll(reach, i -> reach[i] + one[i] / services.size());
+            }
         }
         return color(view, 100 * reach[Grid.index(cellX, cellZ)]);
     }

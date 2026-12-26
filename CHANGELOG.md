@@ -59,4 +59,6 @@
   atienden a la mitad más, aunque baja el valor de lo que tiene alrededor.
 - Salud: clínica, centro de salud (300 vecinos) y hospital (1.000) para quien vive en la ciudad, y cementerio, que se
   llena, y crematorio (300). Si nadie entierra a los muertos, a los tres meses se vacían las casas.
+- Educación: escuela infantil, primaria, instituto (300 vecinos) y universidad (1.000). Los vecinos aprenden poco a poco,
+  y con estudios pagan hasta un 25 % más y los comercios rinden hasta un 30 % más.
 - Logo del mod.

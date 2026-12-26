@@ -43,6 +43,7 @@ class ZoneTest {
             city = city.pipe(Road.node(X - 3 + i % 3, Z + 12 + i / 3), Road.node(X, Z + 12));
         }
         city = city.place(PLAINS, BuildingKind.LANDFILL, X - 6, Z + 4, 2);
+        city = city.place(PLAINS, BuildingKind.CEMETERY, X - 3, Z, 1);
         // Un desague, el primero que quepa en la orilla.
         for (int z = 40; city.utilities().buildings().stream().filter(b -> b.kind() == BuildingKind.DRAIN).count() < 4; z += 3) {
             for (int x = 40; x < 90; x++) {

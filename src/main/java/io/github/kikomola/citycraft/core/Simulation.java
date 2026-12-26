@@ -80,7 +80,7 @@ public final class Simulation {
 
     private City day(City city) {
         look(city);
-        City next = books(grow(collect(live(city))));
+        City next = books(grow(learn(collect(live(city)))));
         return Calendar.days(city.step()) % TRAFFIC_DAYS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
     }
 
@@ -91,6 +91,12 @@ public final class Simulation {
             money = Math.min(-Budget.TOWN_DEBT, Math.max(money, city.money()));
         }
         return city.with(city.step(), money, city.population(), city.budget().day(money, city.population()));
+    }
+
+    /** Los vecinos aprenden poco a poco lo que ensenan las escuelas a las que llegan, y mas despacio lo olvidan. */
+    private City learn(City city) {
+        int change = Math.clamp(Math.round(coverage.schooling() * City.EDUCATED) - city.studies(), -1, 2);
+        return change == 0 ? city : city.withStudies(city.studies() + change);
     }
 
     /** Llena un poco mas los vertederos con lo que recogen. */

@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.client;
 
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import javax.annotation.Nullable;
@@ -15,6 +16,7 @@ import io.github.kikomola.citycraft.core.Demand;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.RoadNetwork;
+import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
@@ -116,8 +118,8 @@ public final class ClientCity {
                 current.sound(now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
                         || now.pipes().size() < before.pipes().size());
             }
-        } else if (message instanceof Payloads.FillChange change && current != null) {
-            current.city = current.city.withFill(change.fill());
+        } else if (message instanceof Payloads.SlowChange change && current != null) {
+            current.city = current.city.withFill(change.fill()).withStudies(change.studies());
             current.look();
         } else if (message instanceof Payloads.LineChange change && current != null) {
             boolean less = change.lines().size() < current.city.lines().size();
@@ -355,11 +357,12 @@ public final class ClientCity {
         view = view == null ? lastView : null;
     }
 
-    /** La capa de una vista de celdas. */
-    HeatLayer heat(View wanted) {
-        if (heat == null || heat.view() != wanted) {
+    /** La capa de una vista de celdas. @param only si solo se quiere uno de sus servicios */
+    HeatLayer heat(View wanted, @Nullable Service only) {
+        List<Service> services = only == null ? wanted.services : List.of(only);
+        if (heat == null || heat.view() != wanted || !heat.services().equals(services)) {
             closeHeat();
-            heat = new HeatLayer(this, wanted);
+            heat = new HeatLayer(this, wanted, services);
         }
         return heat;
     }

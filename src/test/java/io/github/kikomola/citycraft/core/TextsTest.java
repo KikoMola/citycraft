@@ -81,7 +81,7 @@ class TextsTest {
         }
         for (Service service : Service.values()) {
             keys.addAll(List.of("services." + service.group.id(), "services." + service.id() + ".missing", "services." + service.id() + ".all",
-                    "building.no_" + service.id(), "view." + service.id()));
+                    "building.no_" + service.id()));
             if (service.patience > 0) {
                 keys.add("warning." + service.id());
             }
