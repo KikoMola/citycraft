@@ -12,7 +12,7 @@ import io.github.kikomola.citycraft.core.Service;
 public enum View {
     TRAFFIC, VALUE, POLLUTION, POWER(Tool.POWER), WATER(Tool.WATER), GARBAGE(Service.GARBAGE), POLICE(Service.POLICE),
     HEALTH(Service.HEALTH), BURIAL(Service.BURIAL),
-    EDUCATION(Service.NURSERY, Service.PRIMARY, Service.SECONDARY, Service.UNIVERSITY);
+    EDUCATION(Service.NURSERY, Service.PRIMARY, Service.SECONDARY, Service.UNIVERSITY), FIRE(Service.FIRE);
 
     /** La herramienta con la que comparte capa, o {@code null} si tiene la suya. */
     @Nullable

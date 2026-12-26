@@ -81,7 +81,7 @@ public final class Simulation {
 
     private City day(City city) {
         look(city);
-        City next = books(grade(grow(learn(collect(live(city))))));
+        City next = books(grade(grow(learn(collect(Fires.day(live(city), coverage))))));
         return Calendar.days(city.step()) % TRAFFIC_DAYS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
     }
 
@@ -220,7 +220,7 @@ public final class Simulation {
         int spareWater = spareWater(city.utilities(), water);
         List<Building> changed = new ArrayList<>();
         for (Building building : city.utilities().buildings().stream().sorted(Comparator.comparingInt(Building::key)).toList()) {
-            if (building.kind().zone == null || building.abandoned() || Math.floorMod(Noise.hash(city.step(), building.key(), 53), 1_000) >= CHANGE) {
+            if (building.kind().zone == null || building.abandoned() || city.fires().containsKey(building.key()) || Math.floorMod(Noise.hash(city.step(), building.key(), 53), 1_000) >= CHANGE) {
                 continue;
             }
             double value = ground.value(building);

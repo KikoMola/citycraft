@@ -3,6 +3,7 @@ package io.github.kikomola.citycraft.client;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -150,6 +151,7 @@ final class UtilityScenery implements AutoCloseable {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
         double seconds = Util.getMillis() % 3_600_000L / 1000.0;
+        city.city().fires().keySet().stream().map(city.city().utilities()::building).filter(Objects::nonNull).forEach(building -> flames(out, building, eye, seconds));
         for (Building building : city.city().utilities().buildings()) {
             if (building.kind() == BuildingKind.WIND) {
                 Vec3 hub = new Vec3(building.centerX(), building.level() + 1 + WorksPainter.HUB, building.centerZ() + 2.4).subtract(eye);
@@ -178,6 +180,7 @@ final class UtilityScenery implements AutoCloseable {
 
     /** El humo de las chimeneas, el vapor de la torre y el agua de las fuentes. */
     void tick(ClientLevel level) {
+        city.city().fires().keySet().stream().map(city.city().utilities()::building).filter(Objects::nonNull).forEach(building -> burn(level, building));
         for (Building building : city.city().utilities().buildings()) {
             if (building.kind() == BuildingKind.COAL && level.random.nextInt(4) == 0) {
                 int x = building.x() * Grid.CELL;
@@ -202,6 +205,73 @@ final class UtilityScenery implements AutoCloseable {
                     level.addAlwaysVisibleParticle(ParticleTypes.SPLASH, true, building.centerX() + level.random.nextGaussian() * 0.4,
                             building.level() + 1.2 + WorksPainter.JET, building.centerZ() + level.random.nextGaussian() * 0.4,
                             level.random.nextGaussian() * 0.12, 0.3, level.random.nextGaussian() * 0.12);
+                }
+            }
+        }
+    }
+
+    /** Las llamas de un edificio, y una columna de humo que se vea desde lejos. */
+    private static void burn(ClientLevel level, Building building) {
+        double wide = building.width() * Grid.CELL;
+        double deep = building.depth() * Grid.CELL;
+        int top = height(building);
+        for (int i = 0; i < 4; i++) {
+            Vec3 at = flame(building, level.random.nextInt(FLAMES));
+            level.addAlwaysVisibleParticle(ParticleTypes.LAVA, true, at.x, at.y + 1, at.z, 0, 0, 0);
+        }
+        for (int i = 0; i < 2; i++) {
+            level.addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, building.centerX() + level.random.nextGaussian() * wide / 6, building.level() + 2 + top,
+                    building.centerZ() + level.random.nextGaussian() * deep / 6, 0.015, 0.09, 0);
+        }
+    }
+
+    private static final int FLAMES = 22;
+
+    /** Hasta donde llega un edificio de los que arden, mas o menos. */
+    private static int height(Building building) {
+        return switch (building.kind()) {
+            case APARTMENTS -> 12 * (building.grade() + 1);
+            case STORE -> 21 + 12 * building.grade();
+            case SHOP -> 4 + 4 * building.grade();
+            default -> 8;
+        };
+    }
+
+    /** Donde prende cada llama: por las fachadas y en el tejado, siempre en los mismos sitios. */
+    private static Vec3 flame(Building building, int index) {
+        double wide = building.width() * Grid.CELL;
+        double deep = building.depth() * Grid.CELL;
+        double along = (index * 0.618 + building.key() * 0.137) % 1;
+        double up = height(building) * ((index * 0.382 + 0.1) % 1);
+        double x = building.x() * Grid.CELL;
+        double z = building.z() * Grid.CELL;
+        double y = building.level() + 1;
+        return switch (index % 5) {
+            case 0 -> new Vec3(x + wide * (0.2 + 0.6 * along), y + up, z + deep * 0.14);
+            case 1 -> new Vec3(x + wide * (0.2 + 0.6 * along), y + up, z + deep * 0.8);
+            case 2 -> new Vec3(x + wide * 0.08, y + up, z + deep * (0.25 + 0.5 * along));
+            case 3 -> new Vec3(x + wide * 0.92, y + up, z + deep * (0.25 + 0.5 * along));
+            default -> new Vec3(x + wide * (0.25 + 0.5 * along), y + height(building), z + deep * (0.25 + 0.5 * ((index * 0.27) % 1)));
+        };
+    }
+
+    /** Las llamas, en cruz para que se vean desde cualquier lado. */
+    private static void flames(VertexConsumer out, Building building, Vec3 eye, double seconds) {
+        for (int i = 0; i < FLAMES; i++) {
+            Vec3 at = flame(building, i).subtract(eye);
+            double beat = 0.7 + 0.3 * Math.sin(seconds * (5 + i % 4) + i * 1.7);
+            for (int layer = 0; layer < 3; layer++) {
+                double size = (3 - layer) * 0.55;
+                double tall = (5.2 - layer * 1.3) * beat;
+                int color = new int[] {0xFFE2401C, 0xFFF98A1E, 0xFFFFE070}[layer];
+                double sway = 0.35 * Math.sin(seconds * 4 + i);
+                for (int turn = 0; turn < 3; turn++) {
+                    double angle = turn * Math.PI / 3;
+                    double dx = Math.cos(angle) * size;
+                    double dz = Math.sin(angle) * size;
+                    Vec3 tip = at.add(sway, tall, sway / 2);
+                    quad(out, at.add(-dx, tall * 0.25, -dz), at.add(0, -0.3, 0), at.add(dx, tall * 0.25, dz), tip, color);
+                    quad(out, tip, at.add(dx, tall * 0.25, dz), at.add(0, -0.3, 0), at.add(-dx, tall * 0.25, -dz), color);
                 }
             }
         }

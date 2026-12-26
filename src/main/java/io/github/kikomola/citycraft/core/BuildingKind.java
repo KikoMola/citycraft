@@ -38,7 +38,9 @@ public enum BuildingKind {
     NURSERY(2, 2, 3_000, 150, 20, 8, Service.NURSERY, 500, 16, 0),
     PRIMARY_SCHOOL(3, 2, 7_000, 320, 40, 16, Service.PRIMARY, 900, 24, 0),
     SECONDARY_SCHOOL(3, 3, 18_000, 700, 80, 30, Service.SECONDARY, 2_200, 38, 300),
-    UNIVERSITY(5, 4, 60_000, 2_200, 250, 80, Service.UNIVERSITY, 8_000, 100, 1_000);
+    UNIVERSITY(5, 4, 60_000, 2_200, 250, 80, Service.UNIVERSITY, 8_000, 100, 1_000),
+    FIRE_STATION(2, 2, 3_800, 200, 20, 12, Service.FIRE, 700, 24, 0),
+    FIRE_HEADQUARTERS(3, 3, 17_000, 700, 80, 40, Service.FIRE, 3_200, 48, 300);
 
     /** Donde se puede poner. */
     public enum Site {

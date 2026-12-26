@@ -133,7 +133,8 @@ public final class GameCodecs {
             BUS_LINES.optionalFieldOf("bus_lines", List.of()).forGetter(City::lines),
             FILL.optionalFieldOf("fill", Map.of()).forGetter(City::fill),
             Codec.intRange(0, City.EDUCATED).optionalFieldOf("studies", 0).forGetter(City::studies),
-            STATIONS.optionalFieldOf("stations", Map.of()).forGetter(City::stations)
+            STATIONS.optionalFieldOf("stations", Map.of()).forGetter(City::stations),
+            FILL.optionalFieldOf("fires", Map.of()).forGetter(City::fires)
     ).apply(i, City::new));
 
     private GameCodecs() {

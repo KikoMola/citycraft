@@ -110,12 +110,13 @@ public final class Payloads {
         }
     }
 
-    /** Servidor a cliente: lo que cambia despacio: lo que llevan dentro los edificios que se llenan y los estudios de los vecinos. */
-    public record SlowChange(Map<Integer, Integer> fill, int studies) implements CustomPacketPayload {
+    /** Servidor a cliente: lo que cambia despacio: lo que llevan dentro los edificios que se llenan, los estudios de los vecinos y los incendios. */
+    public record SlowChange(Map<Integer, Integer> fill, int studies, Map<Integer, Integer> fires) implements CustomPacketPayload {
         public static final Type<SlowChange> TYPE = new Type<>(CityCraft.id("slow_change"));
         public static final StreamCodec<ByteBuf, SlowChange> CODEC = StreamCodec.composite(
                 ByteBufCodecs.fromCodec(GameCodecs.FILL), SlowChange::fill,
                 ByteBufCodecs.VAR_INT, SlowChange::studies,
+                ByteBufCodecs.fromCodec(GameCodecs.FILL), SlowChange::fires,
                 SlowChange::new);
 
         @Override

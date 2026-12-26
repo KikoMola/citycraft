@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import javax.annotation.Nullable;
@@ -704,6 +705,7 @@ public class CityScreen extends Screen {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("citycraft.build." + kind.id()));
         int problems = 0;
+        boolean fire = false;
         if (inspected.abandoned()) {
             lines.add(Component.translatable("citycraft.building.abandoned"));
             problems++;
@@ -733,6 +735,9 @@ public class CityScreen extends Screen {
                     }
                 }
             }
+            if (city.city().fires().containsKey(inspected.key())) {
+                fire = true;
+            }
             Coverage coverage = city.landscape().coverage();
             if (kind.service != null && kind.serves > 0) {
                 lines.add(Component.translatable("citycraft.building.serves", Ui.number(coverage.used(inspected.key())), Ui.number(coverage.most(inspected))));
@@ -759,6 +764,10 @@ public class CityScreen extends Screen {
                 lines.add(Component.translatable("citycraft.building.no_water"));
                 problems++;
             }
+        }
+        if (fire) {
+            lines.add(Component.translatable("citycraft.building.fire"));
+            problems++;
         }
         card(g, lines, problems, mouseX, mouseY);
     }
@@ -869,6 +878,7 @@ public class CityScreen extends Screen {
             case HEALTH -> Ui.icon(g, Ui.MEDICAL, x + 3, y + 3, 0xFF5FD0E0);
             case BURIAL -> Ui.icon(g, Ui.TOMB, x + 3, y + 3, 0xFFC9D3DE);
             case EDUCATION -> Ui.icon(g, Ui.CAP, x + 1, y + 3, 0xFFF2C94C);
+            case FIRE -> Ui.icon(g, Ui.HELMET, x + 3, y + 4, 0xFFFF6A4D);
         }
     }
 
@@ -878,6 +888,7 @@ public class CityScreen extends Screen {
             case POLICE -> Ui.icon(g, Ui.BADGE, centerX - 5, centerY - 5, 0xFF6EA8FF);
             case HEALTH -> Ui.icon(g, Ui.MEDICAL, centerX - 5, centerY - 5, 0xFF5FD0E0);
             case EDUCATION -> Ui.icon(g, Ui.CAP, centerX - 7, centerY - 5, 0xFFF2C94C);
+            case FIRE -> Ui.icon(g, Ui.HELMET, centerX - 5, centerY - 4, 0xFFFF6A4D);
         }
     }
 
@@ -887,7 +898,11 @@ public class CityScreen extends Screen {
         if (now.broke()) {
             return;
         }
+        alerts.clear();
         List<Component> texts = new ArrayList<>();
+        if (!city.city().fires().isEmpty()) {
+            texts.add(Component.translatable("citycraft.warning.fire", city.city().fires().size()));
+        }
         if (now.redDays() > 0) {
             texts.add(now.daysLeft() >= 0 ? Component.translatable("citycraft.red.grown", now.daysLeft()) : Component.translatable("citycraft.red.town"));
         }
@@ -902,8 +917,28 @@ public class CityScreen extends Screen {
             int w = font.width(text) + 16;
             Ui.panel(g, x, 4, w, 18);
             g.drawString(font, text, x + 8, 9, Ui.BAD, false);
+            alerts.add(x + w);
             x += w + 3;
         }
+    }
+
+    /** Donde acaba cada aviso de arriba. */
+    private final List<Integer> alerts = new ArrayList<>();
+    private int seenFire;
+
+    private boolean overAlerts(double mouseX, double mouseY) {
+        return !alerts.isEmpty() && mouseY >= 4 && mouseY < 22 && mouseX >= 4 && mouseX < alerts.getLast();
+    }
+
+    /** Un clic en el aviso de incendio lleva la camara a uno, y el siguiente, al siguiente. */
+    private boolean pressAlert(ClientCity city, double mouseX, double mouseY) {
+        List<Building> burning = city.city().fires().keySet().stream().sorted().map(city.city().utilities()::building).filter(Objects::nonNull).toList();
+        if (!overAlerts(mouseX, mouseY) || burning.isEmpty() || mouseX >= alerts.getFirst()) {
+            return false;
+        }
+        Building building = burning.get(seenFire++ % burning.size());
+        city.camera().lookAt(building.centerX(), building.centerZ());
+        return true;
     }
 
     /** La partida perdida. */
@@ -973,6 +1008,8 @@ public class CityScreen extends Screen {
             case PRIMARY_SCHOOL -> Ui.icon(g, Ui.PENCIL, x + 3, y + 3, 0xFFF2C94C);
             case SECONDARY_SCHOOL -> Ui.icon(g, Ui.BOOK, x + 2, y + 3, 0xFFF2C94C);
             case UNIVERSITY -> Ui.icon(g, Ui.CAP, x + 1, y + 3, 0xFFF2C94C);
+            case FIRE_STATION -> Ui.icon(g, Ui.HYDRANT, x + 4, y + 2, 0xFFFF6A4D);
+            case FIRE_HEADQUARTERS -> Ui.icon(g, Ui.ENGINES, x + 2, y + 3, 0xFFFF6A4D);
         }
     }
 
@@ -1310,7 +1347,7 @@ public class CityScreen extends Screen {
                 && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY() - (city.tool() == Tool.SERVICES || city.tool() == Tool.TRANSPORT ? TAB : 0);
         overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
-        return mouseY >= height - BAR || overPanel || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
+        return mouseY >= height - BAR || overPanel || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }
 
     @Override
@@ -1322,6 +1359,9 @@ public class CityScreen extends Screen {
         dragging = !overHud(mouseX, mouseY);
         moved = false;
         ClientCity city = ClientCity.current();
+        if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && pressAlert(city, mouseX, mouseY)) {
+            return true;
+        }
         if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && mouseY >= height - BAR && mouseX >= moneyX) {
             city.toggleBudget();
         }

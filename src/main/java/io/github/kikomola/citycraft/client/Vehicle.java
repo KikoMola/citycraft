@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Los coches, hechos de cajas. */
 enum Vehicle {
-    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9), GARBAGE(6.6), POLICE(3.9), AMBULANCE(5), HEARSE(5), SCHOOL_BUS(6.8);
+    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9), GARBAGE(6.6), POLICE(3.9), AMBULANCE(5), HEARSE(5), SCHOOL_BUS(6.8), FIRE_ENGINE(7.4);
 
     private static final int[] PAINT = {0xD8DCDF, 0x2B2E33, 0x8A9098, 0xB3322C, 0x2F5FA8, 0xE0E3DA, 0x3D6B4A, 0xD9A63A, 0x5B6B7A, 0x7A3B2E};
     private static final int GLASS = 0x26323D;
@@ -56,6 +56,16 @@ enum Vehicle {
                 box.of(-half + 0.2, half - 1.5, 0.75, 0.95, 1.6, GLASS);
                 box.of(-half + 0.1, half - 1.7, 0.77, 1.6, 1.7, color);
             }
+            case FIRE_ENGINE -> {
+                box.of(-half, half - 2, 1.15, 0.45, 2.3, color);
+                box.of(-half, half - 2, 1.16, 0.8, 1, 0xF2F4F5);
+                box.of(half - 1.9, half, 1.12, 0.4, 1.35, color);
+                box.of(half - 1.9, half - 0.1, 1.08, 1.35, 2.2, GLASS);
+                box.of(half - 1.9, half - 0.15, 1.12, 2.2, 2.4, color);
+                box.of(-half + 0.2, half - 0.8, 0.35, 2.45, 2.7, 0xC9CDD0);
+                boolean blink = Util.getMillis() / 350 % 2 == 0;
+                box.of(half - 1.4, half - 1, 0.9, 2.4, 2.62, blink ? 0x3F7BFF : 0x24407A);
+            }
             case VAN -> {
                 box.of(-half, half - 0.9, 0.95, 0.3, 2.1, color);
                 box.of(half - 0.9, half, 0.93, 0.3, 1.1, color);
@@ -85,7 +95,7 @@ enum Vehicle {
                 box.of(half - 1.8, half - 0.2, 1.05, 2.3, 2.4, 0xE8E8E4);
             }
         }
-        double wide = this == TRUCK || this == BUS || this == SCHOOL_BUS || this == GARBAGE ? 1.05 : 0.85;
+        double wide = this == TRUCK || this == BUS || this == SCHOOL_BUS || this == GARBAGE || this == FIRE_ENGINE ? 1.05 : 0.85;
         for (int side = -1; side <= 1; side += 2) {
             box.plate(half + 0.02, side * wide * 0.7, LAMP);
             box.plate(-half - 0.02, side * wide * 0.7, BRAKE);
