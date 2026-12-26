@@ -16,17 +16,16 @@ import javax.annotation.Nullable;
  * A donde llega el agua. No se guarda: se calcula con lo construido y con la electricidad. Las calles llevan tuberia
  * debajo, y un edificio se engancha a las calles a las que da y a las tuberias que lo tocan.
  *
- * @param served  celdas de calle y fuentes, por su clave, con agua
- * @param places  cuantas calles y fuentes la piden
+ * @param served  celdas de calle y edificios, por su clave, con agua
+ * @param places  cuantas calles y edificios la piden
  * @param supply  lo que sacan las bombas que funcionan
  * @param drained lo que tragan los desagues que funcionan
  * @param demand  lo que se pide, llegue o no
  * @param stopped bombas y desagues sin electricidad
  */
 public record WaterStatus(Set<Integer> served, int places, int supply, int drained, int demand, int stopped) {
-    /** Metros cubicos al dia que gastan una celda de calle y una fuente. */
+    /** Metros cubicos al dia que gasta una celda de calle. */
     public static final int STREET = 2;
-    public static final int FOUNTAIN = 20;
 
     static WaterStatus of(RoadNetwork network, Utilities utilities, PowerStatus power) {
         Map<Integer, Integer> needs = new HashMap<>();
@@ -57,9 +56,13 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
                         drains.add(building);
                     }
                 }
-                default -> needs.put(building.key(), FOUNTAIN);
+                default -> {
+                    if (building.kind().water > 0 && !building.abandoned()) {
+                        needs.put(building.key(), building.kind().water);
+                    }
+                }
             }
-            stopped += building.kind() != BuildingKind.FOUNTAIN && !works ? 1 : 0;
+            stopped += building.kind().flow > 0 && !works ? 1 : 0;
         }
         Set<Integer> served = new HashSet<>();
         Set<Integer> seen = new HashSet<>();
@@ -90,15 +93,22 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
     }
 
     private static void attach(Map<Integer, List<Integer>> links, RoadNetwork network, Building building) {
-        for (int x = 0; x < building.kind().width; x++) {
-            for (int z = 0; z < building.kind().depth; z++) {
+        for (int x = 0; x < building.width(); x++) {
+            for (int z = 0; z < building.depth(); z++) {
                 int cell = Road.node(building.x() + x, building.z() + z);
                 if (cell != building.key()) {
                     link(links, building.key(), cell);
                 }
             }
         }
-        for (Road road : network.roads()) {
+        // Solo hace falta mirar las carreteras cuyo eje pasa a una o dos celdas del solar.
+        Set<Road> near = new HashSet<>();
+        for (int x = -2; x < building.width() + 2; x++) {
+            for (int z = -2; z < building.depth() + 2; z++) {
+                near.addAll(network.at(Road.node(building.x() + x, building.z() + z)));
+            }
+        }
+        for (Road road : near) {
             if (road.type().buildable && BuildingDraft.faces(building, road)) {
                 link(links, building.key(), road.start());
                 link(links, building.key(), road.end());

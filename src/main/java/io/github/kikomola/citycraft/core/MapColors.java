@@ -55,7 +55,7 @@ public final class MapColors {
         return scale(color, Math.clamp(1 - slope / (4.0 * reach) * 0.9, 0.55, 1.25));
     }
 
-    static int blend(double t, int from, int to) {
+    public static int blend(double t, int from, int to) {
         int result = 0;
         for (int shift = 0; shift <= 16; shift += 8) {
             result |= (int) Math.round(Noise.lerp(t, from >> shift & 0xFF, to >> shift & 0xFF)) << shift;

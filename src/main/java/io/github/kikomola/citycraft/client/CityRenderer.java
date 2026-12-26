@@ -79,6 +79,13 @@ final class CityRenderer {
             }
         } else if (city.tool() == Tool.POWER || city.tool() == Tool.WATER) {
             utility(ribbon, city);
+        } else if (city.tool() == Tool.ZONES) {
+            ZoneTool zones = city.zoneTool();
+            int color = 0xD0000000 | (zones.zone() == null ? BAD : UtilityScenery.color(zones.zone()));
+            if (zones.hover() >= 0) {
+                grid(ribbon, Road.nodeX(zones.hover()), Road.nodeZ(zones.hover()));
+            }
+            zones.chosen().forEach(cell -> ribbon.cell(Road.nodeX(cell), Road.nodeZ(cell), color));
         } else if (tool.hover() >= 0) {
             grid(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()));
             RoadDraft draft = tool.draft();
@@ -187,7 +194,7 @@ final class CityRenderer {
             double x = building.x() * Grid.CELL;
             double z = building.centerZ();
             double y = building.level() + 1;
-            band(x, z, y, x + building.kind().width * Grid.CELL, z, y, building.kind().depth * Grid.CELL / 2.0, color);
+            band(x, z, y, x + building.width() * Grid.CELL, z, y, building.depth() * Grid.CELL / 2.0, color);
         }
 
         void cell(int cellX, int cellZ, int color) {

@@ -1,0 +1,15 @@
+package io.github.kikomola.citycraft.core;
+
+/**
+ * Lo que pasa dentro de un edificio de una zona.
+ *
+ * @param people  vecinos que viven en el
+ * @param trouble dias que lleva sin algo que necesita; baja cuando lo tiene
+ */
+public record Life(int people, int trouble) {
+    static final Life NEW = new Life(0, 0);
+    /** Dias sin luz o sin agua que aguanta antes de empezar a vaciarse, de quedar abandonado y de venirse abajo. */
+    static final int PATIENCE = 8;
+    static final int ABANDON = 30;
+    static final int COLLAPSE = 75;
+}

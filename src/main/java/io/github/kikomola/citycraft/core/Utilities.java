@@ -1,11 +1,14 @@
 package io.github.kikomola.citycraft.core;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
@@ -25,8 +28,8 @@ public final class Utilities {
         this.pipes = Set.copyOf(pipes);
         for (Building building : buildings) {
             this.buildings.put(building.key(), building);
-            for (int x = 0; x < building.kind().width; x++) {
-                for (int z = 0; z < building.kind().depth; z++) {
+            for (int x = 0; x < building.width(); x++) {
+                for (int z = 0; z < building.depth(); z++) {
                     byCell.put(Road.node(building.x() + x, building.z() + z), building);
                 }
             }
@@ -36,6 +39,37 @@ public final class Utilities {
             pylons.add(span.to());
         }
         pylons.removeAll(this.buildings.keySet());
+    }
+
+    /** Lo que cambia de unas a otras. Los cables y las tuberias van enteros, o vacios si siguen igual. */
+    public record Patch(List<Integer> removed, List<Integer> buildings, boolean lines, List<Integer> spans, List<Integer> pipes) {
+    }
+
+    public Patch patchTo(Utilities next) {
+        List<Integer> added = new ArrayList<>();
+        next.buildings.values().stream().filter(building -> !building.equals(buildings.get(building.key())))
+                .forEach(building -> added.addAll(List.of(building.packPlace(), building.packKind())));
+        List<Integer> removed = buildings.keySet().stream().filter(key -> !next.buildings.containsKey(key)).toList();
+        boolean lines = !spans.equals(next.spans) || !pipes.equals(next.pipes);
+        return new Patch(removed, added, lines, lines ? pack(next.spans) : List.of(), lines ? pack(next.pipes) : List.of());
+    }
+
+    public Utilities apply(Patch patch) {
+        Map<Integer, Building> all = new HashMap<>(buildings);
+        patch.removed.forEach(all::remove);
+        for (int i = 0; i + 1 < patch.buildings.size(); i += 2) {
+            Building building = Building.unpack(patch.buildings.get(i), patch.buildings.get(i + 1));
+            all.put(building.key(), building);
+        }
+        return new Utilities(all.values(), patch.lines ? unpack(patch.spans) : spans, patch.lines ? unpack(patch.pipes) : pipes);
+    }
+
+    private static List<Integer> pack(Collection<Span> spans) {
+        return spans.stream().flatMap(span -> Stream.of(span.from(), span.to())).toList();
+    }
+
+    private static List<Span> unpack(List<Integer> numbers) {
+        return IntStream.range(0, numbers.size() / 2).mapToObj(i -> Span.between(numbers.get(2 * i), numbers.get(2 * i + 1))).toList();
     }
 
     public Collection<Building> buildings() {
@@ -79,6 +113,14 @@ public final class Utilities {
         Set<Building> all = new HashSet<>(buildings.values());
         all.add(building);
         return new Utilities(all, spans, pipes);
+    }
+
+    /** Cambia unos edificios por otros con la misma clave y quita los que ya no estan. */
+    Utilities replace(Collection<Building> changed, Collection<Integer> fallen) {
+        Map<Integer, Building> all = new HashMap<>(buildings);
+        changed.forEach(building -> all.put(building.key(), building));
+        fallen.forEach(all::remove);
+        return new Utilities(all.values(), spans, pipes);
     }
 
     Utilities withWires(Collection<Span> added) {

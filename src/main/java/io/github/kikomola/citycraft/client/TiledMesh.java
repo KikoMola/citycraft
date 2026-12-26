@@ -1,7 +1,8 @@
 package io.github.kikomola.citycraft.client;
 
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
@@ -28,6 +29,9 @@ final class TiledMesh implements AutoCloseable {
 
     private final VertexBuffer[] tiles = new VertexBuffer[OUTER + 1];
     private final BiConsumer<BufferBuilder, Integer> painter;
+    /** Las que hay que rehacer: unas pocas en cada fotograma, para que una ciudad que crece no de tirones. */
+    private final Set<Integer> dirty = new LinkedHashSet<>();
+    private static final int PER_FRAME = 3;
 
     /** @param painter dibuja una loseta */
     TiledMesh(BiConsumer<BufferBuilder, Integer> painter) {
@@ -52,12 +56,17 @@ final class TiledMesh implements AutoCloseable {
 
     /** Rehace lo que toquen unos chunks, dados con las claves de {@link Landscape#regions}. */
     void rebuild(Collection<Long> regions) {
-        Set<Integer> dirty = new HashSet<>();
         for (long region : regions) {
             dirty.add(tileAt(Landscape.regionX(region) * 16, Landscape.regionZ(region) * 16));
         }
         dirty.remove(OUTER); // fuera no se construye
-        dirty.forEach(this::rebuild);
+    }
+
+    /** Rehace todo, por turnos; mientras, se sigue viendo lo de antes. */
+    void rebuildAll() {
+        for (int tile = 0; tile < OUTER; tile++) {
+            dirty.add(tile);
+        }
     }
 
     private void rebuild(int tile) {
@@ -77,6 +86,12 @@ final class TiledMesh implements AutoCloseable {
     }
 
     void draw(Matrix4f modelView, Matrix4f projection) {
+        Iterator<Integer> next = dirty.iterator();
+        for (int i = 0; i < PER_FRAME && next.hasNext(); i++) {
+            int tile = next.next();
+            next.remove();
+            rebuild(tile);
+        }
         for (VertexBuffer tile : tiles) {
             if (tile != null) {
                 tile.bind();

@@ -116,8 +116,8 @@ public final class Landscape {
     }
 
     public static Set<Long> regions(Building building) {
-        return regions(building.x() * Grid.CELL, building.z() * Grid.CELL, (building.x() + building.kind().width) * Grid.CELL,
-                (building.z() + building.kind().depth) * Grid.CELL, BANK + 1);
+        return regions(building.x() * Grid.CELL, building.z() * Grid.CELL, (building.x() + building.width()) * Grid.CELL,
+                (building.z() + building.depth()) * Grid.CELL, BANK + 1);
     }
 
     /** Los que toca un poste, con los arboles que quita. */

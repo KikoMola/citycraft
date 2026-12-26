@@ -44,7 +44,7 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
             }
         }
         for (Building building : utilities.buildings()) {
-            if (building.kind().load > 0) {
+            if (building.kind().load > 0 && !building.abandoned()) {
                 needs.put(building.key(), building.kind().load);
             }
         }
@@ -118,7 +118,7 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
     /** Las celdas del mapa a las que llega un poste o una central. */
     private static List<Integer> around(Utilities utilities, int node) {
         Building building = utilities.building(node);
-        return around(Road.nodeX(node), Road.nodeZ(node), building == null ? 1 : building.kind().width, building == null ? 1 : building.kind().depth);
+        return around(Road.nodeX(node), Road.nodeZ(node), building == null ? 1 : building.width(), building == null ? 1 : building.depth());
     }
 
     /** Lo mismo para algo que aun no esta puesto. */

@@ -7,9 +7,11 @@ import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.RoadOrder;
+import io.github.kikomola.citycraft.core.Simulation;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.core.Utilities;
+import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.world.CityChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +26,7 @@ public final class CityGame extends SavedData {
 
     private final CitySetup setup;
     private final Terrain terrain;
+    private final Simulation simulation;
     private City city;
     /** Al volver a una ciudad se empieza siempre en pausa. */
     private Speed speed = Speed.PAUSED;
@@ -33,6 +36,7 @@ public final class CityGame extends SavedData {
     private CityGame(CitySetup setup, Terrain terrain, City city) {
         this.setup = setup;
         this.terrain = terrain;
+        this.simulation = new Simulation(terrain);
         this.city = city;
     }
 
@@ -115,6 +119,11 @@ public final class CityGame extends SavedData {
         return change(city.pipe(from, to));
     }
 
+    /** @param zone {@code null} para quitarla */
+    boolean paint(@Nullable Zone zone, int from, int to) {
+        return change(city.paint(terrain, zone, from, to));
+    }
+
     boolean clear(int cell) {
         return change(city.clear(cell));
     }
@@ -134,7 +143,7 @@ public final class CityGame extends SavedData {
             return false;
         }
         City before = city;
-        city = city.advance(speed.stepsPerTick);
+        city = simulation.advance(city, speed.stepsPerTick);
         setDirty();
         return Calendar.days(before.step()) != Calendar.days(city.step()) || before.money() != city.money()
                 || before.population() != city.population();

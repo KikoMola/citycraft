@@ -72,8 +72,12 @@ public final class GameEvents {
     @SubscribeEvent
     static void onTick(ServerTickEvent.Post event) {
         CityGame game = CityGame.get(event.getServer());
-        if (game != null && game.tick()) {
-            pulse(game);
+        if (game == null) {
+            return;
+        }
+        City before = game.city();
+        if (game.tick()) {
+            tell(before, game, false);
         }
     }
 
@@ -104,24 +108,37 @@ public final class GameEvents {
         change(context, game -> game.pipe(message.from(), message.to()));
     }
 
+    public static void handlePaint(Payloads.Paint message, IPayloadContext context) {
+        change(context, game -> game.paint(message.zone().orElse(null), message.from(), message.to()));
+    }
+
     public static void handleClear(Payloads.Clear message, IPayloadContext context) {
         change(context, game -> game.clear(message.cell()));
     }
 
-    /** Hace una obra y, si se ha podido, manda solo lo que ha cambiado. */
+    /** Hace una obra y, si se ha podido, lo cuenta. */
     private static void change(IPayloadContext context, Predicate<CityGame> work) {
         if (context.player() instanceof ServerPlayer player && CityGame.get(player.server) instanceof CityGame game) {
             City before = game.city();
             if (work.test(game)) {
-                if (before.roads() != game.city().roads()) {
-                    PacketDistributor.sendToAllPlayers(new Payloads.RoadChange(before.roads().patchTo(game.city().roads())));
-                }
-                if (before.utilities() != game.city().utilities()) {
-                    PacketDistributor.sendToAllPlayers(new Payloads.UtilityChange(game.city().utilities()));
-                }
-                pulse(game);
+                tell(before, game, true);
             }
         }
+    }
+
+    /** Manda solo lo que ha cambiado. */
+    private static void tell(City before, CityGame game, boolean ordered) {
+        City now = game.city();
+        if (before.roads() != now.roads()) {
+            PacketDistributor.sendToAllPlayers(new Payloads.RoadChange(before.roads().patchTo(now.roads())));
+        }
+        if (before.zones() != now.zones()) {
+            PacketDistributor.sendToAllPlayers(new Payloads.ZoneChange(before.zones().patchTo(now.zones())));
+        }
+        if (before.utilities() != now.utilities()) {
+            PacketDistributor.sendToAllPlayers(new Payloads.UtilityChange(before.utilities().patchTo(now.utilities()), ordered));
+        }
+        pulse(game);
     }
 
     private static void pulse(CityGame game) {

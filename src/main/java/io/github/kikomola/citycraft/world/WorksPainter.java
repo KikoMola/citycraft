@@ -34,6 +34,7 @@ public final class WorksPainter {
             case PUMP -> pump(canvas, x, y, z);
             case DRAIN -> drain(canvas, x, y, z);
             case FOUNTAIN -> fountain(canvas, x, y, z, landscape.water().served().contains(building.key()));
+            default -> ZonePainter.paint(canvas, building);
         }
     }
 

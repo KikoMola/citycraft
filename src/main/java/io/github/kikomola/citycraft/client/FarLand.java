@@ -153,7 +153,42 @@ final class FarLand implements AutoCloseable {
                 box(out, x, y, z, 16, 16, y + 0.1F, 0xB9BABA);
                 box(out, x + 4, y, z + 4, 8, 8, y + 1, 0x57859A);
             }
+            case HOUSE -> {
+                part(out, building, 0, 0, 8, 16, 0, 0.1F, 0x6C9A48);
+                part(out, building, 1, 3, 6, 7, 0, 7, 0xD1B1A1);
+                part(out, building, 0, 2, 8, 9, 6, 8, 0x7A4A3C);
+                part(out, building, 2, 2, 4, 9, 8, 10, 0x7A4A3C);
+            }
+            case APARTMENTS -> {
+                part(out, building, 0, 0, 16, 16, 0, 0.1F, 0x6C9A48);
+                part(out, building, 1, 2, 14, 11, 0, 25, 0xC8C9C6);
+            }
+            case SHOP -> {
+                part(out, building, 0, 1, 8, 2, 0, 4, 0xC46A5C);
+                part(out, building, 0, 2, 8, 10, 0, 9, 0x96614F);
+            }
+            case STORE -> {
+                part(out, building, 0, 1, 16, 14, 0, 8, 0xE4E0D8);
+                part(out, building, 2, 3, 12, 10, 8, 36, 0x5F86B8);
+            }
+            case FACTORY -> {
+                part(out, building, 0, 0, 24, 16, 0, 0.1F, 0x4A4E52);
+                part(out, building, 1, 4, 16, 11, 0, 9, 0xA0A09A);
+                part(out, building, 18, 12, 3, 3, 0, 17, 0x96614F);
+                part(out, building, 18, 3, 5, 6, 0, 3, 0x4B5F8E);
+            }
         }
+    }
+
+    /** Una caja en las medidas de {@code ZonePainter}: a lo largo de la calle y hacia el fondo. */
+    private static void part(BufferBuilder out, Building building, int u, int v, int width, int depth, float bottom, float top, int color) {
+        int deep = building.kind().depth * Grid.CELL;
+        boolean alongX = building.facing() % 2 == 0;
+        int back = building.facing() == 1 || building.facing() == 2 ? deep - v - depth : v;
+        int y = building.level() + 1;
+        int shade = building.abandoned() ? MapColors.blend(0.55, color, 0x3E3A34) : color;
+        box(out, building.x() * Grid.CELL + (alongX ? u : back), y + bottom, building.z() * Grid.CELL + (alongX ? back : u), alongX ? width : depth,
+                alongX ? depth : width, y + top, shade);
     }
 
     private static void tree(BufferBuilder out, Landscape landscape, Terrain.Tree tree) {
