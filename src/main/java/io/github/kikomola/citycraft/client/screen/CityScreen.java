@@ -38,6 +38,7 @@ import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Districts;
+import io.github.kikomola.citycraft.core.FirstStep;
 import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.LineDraft;
@@ -105,6 +106,10 @@ public class CityScreen extends Screen {
     private static final int PARTY_WIDTH = 230;
     private static final int PARTY_Y = 30;
     private static final int PRIZE = 20;
+    /** De lo que aun hay tiempo de arreglar. */
+    private static final int SOON = 0xFFF2C230;
+    private static final int GUIDE_WIDTH = 190;
+    private static final int GUIDE_HEIGHT = 74;
     /** Grados por punto de pantalla al girar con el raton, y por segundo con las teclas. */
     private static final double DRAG_TURN = 0.5;
     private static final double KEY_TURN = 100;
@@ -151,6 +156,9 @@ public class CityScreen extends Screen {
     private UiButton budget;
     private UiButton eye;
     private UiButton sun;
+    /** Los que quitan y vuelven a poner los primeros pasos. */
+    private UiButton closeGuide;
+    private UiButton openGuide;
     private UiButton sound;
     private UiSlider volume;
     /** Lo del menu del sol. Los que mueven el sol a mano solo valen si esta quieto. */
@@ -212,6 +220,16 @@ public class CityScreen extends Screen {
         areas.clear();
         ways.clear();
         drawnFor = city.city().budget().milestone();
+        closeGuide = addRenderableWidget(UiButton.icon(4 + GUIDE_WIDTH - 18, VIEWS_Y + 4, 14, 14, Component.translatable("citycraft.guide.close"), UiButton.glyph(Ui.CROSS), () -> {
+            SunOptions.GUIDE.set(false);
+            SunOptions.save();
+        }));
+        closeGuide.setTooltip(Tooltip.create(Component.translatable("citycraft.guide.close.desc")));
+        openGuide = addRenderableWidget(new UiButton(0, 0, 130, 16, Component.translatable("citycraft.guide.open"), false, () -> {
+            SunOptions.GUIDE.set(true);
+            SunOptions.save();
+            city.toggleHelp();
+        }));
         int x = 4;
         for (Speed speed : Speed.values()) {
             UiButton.Face face = speed == Speed.PAUSED ? UiButton.glyph(Ui.PAUSE)
@@ -708,6 +726,8 @@ public class CityScreen extends Screen {
         budget.setSelected(city.showBudget());
         eye.setSelected(city.view() != null);
         sun.setSelected(city.showSun());
+        closeGuide.visible = city.firstStep() != null && city.view() == null && !city.showHelp();
+        openGuide.visible = city.showHelp() && !SunOptions.GUIDE.get() && !city.city().budget().reached(Milestone.VILLAGE);
         sound.setSelected(city.showSound());
         volume.visible = city.showSound();
         sunMenu.forEach(widget -> widget.visible = city.showSun());
@@ -842,6 +862,9 @@ public class CityScreen extends Screen {
             districtNames(g, city);
         }
         warnings(g, city);
+        if (closeGuide.visible) {
+            guide(g, city, city.firstStep());
+        }
         if (city.view() != null) {
             viewPanel(g, city, city.view());
         }
@@ -1278,6 +1301,8 @@ public class CityScreen extends Screen {
                 texts.add(Component.translatable("citycraft.warning." + service.id(), coverage.wanting(service)));
             }
         }
+        int sure = texts.size();
+        city.city().filling(coverage).stream().sorted().forEach(service -> texts.add(Component.translatable("citycraft.warning." + service.id() + ".filling")));
         int x = 4;
         int y = 4;
         for (Component text : texts) {
@@ -1287,7 +1312,7 @@ public class CityScreen extends Screen {
                 y += 20;
             }
             Ui.panel(g, x, y, w, 18);
-            g.drawString(font, text, x + 8, y + 5, Ui.BAD, false);
+            g.drawString(font, text, x + 8, y + 5, alerts.size() < sure ? Ui.BAD : SOON, false);
             alerts.add(new int[] {x, y, x + w});
             x += w + 3;
         }
@@ -1541,6 +1566,28 @@ public class CityScreen extends Screen {
         }
     }
 
+    /** Los primeros pasos: el que toca, y el boton de la herramienta que hace falta, encendido. */
+    private void guide(GuiGraphics g, ClientCity city, FirstStep step) {
+        int y = VIEWS_Y;
+        Ui.panel(g, 4, y, GUIDE_WIDTH, GUIDE_HEIGHT);
+        String key = "citycraft.guide." + step.id();
+        g.drawString(font, Component.translatable("citycraft.guide", step.ordinal() + 1, FirstStep.values().length), 12, y + 7, Ui.MUTED, false);
+        Ui.heading(g, Component.translatable(key), 12, y + 19);
+        Ui.paragraph(g, Component.translatable(key + ".desc"), 12, y + 31, GUIDE_WIDTH - 16, Ui.TEXT);
+        Tool tool = switch (step) {
+            case ROAD -> Tool.ROADS;
+            case POWER -> Tool.POWER;
+            case WATER -> Tool.WATER;
+            case ZONES, SHOPS -> Tool.ZONES;
+            case LIFE -> null;
+        };
+        UiButton button = tool == null ? city.speed() == Speed.PAUSED ? speeds.get(Speed.NORMAL) : null : city.tool() == tool ? null : tools.get(tool);
+        if (button != null) {
+            int alpha = (int) (0xA0 + 0x5F * Math.sin(Util.getMillis() / 250.0)) << 24;
+            Ui.box(g, button.getX() - 2, button.getY() - 2, button.getWidth() + 4, button.getHeight() + 4, 0, alpha | 0xF2C230);
+        }
+    }
+
     /** Los objetivos, y lo que trae el siguiente. */
     private void goalsPanel(GuiGraphics g, ClientCity city) {
         int x = width - 4 - GOALS_WIDTH;
@@ -1763,6 +1810,7 @@ public class CityScreen extends Screen {
         }
         int x = width - 4 - w;
         Ui.panel(g, x, y, w, rows * 9 + 28);
+        openGuide.setPosition(x + w - 134, y + 3);
         Ui.heading(g, Component.translatable("citycraft.city.help"), x + 8, y + 7);
         for (List<String> column : columns) {
             int keys = widest(column, ".key");
@@ -1883,6 +1931,7 @@ public class CityScreen extends Screen {
         overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
         overPanel |= city != null && city.showSun() && mouseX >= width - 4 - SUN_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SUN_HEIGHT;
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
+        overPanel |= closeGuide != null && closeGuide.visible && mouseX >= 4 && mouseX < 4 + GUIDE_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + GUIDE_HEIGHT;
         overPanel |= city != null && city.showSound() && mouseX >= width - 4 - SOUND_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SOUND_HEIGHT;
         overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + GOALS_HEIGHT;
         return mouseY >= height - BAR || overPanel || overParty(mouseX, mouseY) || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();

@@ -13,6 +13,7 @@ import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Demand;
+import io.github.kikomola.citycraft.core.FirstStep;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.Milestone;
@@ -74,6 +75,13 @@ public final class ClientCity {
     @Nullable
     private Milestone reached;
     private long party;
+    /** Lo que toca hacer, de que ciudad salio y las carreteras con las que se fundo. */
+    @Nullable
+    private FirstStep step;
+    @Nullable
+    private City stepCity;
+    @Nullable
+    private RoadNetwork start;
     /** La vista que se ensena, o {@code null}, y la que se ensenara al volver a abrirlas. */
     @Nullable
     private View view;
@@ -86,7 +94,6 @@ public final class ClientCity {
         terrain = new Terrain(setup.map(), setup.seed());
         city = welcome.city();
         speed = welcome.speed();
-        showHelp = city.step() == 0;
         landscape = new Landscape(terrain, city);
         camera = new CityCamera(landscape);
         LocalPlayer player = Minecraft.getInstance().player;
@@ -252,6 +259,20 @@ public final class ClientCity {
             party = Util.getMillis() + PARTY;
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1, 0.8F));
         }
+    }
+
+    /** Lo que toca hacer en una ciudad recien fundada, o {@code null} si no hace falta decirlo. */
+    @Nullable
+    public FirstStep firstStep() {
+        if (!SunOptions.GUIDE.get()) {
+            return null;
+        }
+        if (stepCity != city) {
+            stepCity = city;
+            start = start == null && !city.budget().reached(Milestone.VILLAGE) ? City.found(terrain).roads() : start;
+            step = start == null ? null : FirstStep.of(city, landscape, start);
+        }
+        return step;
     }
 
     /** Lo que se esta celebrando, o {@code null}. */

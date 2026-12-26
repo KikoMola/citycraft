@@ -19,6 +19,8 @@ public final class SunOptions {
     public static final ModConfigSpec.BooleanValue LIGHTS = BUILDER.define("night_lights", true);
     /** El volumen de lo que suena en la ciudad. No tiene que ver con el sol, pero va en el mismo archivo. */
     public static final ModConfigSpec.DoubleValue VOLUME = BUILDER.defineInRange("city_volume", 0.7, 0, 1);
+    /** Si se ensenan los primeros pasos en las ciudades nuevas. */
+    public static final ModConfigSpec.BooleanValue GUIDE = BUILDER.define("first_steps", true);
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private SunOptions() {
