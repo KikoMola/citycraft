@@ -353,7 +353,7 @@ public final class ClientCity {
 
     /** De que color se pinta un dato, de 0 a 1 de lo que ensena la leyenda. */
     public static int viewColor(View view, double part) {
-        return 0xFF000000 | (view == View.TRAFFIC ? trafficColor(1.2 * part) : HeatLayer.color(view, 100 * part));
+        return 0xFF000000 | (view == View.TRAFFIC ? trafficColor(1.2 * part) : HeatLayer.color(view, Math.max(2, 100 * part)));
     }
 
     public boolean showBudget() {

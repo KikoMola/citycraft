@@ -58,7 +58,7 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
 
 Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 
-1. **Valor del suelo, contaminación y vistas.** De 0 a 100 en cada celda. Sube con los servicios, las plazas, el transporte
+1. **Valor del suelo, contaminación y vistas.** Hecho. De 0 a 100 en cada celda. Sube con los servicios, las plazas, el transporte
    y el desarrollo; baja con la contaminación, la basura, el crimen y los atascos. Mueve los impuestos entre un 30 % menos
    y un 50 % más, y dónde crece antes la ciudad. Más adelante decidirá los niveles. Todas las vistas, en un botón.
 2. **Basura.** Vertedero, planta de reciclaje e incineradora, que da poca luz, contamina y sirve para empezar.
@@ -178,6 +178,13 @@ pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para 
 - Coge el autobús quien tiene una parada de la misma línea a ocho celdas de casa y del trabajo: tres de cada diez, y
   hasta seis si toda la vuelta va por carril bus. Esos viajes ya no cargan las calles (`Traffic.board`).
 - Un autobús por cada dos paradas. Cuestan dinero al mes, y no se cobra billete.
+
+## Decidido en el valor del suelo
+
+- **`core/Land`** no se guarda: sale de lo construido, y los dos lados lo calculan igual en alrededor de un milisegundo.
+  Lo que suma o resta algo nuevo va en `Land.of`; lo que ensucia un edificio, en `BuildingKind.pollution`.
+- La industria paga siempre lo normal, porque ella misma ensucia su suelo, y prefiere el terreno barato.
+- **`client/View`** son las vistas. Una de celdas solo necesita su color en `HeatLayer` y su dato.
 
 ## Lo que vale del otro mod
 

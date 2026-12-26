@@ -47,4 +47,8 @@
 - Coches por las calles, coches aparcados donde hay plazas y algún aldeano paseando.
 - Autobús: hasta ocho líneas, que se trazan haciendo clic en sus paradas. Van por el carril bus siempre que lo hay, y
   cuanto más carril bus llevan, más gente se deja el coche en casa.
+- Valor del suelo, de 0 a 100: sube con las plazas, las paradas de autobús y el desarrollo de la zona, y baja con la
+  contaminación, los edificios abandonados y los atascos. Donde vale más se pagan más impuestos y se construye antes.
+- Contaminación de las centrales de carbón, las fábricas, los desagües y el ruido de la autopista.
+- Un botón con todas las vistas: tráfico, valor del suelo, contaminación, electricidad y agua.
 - Logo del mod.

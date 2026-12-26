@@ -125,6 +125,9 @@ public final class Land {
 
     /** Lo que se paga de impuestos en un edificio, en tanto por ciento de lo normal. */
     int taxed(Building building) {
+        if (building.kind().zone == Zone.INDUSTRY) {
+            return 100; // ella misma ensucia su suelo: ya lo paga el barrio
+        }
         return LEAST_TAX + (int) Math.round(MORE_TAX * value(building) / 100);
     }
 

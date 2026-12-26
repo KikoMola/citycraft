@@ -21,7 +21,7 @@ edificios, cuadrar las cuentas y mover a la gente en coche y en autobús.
 | Electricidad | P, y clic para las centrales; el tendido se traza como las carreteras |
 | Agua | F, y clic para los edificios; las tuberías se trazan arrastrando |
 | Presupuesto | M, o clic en el dinero |
-| Ver el tráfico | T |
+| Vistas: tráfico, valor del suelo, contaminación… | T |
 | Líneas de autobús | U, y clic en cada parada |
 | Demoler | B, y clic o arrastrar |
 | Pausar | Espacio |
