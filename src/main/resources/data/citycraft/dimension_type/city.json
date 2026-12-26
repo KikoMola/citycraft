@@ -12,9 +12,9 @@
   "bed_works": false,
   "respawn_anchor_works": false,
   "has_raids": false,
-  "logical_height": 160,
+  "logical_height": 208,
   "min_y": 0,
-  "height": 160,
+  "height": 208,
   "infiniburn": "#minecraft:infiniburn_overworld",
   "effects": "citycraft:city"
 }

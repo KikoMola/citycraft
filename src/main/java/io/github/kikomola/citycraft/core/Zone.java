@@ -1,20 +1,49 @@
 package io.github.kikomola.citycraft.core;
 
+import java.util.List;
 import java.util.Locale;
 
 /** Para que se reserva una celda. */
 public enum Zone {
-    RES_LOW(Group.HOMES), RES_HIGH(Group.HOMES), COM_LOW(Group.SHOPS), COM_HIGH(Group.SHOPS), INDUSTRY(Group.INDUSTRY);
+    RES_LOW(Group.HOMES, false), RES_HIGH(Group.HOMES, true), COM_LOW(Group.SHOPS, false), COM_HIGH(Group.SHOPS, true), INDUSTRY(Group.INDUSTRY, false),
+    LEISURE_LOW(Group.LEISURE, false), LEISURE_HIGH(Group.LEISURE, true), CULTURE_LOW(Group.CULTURE, false), CULTURE_HIGH(Group.CULTURE, true);
 
-    /** Lo que comparte demanda. */
+    /** Lo que comparte demanda. El ocio y la cultura son comercios: pagan su mismo impuesto. */
     public enum Group {
-        HOMES, SHOPS, INDUSTRY
+        HOMES(100), SHOPS(100), INDUSTRY(100),
+        /** Deja mas dinero, pero hace ruido. */
+        LEISURE(135),
+        /** Deja menos, pero mejora el barrio. */
+        CULTURE(70);
+
+        /** En el orden en el que se ensenan. */
+        public static final List<Group> SHOWN = List.of(HOMES, SHOPS, LEISURE, CULTURE, INDUSTRY);
+        /** Los que tienen un impuesto propio. */
+        public static final List<Group> TAXED = List.of(HOMES, SHOPS, INDUSTRY);
+
+        /** Los impuestos que paga, en tanto por ciento de los normales. */
+        public final int pays;
+
+        Group(int pays) {
+            this.pays = pays;
+        }
+
+        /** Si es de los que venden algo. */
+        public boolean isTrade() {
+            return this == SHOPS || this == LEISURE || this == CULTURE;
+        }
     }
 
-    public final Group group;
+    /** En el orden en el que se ensenan. */
+    public static final List<Zone> SHOWN = List.of(RES_LOW, RES_HIGH, COM_LOW, COM_HIGH, LEISURE_LOW, LEISURE_HIGH, CULTURE_LOW, CULTURE_HIGH, INDUSTRY);
 
-    Zone(Group group) {
+    public final Group group;
+    /** Si crecen bloques y torres. */
+    public final boolean dense;
+
+    Zone(Group group, boolean dense) {
         this.group = group;
+        this.dense = dense;
     }
 
     public String id() {

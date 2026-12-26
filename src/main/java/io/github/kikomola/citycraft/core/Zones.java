@@ -16,7 +16,11 @@ public final class Zones {
     public static final int DEPTH = 4;
     private static final int[] DX = {0, 1, 0, -1};
     private static final int[] DZ = {-1, 0, 1, 0};
-    private static final int NONE = 7;
+    private static final int NONE = 15;
+    /** La 0.1 guardaba la zona en tres bits. Ahora son cuatro, y los numeros van en negativo para distinguirlos. */
+    private static final int OLD_BITS = 3;
+    private static final int BITS = 4;
+    private static final int OLD_ZONES = 5;
 
     private final Map<Integer, Zone> cells;
 
@@ -190,7 +194,11 @@ public final class Zones {
     // --- Guardar y mandar ---
 
     public List<Integer> pack() {
-        return cells.entrySet().stream().map(entry -> entry.getKey() << 3 | entry.getValue().ordinal()).sorted().toList();
+        return cells.entrySet().stream().map(entry -> pack(entry.getKey(), entry.getValue().ordinal())).sorted().toList();
+    }
+
+    private static int pack(int cell, int zone) {
+        return ~(cell << BITS | zone);
     }
 
     public static Zones unpack(List<Integer> packed) {
@@ -202,21 +210,24 @@ public final class Zones {
         List<Integer> patch = new ArrayList<>();
         next.cells.forEach((cell, zone) -> {
             if (cells.get(cell) != zone) {
-                patch.add(cell << 3 | zone.ordinal());
+                patch.add(pack(cell, zone.ordinal()));
             }
         });
-        cells.keySet().stream().filter(cell -> !next.cells.containsKey(cell)).forEach(cell -> patch.add(cell << 3 | NONE));
+        cells.keySet().stream().filter(cell -> !next.cells.containsKey(cell)).forEach(cell -> patch.add(pack(cell, NONE)));
         return patch;
     }
 
     public Zones apply(List<Integer> patch) {
         Map<Integer, Zone> next = new HashMap<>(cells);
         for (int packed : patch) {
-            int zone = packed & 7;
-            if (zone < Zone.values().length) {
-                next.put(packed >>> 3, Zone.values()[zone]);
+            int bits = packed < 0 ? BITS : OLD_BITS;
+            int number = packed < 0 ? ~packed : packed;
+            int cell = number >>> bits;
+            int zone = number & (1 << bits) - 1;
+            if (zone < Zone.values().length && (packed < 0 || zone < OLD_ZONES)) {
+                next.put(cell, Zone.values()[zone]);
             } else {
-                next.remove(packed >>> 3);
+                next.remove(cell);
             }
         }
         return new Zones(next);

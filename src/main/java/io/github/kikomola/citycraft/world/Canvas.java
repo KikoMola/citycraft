@@ -15,7 +15,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Superficie de un chunk sobre la que se pinta. Ignora lo que caiga fuera de el. */
 abstract class Canvas {
-    static final int HEIGHT = 160;
+    static final int HEIGHT = 208;
 
     final ChunkPos pos;
 

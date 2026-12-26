@@ -148,7 +148,7 @@ public final class CityGame extends SavedData {
     }
 
     boolean tax(Zone.Group group, int percent) {
-        return change(city.tax(group, percent));
+        return Zone.Group.TAXED.contains(group) && change(city.tax(group, percent));
     }
 
     /** @param loan {@code null} para acabar de pagar el que haya */

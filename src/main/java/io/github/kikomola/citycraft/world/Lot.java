@@ -1,5 +1,7 @@
 package io.github.kikomola.citycraft.world;
 
+import java.util.Set;
+
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.Grid;
 import net.minecraft.world.level.block.Block;
@@ -10,6 +12,10 @@ import net.minecraft.world.level.block.Blocks;
  * el fondo e {@code y} desde el suelo. Solo con bloques que no miran a ningun lado.
  */
 abstract class Lot {
+    /** Los cristales: de noche se encienden, y en un edificio abandonado estan tapiados o rotos. */
+    static final Set<Block> PANES = Set.of(Blocks.GLASS, Blocks.LIGHT_BLUE_STAINED_GLASS, Blocks.BLUE_STAINED_GLASS, Blocks.CYAN_STAINED_GLASS, Blocks.GREEN_STAINED_GLASS,
+            Blocks.LIGHT_GRAY_STAINED_GLASS, Blocks.YELLOW_STAINED_GLASS, Blocks.PURPLE_STAINED_GLASS, Blocks.ORANGE_STAINED_GLASS, Blocks.RED_STAINED_GLASS);
+
     final Canvas canvas;
     final Building building;
     /** Lo que mide el solar en bloques, a lo largo de la calle y de fondo. */
@@ -115,7 +121,7 @@ abstract class Lot {
     }
 
     final void leaf(int u, int y, int v, Block leaves) {
-        if (u >= 0 && u < width && v >= 0 && v < depth && !building.abandoned()) {
+        if (u >= 0 && u < width && v >= 0 && v < depth && !building.abandoned() && building.level() + 1 + y < Canvas.HEIGHT) {
             canvas.leaf(worldX(u, v), building.level() + 1 + y, worldZ(u, v), leaves);
         }
     }
@@ -123,6 +129,9 @@ abstract class Lot {
     final void set(int u, int y, int v, Block block) {
         if (block == Blocks.AZALEA_LEAVES) {
             leaf(u, y, v, block);
+            return;
+        }
+        if (building.level() + 1 + y >= Canvas.HEIGHT) {
             return;
         }
         int x = worldX(u, v);
@@ -135,8 +144,7 @@ abstract class Lot {
         if (block == Blocks.GRASS_BLOCK) {
             return chance < 3 ? Blocks.COARSE_DIRT : Blocks.PODZOL;
         }
-        if (block == Blocks.GLASS || block == Blocks.LIGHT_BLUE_STAINED_GLASS || block == Blocks.LIGHT_GRAY_STAINED_GLASS || block == Blocks.BLUE_STAINED_GLASS
-                || block == Blocks.CYAN_STAINED_GLASS) {
+        if (PANES.contains(block)) {
             return chance < 3 ? Blocks.SPRUCE_PLANKS : Blocks.BLACK_CONCRETE;
         }
         return chance == 0 && block != Blocks.OAK_LOG ? Blocks.MOSSY_COBBLESTONE : block;

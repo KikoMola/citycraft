@@ -17,6 +17,11 @@ public final class Land {
     private static final int LEAST_TAX = 70;
     private static final int MORE_TAX = 80;
     private static final int HIGHWAY_NOISE = 7;
+    /** Hasta donde se oye un local de ocio y lo que baja el suelo, y lo que lo sube tener cultura cerca. Varios juntos no se suman. */
+    private static final int PARTY_REACH = 4;
+    private static final int PARTY_NOISE = 9;
+    private static final int CULTURE_REACH = 7;
+    private static final int CULTURE = 9;
 
     private final double[] pollution = new double[Grid.SIZE * Grid.SIZE];
     private final double[] value = new double[Grid.SIZE * Grid.SIZE];
@@ -37,6 +42,8 @@ public final class Land {
         Land land = new Land(city, coverage);
         double[] built = new double[land.value.length];
         double[] nice = new double[land.value.length];
+        double[] party = new double[land.value.length];
+        double[] culture = new double[land.value.length];
         for (Building building : city.utilities().buildings()) {
             BuildingKind kind = building.kind();
             double x = building.centerX() / Grid.CELL;
@@ -49,6 +56,11 @@ public final class Land {
                 stamp(nice, x, z, 4, -8);
             } else if (kind.zone != null) {
                 stamp(built, x, z, 6, 1.2 + building.room() / 16.0);
+                if (kind.zone.group == Zone.Group.LEISURE) {
+                    raise(party, x, z, PARTY_REACH, PARTY_NOISE);
+                } else if (kind.zone.group == Zone.Group.CULTURE) {
+                    raise(culture, x, z, CULTURE_REACH, CULTURE);
+                }
                 for (Service service : Service.values()) {
                     if (coverage.lacks(service, building)) {
                         stamp(nice, x, z, 2.5, -service.lack);
@@ -82,7 +94,7 @@ public final class Land {
         city.stations().keySet().forEach(node -> raise(stops, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 10, 13));
         for (int i = 0; i < land.value.length; i++) {
             land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
-            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + city.districts().in(Road.node(i % Grid.SIZE, i / Grid.SIZE)).value()
+            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + culture[i] - party[i] + city.districts().in(Road.node(i % Grid.SIZE, i / Grid.SIZE)).value()
                     - DIRT * land.pollution[i] - city.jam() / 5.0, 0, 100);
         }
         return land;
@@ -162,7 +174,7 @@ public final class Land {
     int taxed(Building building) {
         Zone zone = building.kind().zone;
         // La industria no mira el suelo: ella misma lo ensucia, y ya lo paga el barrio.
-        return (zone == Zone.INDUSTRY ? 100 : LEAST_TAX + (int) Math.round(MORE_TAX * value(building) / 100)) * city.districts().in(building).tax(zone) / 100;
+        return (zone == Zone.INDUSTRY ? 100 : LEAST_TAX + (int) Math.round(MORE_TAX * value(building) / 100)) * city.districts().in(building).tax(zone) * zone.group.pays / 10_000;
     }
 
     /** El valor medio de donde vive y trabaja la gente. */

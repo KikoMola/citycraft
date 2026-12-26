@@ -37,7 +37,7 @@ public record Accounts(long homes, long shops, long industry, long power, long w
                 power += kind.upkeep;
             } else if (kind.zone == null) {
                 water += kind.upkeep;
-            } else if (!building.abandoned() && kind.zone.group == Zone.Group.SHOPS) {
+            } else if (!building.abandoned() && kind.zone.group.isTrade()) {
                 shopJobs += building.room();
                 shopsTaxed += (long) building.room() * land.taxed(building);
             } else if (!building.abandoned() && kind.zone.group == Zone.Group.INDUSTRY) {
@@ -64,6 +64,7 @@ public record Accounts(long homes, long shops, long industry, long power, long w
             case HOMES -> homes;
             case SHOPS -> shops;
             case INDUSTRY -> industry;
+            case LEISURE, CULTURE -> 0; // van con las tiendas
         };
     }
 

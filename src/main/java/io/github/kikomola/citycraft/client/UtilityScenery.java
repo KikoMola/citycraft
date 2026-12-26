@@ -243,8 +243,8 @@ final class UtilityScenery implements AutoCloseable {
     private static int height(Building building) {
         return switch (building.kind()) {
             case APARTMENTS -> 12 * (building.grade() + 1);
-            case STORE -> 21 + 12 * building.grade();
-            case SHOP -> 4 + 4 * building.grade();
+            case STORE, LEISURE_CENTRE -> 21 + 12 * building.grade();
+            case SHOP, VENUE, GALLERY -> 4 + 4 * building.grade();
             default -> 8;
         };
     }
@@ -386,6 +386,10 @@ final class UtilityScenery implements AutoCloseable {
             case COM_LOW -> 0x63C5F2;
             case COM_HIGH -> 0x2767D6;
             case INDUSTRY -> 0xF2C230;
+            case LEISURE_LOW -> 0xFF8AC4;
+            case LEISURE_HIGH -> 0xD12F85;
+            case CULTURE_LOW -> 0xC3A6FF;
+            case CULTURE_HIGH -> 0x7B45E0;
         };
     }
 

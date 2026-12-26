@@ -83,6 +83,7 @@ public class CityScreen extends Screen {
     private static final int ROAD_HEIGHT = 22;
     private static final int ROAD_PANEL = 56;
     private static final int POWER = 34;
+    private static final int ZONE = 26;
     private static final int LINE = 21;
     private static final int UTILITY_PANEL = 70;
     private static final int UTILITY_PANEL_WIDTH = 300;
@@ -123,12 +124,13 @@ public class CityScreen extends Screen {
             Tool.BULLDOZE, new ItemStack(Items.IRON_PICKAXE)));
 
     private static final Map<Zone, Integer> ZONE_COLORS = Map.of(Zone.RES_LOW, 0xFF7ED957, Zone.RES_HIGH, 0xFF3FBF55, Zone.COM_LOW, 0xFF63C5F2,
-            Zone.COM_HIGH, 0xFF4C8DF5, Zone.INDUSTRY, 0xFFF2C230);
+            Zone.COM_HIGH, 0xFF4C8DF5, Zone.INDUSTRY, 0xFFF2C230, Zone.LEISURE_LOW, 0xFFFF8AC4, Zone.LEISURE_HIGH, 0xFFE8509E, Zone.CULTURE_LOW, 0xFFC3A6FF,
+            Zone.CULTURE_HIGH, 0xFF9A6BF0);
     private static final Map<Zone.Group, Integer> GROUP_COLORS = Map.of(Zone.Group.HOMES, 0xFF7ED957, Zone.Group.SHOPS, 0xFF63C5F2,
-            Zone.Group.INDUSTRY, 0xFFF2C230);
+            Zone.Group.LEISURE, 0xFFFF6FB5, Zone.Group.CULTURE, 0xFFB08CFF, Zone.Group.INDUSTRY, 0xFFF2C230);
     /** Las barras de demanda de abajo. */
     private static final int METER = 14;
-    private static final int METERS_WIDTH = 20;
+    private static final int METERS_WIDTH = 34;
 
     private final Map<Speed, UiButton> speeds = new EnumMap<>(Speed.class);
     private final Map<Tool, UiButton> tools = new EnumMap<>(Tool.class);
@@ -377,7 +379,7 @@ public class CityScreen extends Screen {
 
     private void budgetButtons() {
         int x = budgetX();
-        for (Zone.Group group : Zone.Group.values()) {
+        for (Zone.Group group : Zone.Group.TAXED) {
             int y = BUDGET_Y + 20 + group.ordinal() * 16;
             for (int step = -1; step <= 1; step += 2) {
                 int change = step;
@@ -491,13 +493,13 @@ public class CityScreen extends Screen {
 
     private void zoneButtons(ZoneTool tool) {
         int x = utilityPanelX() + 6;
-        for (int i = 0; i <= Zone.values().length; i++) {
-            Zone zone = i < Zone.values().length ? Zone.values()[i] : null;
-            UiButton button = UiButton.icon(x, utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(zoneKey(zone)),
+        for (int i = 0; i <= Zone.SHOWN.size(); i++) {
+            Zone zone = i < Zone.SHOWN.size() ? Zone.SHOWN.get(i) : null;
+            UiButton button = UiButton.icon(x, utilityPanelY() + 28, ZONE, ROAD_HEIGHT, Component.translatable(zoneKey(zone)),
                     (g, fx, fy, w, h, color) -> zoneIcon(g, zone, fx + w / 2, fy + h / 2), () -> tool.setZone(zone));
             button.setTooltip(Tooltip.create(button.getMessage()));
             zones.put(Optional.ofNullable(zone), addRenderableWidget(button));
-            x += POWER + 3;
+            x += ZONE + 3;
         }
     }
 
@@ -644,6 +646,10 @@ public class CityScreen extends Screen {
             case COM_LOW -> Ui.SHOP;
             case COM_HIGH -> Ui.OFFICES;
             case INDUSTRY -> Ui.FACTORY;
+            case LEISURE_LOW -> Ui.GLASS;
+            case LEISURE_HIGH -> Ui.WHEEL;
+            case CULTURE_LOW -> Ui.PAINTING;
+            case CULTURE_HIGH -> Ui.TEMPLE;
         };
         Ui.icon(g, glyph, centerX - glyph[0].length() / 2, centerY - glyph.length / 2, zone == null ? Ui.BAD : ZONE_COLORS.get(zone));
     }
@@ -1061,12 +1067,12 @@ public class CityScreen extends Screen {
         Ui.heading(g, Component.translatable(key), x + 8, y + 6);
         g.drawString(font, Component.translatable(key + ".desc"), x + 8, y + 17, Ui.MUTED, false);
         int column = 0;
-        for (Zone.Group group : Zone.Group.values()) {
-            int left = x + 8 + column++ * 96;
+        for (Zone.Group group : Zone.Group.SHOWN) {
+            int left = x + 8 + column++ * 58;
             int demand = city.demand().of(group);
             g.drawString(font, Component.translatable(groupKey(group)), left, y + 54, Ui.TEXT, false);
-            g.fill(left, y + 64, left + 88, y + 66, Ui.RAISED);
-            g.fill(left, y + 64, left + 88 * demand / 100, y + 66, GROUP_COLORS.get(group));
+            g.fill(left, y + 64, left + 52, y + 66, Ui.RAISED);
+            g.fill(left, y + 64, left + 52 * demand / 100, y + 66, GROUP_COLORS.get(group));
         }
     }
 
@@ -1182,7 +1188,7 @@ public class CityScreen extends Screen {
         Budget now = city.city().budget();
         Ui.panel(g, x, BUDGET_Y, BUDGET_WIDTH, BUDGET_HEIGHT);
         Ui.heading(g, Component.translatable("citycraft.budget"), x + 8, BUDGET_Y + 7);
-        for (Zone.Group group : Zone.Group.values()) {
+        for (Zone.Group group : Zone.Group.TAXED) {
             int row = BUDGET_Y + 23 + group.ordinal() * 16;
             g.drawString(font, Component.translatable(groupKey(group)), x + 8, row, Ui.TEXT, false);
             Component tax = Component.translatable("citycraft.budget.tax", now.tax(group));
@@ -1362,20 +1368,21 @@ public class CityScreen extends Screen {
         }
     }
 
-    /** Tres barras: vivienda, comercio e industria. */
+    /** Una barra por cada cosa que se puede pedir. */
     private void meters(GuiGraphics g, ClientCity city, int x, int y) {
-        for (Zone.Group group : Zone.Group.values()) {
-            int left = x + group.ordinal() * 7;
+        int left = x;
+        for (Zone.Group group : Zone.Group.SHOWN) {
             int full = METER * city.demand().of(group) / 100;
             g.fill(left, y, left + 5, y + METER, Ui.RAISED);
             g.fill(left, y + METER - full, left + 5, y + METER, GROUP_COLORS.get(group));
+            left += 7;
         }
     }
 
     private static List<Component> demandTexts(ClientCity city) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("citycraft.demand"));
-        for (Zone.Group group : Zone.Group.values()) {
+        for (Zone.Group group : Zone.Group.SHOWN) {
             lines.add(Component.translatable("citycraft.demand.value", Component.translatable(groupKey(group)), city.demand().of(group)));
         }
         lines.add(Component.translatable("citycraft.demand.jobs", Ui.number(city.demand().jobs())));

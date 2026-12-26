@@ -76,7 +76,7 @@ public record District(String name, Set<Rule> rules) {
 
     /** Si puede crecer algo en una zona suya. */
     boolean allows(Zone zone) {
-        return !has(Rule.LOW_BUILDINGS) || zone != Zone.RES_HIGH && zone != Zone.COM_HIGH;
+        return !has(Rule.LOW_BUILDINGS) || !zone.dense;
     }
 
     /** Los impuestos de un edificio suyo, en tanto por ciento de los normales. */

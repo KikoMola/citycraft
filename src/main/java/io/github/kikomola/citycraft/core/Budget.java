@@ -30,7 +30,7 @@ public record Budget(int homes, int shops, int industry, @Nullable Loan loan, in
     public int tax(Zone.Group group) {
         return switch (group) {
             case HOMES -> homes;
-            case SHOPS -> shops;
+            case SHOPS, LEISURE, CULTURE -> shops;
             case INDUSTRY -> industry;
         };
     }

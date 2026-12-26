@@ -43,7 +43,11 @@ public enum BuildingKind {
     FIRE_HEADQUARTERS(3, 3, 17_000, 350, 80, 40, Service.FIRE, 3_200, 48, Milestone.CITY),
     PLAYGROUND(2, 2, 1_800, 20, 0, 0, Service.LEISURE, 300, 14, Milestone.VILLAGE),
     PARK(4, 4, 6_000, 60, 0, 6, Service.LEISURE, 1_500, 28, Milestone.VILLAGE),
-    SPORTS(4, 3, 9_000, 100, 40, 6, Service.LEISURE, 2_500, 40, Milestone.TOWN);
+    SPORTS(4, 3, 9_000, 100, 40, 6, Service.LEISURE, 2_500, 40, Milestone.TOWN),
+    VENUE(1, 2, Zone.LEISURE_LOW, 20, 5, 6),
+    LEISURE_CENTRE(2, 2, Zone.LEISURE_HIGH, 110, 26, 30),
+    GALLERY(1, 2, Zone.CULTURE_LOW, 12, 3, 5),
+    CULTURE_CENTRE(2, 2, Zone.CULTURE_HIGH, 70, 14, 26);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -123,6 +127,10 @@ public enum BuildingKind {
             case COM_LOW -> SHOP;
             case COM_HIGH -> STORE;
             case INDUSTRY -> FACTORY;
+            case LEISURE_LOW -> VENUE;
+            case LEISURE_HIGH -> LEISURE_CENTRE;
+            case CULTURE_LOW -> GALLERY;
+            case CULTURE_HIGH -> CULTURE_CENTRE;
         };
     }
 
