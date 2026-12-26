@@ -259,6 +259,9 @@ que el dueño haga su primera partida larga y lo diga.** Lo que pidió:
 - **Los edificios** (`core/Building`) ocupan celdas enteras y allanan su solar. Sus clases están en `core/BuildingKind`.
 - **El tendido** (`core/Utilities`) guarda solo los cables: donde acaba uno hay un poste. Un cable mide 5 celdas como
   mucho, y un poste o una central dan luz a 4 celdas a la redonda.
+- **La corriente pasa sin cables** (`PowerStatus.grids`): un poste al que llega queda unido, y un edificio con luz se la da
+  a lo que tiene a 3 celdas (`RELAY`). Sale de la partida del dueño: había trazado los tendidos al lado de la central, y no
+  desde ella, y no llevaban nada.
 - **`core/PowerStatus`** calcula a dónde llega la corriente. No se guarda: sale de lo construido, igual en los dos lados.
 - **Consumen las farolas**, y desde la fase 4 también las bombas, los desagües y las fuentes. El gasto diario de
   cada uno es `BuildingKind.upkeep`.
@@ -287,6 +290,12 @@ que el dueño haga su primera partida larga y lo diga.** Lo que pidió:
 - **Los edificios que crecen** son `BuildingKind` con `zone`, y miran a su calle (`Building.facing`). Se pintan en
   `world/ZonePainter`, siempre con la calle delante, y él los gira. Para añadir variantes: ahí, en `BuildingKind.of` y en
   `client/FarLand`, que es como se ven de lejos.
+- **Solo crece lo que cabe en su red** (`PowerStatus.spare`, `WaterStatus.spare`): si no sobra, el nuevo dejaría a secas al
+  más lejano. `core/Stall` dice por qué no crece algo que se pide, en la ciudad y en cada solar.
+- **Las obras** (`world/Rise`, `client/Sites`) son solo del cliente y no se guardan: salen de los bloques del edificio
+  terminado, así que uno nuevo no necesita nada. La simulación cuenta el edificio desde el primer día, salvo que en una
+  vivienda no entra nadie hasta acabarla (`Life.rising`, con los vecinos en negativo). A x3 van a 2,5 y no a 8, o no se
+  verían. Las grúas y las excavadoras se dibujan con cajas, como los coches.
 - **Un poste ocupa su celda** y puede partir un solar: conviene llevar el tendido por el fondo de la manzana.
 - Las mallas lejanas y las capas se rehacen por turnos (`client/TiledMesh`), para que una ciudad que crece no dé tirones.
 

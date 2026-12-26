@@ -97,6 +97,39 @@ class PowerTest {
         assertEquals(wired.money() + LineDraft.PYLON_COST / 2, wired.clear(middle).money());
     }
 
+    /** Un tendido que nace al lado de la central, y no en ella: parece unido, asi que lo esta. */
+    @Test
+    void aLineStartingNextToAPlantIsJoined() {
+        City city = street(empty(), 12, 0, 16, 0).place(PLAINS, BuildingKind.WIND, X, Z + 1);
+        City wired = city.wire(PLAINS, cell(3, 1), cell(14, 1));
+        assertTrue(wired.utilities().spans().stream().noneMatch(span -> span.from() == cell(0, 1) || span.to() == cell(0, 1)));
+        assertEquals(5, power(wired).served().size());
+        assertTrue(power(wired).idle().isEmpty());
+        // Y dos tendidos que se quedan cerca, tambien; si no llega, se dice que postes no llevan nada.
+        City far = city.wire(PLAINS, cell(6, 1), cell(14, 1));
+        assertTrue(power(far).served().isEmpty());
+        assertEquals(far.utilities().pylons(), power(far).idle());
+    }
+
+    /** Los edificios se pasan la corriente: una calle se enciende casa a casa, sin postes. */
+    @Test
+    void buildingsPassItOn() {
+        City city = street(empty(), 0, 0, 20, 0).place(PLAINS, BuildingKind.WIND, X, Z + 1);
+        assertFalse(power(city).served().contains(cell(16, 0)));
+        Utilities houses = city.utilities();
+        for (int x = 3; x < 17; x += 3) {
+            houses = houses.with(new Building(BuildingKind.HOUSE, X + x, Z + 1, 64, 0, false));
+        }
+        PowerStatus lit = power(new City(0, 0, 0, city.roads(), houses));
+        assertTrue(lit.served().contains(cell(15, 1)));
+        assertTrue(lit.served().contains(cell(16, 0)));
+        // Uno abandonado corta el paso.
+        Utilities broken = houses.replace(List.of(houses.building(cell(9, 1)).abandon()), List.of());
+        PowerStatus cut = power(new City(0, 0, 0, city.roads(), broken));
+        assertTrue(cut.served().contains(cell(6, 1)));
+        assertFalse(cut.served().contains(cell(15, 1)));
+    }
+
     @Test
     void linesJumpOverRoads() {
         City city = empty().build(PLAINS, new RoadOrder(RoadType.AVENUE, X + 5, Z - 4, X + 5, Z + 4, false));

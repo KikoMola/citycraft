@@ -5,9 +5,11 @@ import java.util.Set;
 
 import javax.annotation.Nullable;
 
+import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadNetwork;
+import io.github.kikomola.citycraft.core.Stall;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.core.Zones;
@@ -32,6 +34,10 @@ public final class ZoneTool {
     private RoadNetwork roads;
     @Nullable
     private Utilities utilities;
+    private int askedCell = NONE;
+    private long askedTurn;
+    @Nullable
+    private Stall.Reason reason;
 
     ZoneTool(ClientCity city) {
         this.city = city;
@@ -63,6 +69,27 @@ public final class ZoneTool {
             available = Zones.available(city.terrain(), roads, utilities);
         }
         return available;
+    }
+
+    /** La zona ya marcada bajo el raton, si no se esta marcando otra, o {@code null}. */
+    @Nullable
+    public Zone hoverZone() {
+        return hover == NONE || anchor != NONE ? null : city.city().zones().at(hover);
+    }
+
+    /** Por que no ha crecido nada en ella, o {@code null}. */
+    @Nullable
+    public Stall.Reason hoverReason() {
+        if (hoverZone() == null) {
+            return null;
+        }
+        long now = city.city().step() / Calendar.STEPS_PER_TURN;
+        if (askedCell != hover || askedTurn != now) {
+            askedCell = hover;
+            askedTurn = now;
+            reason = Stall.at(city.city(), city.landscape(), city.demand(), hover);
+        }
+        return reason;
     }
 
     /** Las celdas del rectangulo, o la que hay bajo el raton, que cambiarian. */

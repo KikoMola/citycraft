@@ -41,6 +41,12 @@ public record Building(BuildingKind kind, int x, int z, int level, int facing, b
         return Grade.grown(kind.room, grade);
     }
 
+    /** Lo que se tarda en levantarlo, en segundos a velocidad normal: mas cuanto mas ocupa y mas sube. */
+    public int effort() {
+        boolean tall = kind.zone != null && kind.zone.dense && (kind.zone != Zone.OFFICES || grade > 1);
+        return Math.min(30, 6 + 2 * kind.width * kind.depth + (tall ? 8 : 0));
+    }
+
     /** Kilovatios que gasta. */
     public int load() {
         return Grade.grown(kind.load, grade);

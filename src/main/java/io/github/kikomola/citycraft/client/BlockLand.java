@@ -27,6 +27,7 @@ import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.world.CityBiomeSource;
 import io.github.kikomola.citycraft.world.CityBuilder;
+import io.github.kikomola.citycraft.world.Rise;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -238,6 +239,7 @@ final class BlockLand implements AutoCloseable {
         tile.busy = true;
         working++;
         Landscape landscape = city.landscape();
+        Map<Integer, Rise.Stage> rising = city.sites().stages();
         int started = epoch;
         Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
         Map<ResourceKey<Biome>, Biome> known = new HashMap<>();
@@ -248,7 +250,7 @@ final class BlockLand implements AutoCloseable {
                 if (kept != null && kept.epoch >= changed.getOrDefault(key(x, z), 0)) {
                     return kept.chunk;
                 }
-                BlockTile.Painted fresh = BlockTile.Painted.of(CityBuilder.blocks(landscape, x, z));
+                BlockTile.Painted fresh = BlockTile.Painted.of(CityBuilder.blocks(landscape, rising, x, z));
                 if (painted.size() > PAINTED) {
                     painted.clear();
                 }

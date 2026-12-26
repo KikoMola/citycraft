@@ -721,5 +721,19 @@
   "citycraft.hitch.stopped": "Nobody comes: a water building has no power (P)",
   "citycraft.hitch.apart": "Nobody comes: pipe the drain to the street (F)",
   "citycraft.hitch.no_water": "Nobody comes: water does not reach the homes (F)",
-  "citycraft.water.apart": "Not joined up: %s. Lay a pipe to the street"
+  "citycraft.water.apart": "Not joined up: %s. Lay a pipe to the street",
+  "citycraft.power.idle": "Pylons with no power: %s. Bring them closer to a plant or a building with power",
+  "citycraft.building.rising": "Under construction",
+  "citycraft.stall.no_power": "Demand for %s, but the free zone has no power (P)",
+  "citycraft.stall.no_water": "Demand for %s, but the free zone has no water (F)",
+  "citycraft.stall.at.no_plot": "Nothing grows here: it does not face a street, or it does not fit",
+  "citycraft.stall.at.no_power": "No power: bring a pylon or another building closer (P)",
+  "citycraft.stall.at.no_water": "No water in the street (F)",
+  "citycraft.stall.at.banned": "The rules of the district do not allow it",
+  "citycraft.stall.at.no_demand": "All set, but nobody wants it right now",
+  "citycraft.stall.at.soon": "All set: work will start soon",
+  "citycraft.stall.short_power": "Demand for %s, but no power to spare: add plants (P)",
+  "citycraft.stall.short_water": "Demand for %s, but no water or drains to spare (F)",
+  "citycraft.stall.at.short_power": "No power to spare for another building: add plants (P)",
+  "citycraft.stall.at.short_water": "No water to spare for another building: add pumps or drains (F)"
 }

@@ -112,6 +112,7 @@ public final class ClientEvents {
     static void beforeTick(ClientTickEvent.Pre event) {
         if (ClientCity.current() != null) {
             if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) {
+                ClientCity.current().sites().tick();
                 ClientCity.current().scenery().tick(Minecraft.getInstance().level);
                 ClientCity.current().people().tick(Minecraft.getInstance().level);
                 ClientCity.current().sounds().tick();

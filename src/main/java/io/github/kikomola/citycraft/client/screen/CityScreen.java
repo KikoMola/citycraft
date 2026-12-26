@@ -58,7 +58,7 @@ import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.RoundaboutDraft;
 import io.github.kikomola.citycraft.core.Service;
-import io.github.kikomola.citycraft.core.Simulation;
+import io.github.kikomola.citycraft.core.Stall;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Sun;
 import io.github.kikomola.citycraft.core.Trade;
@@ -674,7 +674,7 @@ public class CityScreen extends Screen {
             return;
         }
         int people = city.city().utilities().buildings().stream().filter(building -> city.city().districts().at(building.key()) == tool.chosen() && city.city().life().containsKey(building.key()))
-                .mapToInt(building -> city.city().life().get(building.key()).people()).sum();
+                .mapToInt(building -> Math.max(0, city.city().life().get(building.key()).people())).sum();
         figure(g, "district.people", people, x + UTILITY_PANEL_WIDTH - 8, y + 7, 1, false);
     }
 
@@ -1023,6 +1023,10 @@ public class CityScreen extends Screen {
             g.pose().popPose();
         } else if (free && inspected != null) {
             inspection(g, city, mouseX, mouseY);
+        } else if (free && city.zoneTool().hoverReason() != null) {
+            Stall.Reason reason = city.zoneTool().hoverReason();
+            card(g, List.of(Component.translatable(zoneKey(city.zoneTool().hoverZone())), Component.translatable("citycraft.stall.at." + reason.id())),
+                    reason == Stall.Reason.SOON || reason == Stall.Reason.NO_DEMAND ? 0 : 1, mouseX, mouseY);
         } else if (free) {
             label(g, city, mouseX, mouseY);
         } else if (mouseY >= height - BAR && mouseX >= metersX && mouseX < metersX + METERS_WIDTH) {
@@ -1081,8 +1085,8 @@ public class CityScreen extends Screen {
             PowerStatus power = city.landscape().power();
             figure(g, "power.supply", power.supply(), x + 8, y + 56, 0, false);
             figure(g, "power.demand", power.demand(), right, y + 56, 1, power.demand() > power.supply());
-            bad = power.dark() > 0;
-            state = bad ? Component.translatable("citycraft.power.dark", power.dark()) : Component.translatable("citycraft.power.all");
+            bad = power.dark() > 0 || !power.idle().isEmpty();
+            state = !power.idle().isEmpty() ? Component.translatable("citycraft.power.idle", power.idle().size()) : bad ? Component.translatable("citycraft.power.dark", power.dark()) : Component.translatable("citycraft.power.all");
         } else if (mode.building != null && mode.building.service != null) {
             Coverage coverage = city.landscape().coverage();
             Service service = mode.building.service;
@@ -1216,6 +1220,11 @@ public class CityScreen extends Screen {
         BuildingKind kind = inspected.kind();
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("citycraft.build." + kind.id()));
+        if (city.sites().isRising(inspected.key())) {
+            lines.add(Component.translatable("citycraft.building.rising"));
+            card(g, lines, 0, mouseX, mouseY);
+            return;
+        }
         int problems = 0;
         boolean fire = false;
         if (inspected.abandoned()) {
@@ -1255,8 +1264,8 @@ public class CityScreen extends Screen {
                     if (100 * city.city().studies() < studies * City.EDUCATED) {
                         lines.add(Component.translatable("citycraft.building.needs_studies", inspected.grade() + 1, studies));
                     }
-                    if (Simulation.sparePower(city.city().utilities(), city.landscape().power()) < kind.load / 2
-                            || Simulation.spareWater(city.city().utilities(), city.landscape().water()) < kind.water / 2) {
+                    if (city.landscape().power().spare(inspected.key()) < kind.load / 2
+                            || city.landscape().water().spare(inspected.key()) < kind.water / 2) {
                         lines.add(Component.translatable("citycraft.building.needs_supply", inspected.grade() + 1));
                     }
                 }
@@ -1472,6 +1481,10 @@ public class CityScreen extends Screen {
         Hitch hitch = city.hitch();
         if (hitch != null) {
             texts.add(Component.translatable("citycraft.hitch." + hitch.id()));
+        }
+        Stall stall = hitch == null ? city.stall() : null;
+        if (stall != null) {
+            texts.add(Component.translatable("citycraft.stall." + stall.reason().id(), Component.translatable(groupKey(stall.group())).getString().toLowerCase(Locale.ROOT)));
         }
         int x = 4;
         int y = 4;

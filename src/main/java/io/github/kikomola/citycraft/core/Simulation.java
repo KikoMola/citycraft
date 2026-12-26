@@ -187,7 +187,9 @@ public final class Simulation {
             boolean well = !building.abandoned() && trash <= Service.GARBAGE.patience(key) && dead <= Service.BURIAL.patience(key) && power.served().contains(key) && water.served().contains(key);
             int trouble = well ? Math.max(0, now.trouble() - 2) : now.trouble() + 1;
             int people = now.people();
-            if (building.kind().zone.group == Zone.Group.HOMES) {
+            if (people < 0) {
+                people++; // en obras
+            } else if (building.kind().zone.group == Zone.Group.HOMES) {
                 int step = Math.max(1, building.room() / 10);
                 int most = capacity(city, building);
                 people = trouble > Life.PATIENCE ? Math.max(0, people - step) : people > most ? Math.max(most, people - step) : well ? Math.min(most, people + step) : people;
@@ -200,64 +202,65 @@ public final class Simulation {
                 changed.add(building.abandon());
                 people = 0;
             }
-            population += people;
+            population += Math.max(0, people);
             life.put(key, new Life(people, trouble, trash, dead));
         }
         Utilities next = changed.isEmpty() && fallen.isEmpty() ? city.utilities() : city.utilities().replace(changed, fallen);
         return city.with(next, life, population);
     }
 
-    /** Levanta edificios donde haya zona, calle, luz, agua y demanda. */
+    /**
+     * Levanta edificios donde haya zona, calle, luz, agua y demanda. Tiene que sobrar para el nuevo: si no, se quedaria a
+     * secas otro que ya estaba, y acabaria abandonado.
+     */
     private City grow(City city) {
         Demand demand = Demand.of(city, coverage);
         List<Building> built = new ArrayList<>();
+        Map<Integer, Life> life = new HashMap<>(city.life());
         Utilities now = city.utilities();
         Trade trade = Trade.of(city, coverage);
+        int usedPower = 0;
+        int usedWater = 0;
         for (Zone.Group group : Zone.Group.values()) {
             long roll = Noise.hash(city.step(), group.ordinal(), 17);
             int chance = demand.of(group) * GROWTH / 100;
             int count = chance / 100 + (Math.floorMod(roll, 100) < chance % 100 ? 1 : 0);
             for (int i = 0; i < count; i++) {
+                int kilowatts = usedPower;
+                int litres = usedWater;
                 List<Zones.Plot> plots = city.zones().plots(terrain, city.roads(), now, fronts, group).stream()
-                        .filter(this::hasServices).filter(plot -> city.districts().in(plot.building()).allows(plot.building().kind().zone)).toList();
+                        .filter(this::hasServices).filter(plot -> plot.building().load() <= power.spare(plot.node()) - kilowatts && plot.building().water() <= water.spare(plot.node()) - litres).filter(plot -> city.districts().in(plot.building()).allows(plot.building().kind().zone)).toList();
                 if (plots.isEmpty()) {
                     break;
                 }
                 // Entre unos cuantos solares al azar, las casas y las tiendas buscan el mejor suelo, y las fabricas el mas barato.
                 Building building = null;
+                int street = 0;
                 double best = Double.NEGATIVE_INFINITY;
                 for (int pick = 0; pick < CHOICES; pick++) {
-                    Building other = plots.get((int) Math.floorMod(Noise.hash(roll, i, 3 + pick), (long) plots.size())).building();
+                    Zones.Plot plot = plots.get((int) Math.floorMod(Noise.hash(roll, i, 3 + pick), (long) plots.size()));
+                    Building other = plot.building();
                     double liking = land(city).value(other) * (group == Zone.Group.INDUSTRY ? -1 : 1) + WHIM * Noise.roll(roll, i, 31 + pick);
                     if (liking > best) {
                         best = liking;
                         building = other;
+                        street = plot.node();
                     }
                 }
                 if (group == Zone.Group.INDUSTRY) {
                     building = specialised(city, trade, building);
+                    if (building.load() > power.spare(street) - usedPower || building.water() > water.spare(street) - usedWater) {
+                        break; // una aceria gasta mas del doble que una fabrica corriente
+                    }
                 }
                 built.add(building);
+                usedPower += building.load();
+                usedWater += building.water();
+                life.put(building.key(), group == Zone.Group.HOMES ? Life.rising(building) : Life.NEW);
                 now = now.with(building);
             }
         }
-        return built.isEmpty() ? city : city.with(now, city.life(), city.population());
-    }
-
-    /** Los kilovatios que quedan sin usar, sin contar a quien no le llega la corriente por falta de red. */
-    public static int sparePower(Utilities utilities, PowerStatus power) {
-        return power.supply() - power.served().stream().mapToInt(place -> {
-            Building building = utilities.building(place);
-            return building == null ? PowerStatus.STREET : building.load();
-        }).sum();
-    }
-
-    /** Lo mismo con el agua, en metros cubicos al dia: lo que se puede sacar y tragar de mas. */
-    public static int spareWater(Utilities utilities, WaterStatus water) {
-        return Math.min(water.supply(), water.drained()) - water.served().stream().mapToInt(place -> {
-            Building building = utilities.building(place);
-            return building == null ? WaterStatus.STREET : building.water();
-        }).sum();
+        return built.isEmpty() ? city : city.with(now, life, city.population());
     }
 
     /** De cada mil edificios que pueden cambiar de nivel, los que lo hacen cada turno. */
@@ -273,8 +276,8 @@ public final class Simulation {
         Demand demand = Demand.of(city, coverage);
         int jobs = demand.jobs();
         int mostJobs = Demand.workers(city.population()) * 5 / 4;
-        int sparePower = sparePower(city.utilities(), power);
-        int spareWater = spareWater(city.utilities(), water);
+        int usedPower = 0;
+        int usedWater = 0;
         List<Building> changed = new ArrayList<>();
         for (Building building : city.utilities().buildings().stream().sorted(Comparator.comparingInt(Building::key)).toList()) {
             if (building.kind().zone == null || building.abandoned() || city.fires().containsKey(building.key()) || Math.floorMod(Noise.hash(city.step(), building.key(), 53), 1_000) >= CHANGE) {
@@ -291,9 +294,9 @@ public final class Simulation {
                 changed.add(building.graded(building.grade() - 1));
             } else if (Grade.rises(building, value, city.studies()) && life.trouble() == 0
                     && (home ? demand.homes() > 0 && life.people() >= capacity(city, building) : own ? demand.of(group) > 0 : jobs + better.room() - building.room() <= mostJobs) && power.served().contains(building.key()) && water.served().contains(building.key())
-                    && better.load() - building.load() <= sparePower && better.water() - building.water() <= spareWater) {
-                sparePower -= better.load() - building.load();
-                spareWater -= better.water() - building.water();
+                    && better.load() - building.load() <= power.spare(building.key()) - usedPower && better.water() - building.water() <= water.spare(building.key()) - usedWater) {
+                usedPower += better.load() - building.load();
+                usedWater += better.water() - building.water();
                 jobs += home ? 0 : better.room() - building.room();
                 changed.add(better);
             }

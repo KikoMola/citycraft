@@ -3,13 +3,19 @@ package io.github.kikomola.citycraft.core;
 /**
  * Lo que pasa dentro de un edificio de una zona.
  *
- * @param people  vecinos que viven en el
+ * @param people  vecinos que viven en el; si es menos de cero, los turnos que faltan para que se pueda entrar a vivir
  * @param trouble turnos que lleva sin algo que necesita; baja cuando lo tiene
  * @param trash   turnos que lleva sin que le recojan la basura; baja mas deprisa de lo que sube
  * @param dead    lo mismo, sin que nadie se lleve a los muertos
  */
 public record Life(int people, int trouble, int trash, int dead) {
     static final Life NEW = new Life(0, 0, 0, 0);
+
+    /** Una casa en obras. */
+    static Life rising(Building building) {
+        return new Life(-Math.max(1, building.effort() * 20 / Calendar.STEPS_PER_TURN), 0, 0, 0);
+    }
+
     /** Turnos sin luz o sin agua que aguanta antes de empezar a vaciarse, de quedar abandonado y de venirse abajo. */
     static final int PATIENCE = 8;
     static final int ABANDON = 30;

@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.world;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
@@ -24,8 +25,15 @@ final class TerrainPainter {
     private final Landscape landscape;
     private final Terrain terrain;
     private final WorksPainter works;
+    private final Map<Integer, Rise.Stage> rising;
 
     TerrainPainter(Landscape landscape) {
+        this(landscape, Map.of());
+    }
+
+    /** @param rising los edificios que estan en obras */
+    TerrainPainter(Landscape landscape, Map<Integer, Rise.Stage> rising) {
+        this.rising = rising;
         this.landscape = landscape;
         this.terrain = landscape.terrain();
         this.works = new WorksPainter(landscape);
@@ -56,7 +64,7 @@ final class TerrainPainter {
             works.island(canvas, ring);
             trees(ring).forEach(tree -> tree(canvas, tree));
         }
-        landscape.buildingsNear(canvas.pos.x, canvas.pos.z).forEach(building -> works.building(canvas, building));
+        landscape.buildingsNear(canvas.pos.x, canvas.pos.z).forEach(building -> Rise.paint(canvas, building, rising, works));
         landscape.pylonsNear(canvas.pos.x, canvas.pos.z).forEach(node -> works.pylon(canvas, node));
     }
 

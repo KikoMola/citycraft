@@ -225,7 +225,7 @@ enum Vehicle {
     }
 
     /** Cajas en las medidas del vehiculo: a lo largo, a lo ancho y desde el suelo. */
-    private record Box(VertexConsumer out, Vec3 at, Vec3 way, double slope) {
+    record Box(VertexConsumer out, Vec3 at, Vec3 way, double slope) {
         void of(double back, double front, double half, double low, double high, int color) {
             int side = MapColors.scale(color, 0.78);
             int end = MapColors.scale(color, 0.62);
