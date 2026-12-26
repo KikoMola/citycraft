@@ -856,7 +856,7 @@ public class CityScreen extends Screen {
             words = Math.max(words, font.width(Component.translatable("citycraft.help." + control)));
         }
         int w = keys + words + 26;
-        int h = CONTROLS.size() * 12 + 24;
+        int h = CONTROLS.size() * 11 + 25;
         int x = width - 4 - w;
         int y = 26;
         Ui.panel(g, x, y, w, h);
@@ -865,7 +865,7 @@ public class CityScreen extends Screen {
         for (String control : CONTROLS) {
             g.drawString(font, Component.translatable("citycraft.help." + control + ".key"), x + 8, row, Ui.TEXT, false);
             g.drawString(font, Component.translatable("citycraft.help." + control), x + 18 + keys, row, Ui.MUTED, false);
-            row += 12;
+            row += 11;
         }
     }
 

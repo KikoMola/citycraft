@@ -249,6 +249,15 @@ class RoadTest {
         for (int z = (int) Grid.center(Z - 11) + 1; z < Grid.center(Z + 11) - 2; z++) {
             assertTrue(Math.abs(landscape.standY(x, z) - landscape.standY(x, z + 1)) <= 0.5, "z " + z);
         }
+        // Y la autopista de debajo sigue como estaba.
+        Landscape alone = new Landscape(PLAINS, empty().build(PLAINS, order(RoadType.HIGHWAY, -12, 0, 12, 0)));
+        for (int side = -11; side < 11; side++) {
+            for (int along = -40; along < 40; along++) {
+                int cx = (int) Grid.center(X) + along;
+                int cz = (int) Grid.center(Z) + side;
+                assertEquals(alone.column(cx, cz).deck(), landscape.column(cx, cz).deck(), along + " " + side);
+            }
+        }
     }
 
     @Test

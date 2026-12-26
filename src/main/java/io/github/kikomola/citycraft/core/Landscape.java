@@ -188,8 +188,12 @@ public final class Landscape {
         List<Road> roads = near(x, z);
         Mix above = roads.stream().anyMatch(Road::isOver) ? new Mix(roads, x + 0.5, z + 0.5, true) : null;
         Column column = ground(roads, x, z);
-        return above == null || above.paving == null ? column
-                : new Column(column.ground, column.paving, column.deck, column.bridge, column.edge, new Deck(above.paving, above.deck(), above.outside > -1));
+        if (above == null || above.paving == null) {
+            return column;
+        }
+        // Los terraplenes de los accesos no llegan a tocar el tablero.
+        int ground = column.paving == null ? Math.min(column.ground, (above.deck() - 1) / 2 - 2) : column.ground;
+        return new Column(ground, column.paving, column.deck, column.bridge, column.edge, new Deck(above.paving, above.deck(), above.outside > -1));
     }
 
     /** Lo que hay sin contar los pasos elevados. */
@@ -242,34 +246,50 @@ public final class Landscape {
             Paving main = null;
             Road owner = null;
             double nearest = Double.MAX_VALUE;
+            Road above = null;
             for (Road road : roads) {
+                above = road.isOver() ? road : above;
                 double t = road.nearest(px, pz);
                 double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
-                if (road.isOver() != over || distance > road.type().half + BANK) {
+                if (road.isOver() != over || distance >= road.type().half) {
                     continue;
-                }
-                add(distance, distance - road.type().half, network.height(road, t));
-                if (distance < nearest) {
-                    nearest = distance;
-                    owner = road;
                 }
                 Paving here = beyond(road, t, px, pz) ? null : paving(road, distance, px, pz);
                 if (here != null) {
                     paving = paving == null || here.compareTo(paving) < 0 ? here : paving;
                     main = road.type() != RoadType.RAMP && (main == null || here.compareTo(main) < 0) ? here : main;
-                }
-            }
-            // Donde la cuesta pasa a ser paso elevado, cada mitad cuenta con la otra para que no quede un escalon.
-            for (Road road : roads) {
-                if (owner != null && road.isOver() != over && road.type() == owner.type() && road.direction() == owner.direction()) {
-                    double t = road.nearest(px, pz);
-                    double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
-                    if (distance <= road.type().half + BANK) {
-                        add(distance, Double.MAX_VALUE, network.height(road, t));
+                    if (distance < nearest) {
+                        nearest = distance;
+                        owner = road;
                     }
                 }
             }
             paving = main == Paving.MEDIAN ? main : paving;
+            for (Road road : roads) {
+                double t = road.nearest(px, pz);
+                double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
+                if (distance > road.type().half + BANK) {
+                    continue;
+                }
+                if (road.isOver() == over) {
+                    // La cuesta de un paso elevado no levanta la carretera por encima de la que pasa.
+                    if (owner == null || above == null || !follows(road, above) || follows(owner, above) || meets(road, owner)) {
+                        add(distance, distance - road.type().half, network.height(road, t));
+                    }
+                } else if (owner != null && follows(road, owner)) {
+                    // Donde la cuesta pasa a ser paso elevado, cada mitad cuenta con la otra para que no quede un escalon.
+                    add(distance, Double.MAX_VALUE, network.height(road, t));
+                }
+            }
+        }
+
+        /** Si dos tramos son de la misma carretera recta. */
+        private static boolean follows(Road road, Road other) {
+            return road.type() == other.type() && road.direction() == other.direction();
+        }
+
+        private static boolean meets(Road road, Road other) {
+            return road.start() == other.start() || road.start() == other.end() || road.end() == other.start() || road.end() == other.end();
         }
 
         /** La altura es una media en la que manda lo mas cercano, asi no hay escalones entre las ramas de un cruce. */
