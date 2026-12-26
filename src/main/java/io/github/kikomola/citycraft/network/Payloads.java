@@ -44,13 +44,14 @@ public final class Payloads {
     }
 
     /** Servidor a cliente: las cifras que cambian con el tiempo. */
-    public record Pulse(long step, long money, int population, Budget budget, Speed speed) implements CustomPacketPayload {
+    public record Pulse(long step, long money, int population, Budget budget, int jam, Speed speed) implements CustomPacketPayload {
         public static final Type<Pulse> TYPE = new Type<>(CityCraft.id("pulse"));
         public static final StreamCodec<ByteBuf, Pulse> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, Pulse::step,
                 ByteBufCodecs.VAR_LONG, Pulse::money,
                 ByteBufCodecs.VAR_INT, Pulse::population,
                 ByteBufCodecs.fromCodec(GameCodecs.BUDGET), Pulse::budget,
+                ByteBufCodecs.VAR_INT, Pulse::jam,
                 SPEED, Pulse::speed,
                 Pulse::new);
 

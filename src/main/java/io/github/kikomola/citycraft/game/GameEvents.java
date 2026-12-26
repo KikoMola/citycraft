@@ -150,6 +150,6 @@ public final class GameEvents {
     }
 
     private static void pulse(CityGame game) {
-        PacketDistributor.sendToAllPlayers(new Payloads.Pulse(game.city().step(), game.city().money(), game.city().population(), game.city().budget(), game.speed()));
+        PacketDistributor.sendToAllPlayers(new Payloads.Pulse(game.city().step(), game.city().money(), game.city().population(), game.city().budget(), game.city().jam(), game.speed()));
     }
 }

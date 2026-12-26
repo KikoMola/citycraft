@@ -233,7 +233,23 @@ final class RoadMarks implements AutoCloseable {
                 if (landscape.column((int) Math.floor(x(at, middle)), (int) Math.floor(z(at, middle))).paving() == Landscape.Paving.PARKING) {
                     strip(at - LINE, at + LINE, left, right);
                 }
+                park(length * i / count, middle, right - left > 3);
             }
+        }
+
+        /** Un coche aparcado, si por alli vive o trabaja alguien. @param across si esta en bateria */
+        private void park(double along, double side, boolean across) {
+            double x = x(along, side);
+            double z = z(along, side);
+            int seed = Math.floorMod((int) (x * 31) + (int) (z * 17) * 7, 997);
+            if (seed % 10 > 5 || landscape.column((int) Math.floor(x), (int) Math.floor(z)).paving() != Landscape.Paving.PARKING
+                    || landscape.buildingsNear((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4).stream()
+                            .noneMatch(building -> building.kind().zone != null && !building.abandoned() && building.distance(x, z) < 14)) {
+                return;
+            }
+            double sign = seed % 2 == 0 ? 1 : -1;
+            Vec3 way = across ? new Vec3(-dz * sign, 0, dx * sign) : new Vec3(dx * way() * Math.signum(side), 0, dz * way() * Math.signum(side));
+            Vehicle.CAR.draw(out, new Vec3(x, height(along, side), z), way, 0, Vehicle.paint(seed / 7));
         }
 
         /** Hacia donde se circula, en un tramo si y otro no. */

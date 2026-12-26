@@ -37,6 +37,7 @@ import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.WaterStatus;
 import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.network.Payloads;
@@ -95,6 +96,7 @@ public class CityScreen extends Screen {
     private final List<UiButton> taxes = new ArrayList<>();
     private UiButton repay;
     private UiButton budget;
+    private UiButton traffic;
     private UiButton menu;
     /** Donde empieza el dinero en la barra de abajo. */
     private int moneyX;
@@ -151,7 +153,8 @@ public class CityScreen extends Screen {
         addRenderableWidget(topButton(right, "citycraft.city.menu", UiButton.glyph(Ui.MENU), this::openMenu));
         help = addRenderableWidget(topButton(right - 21, "citycraft.city.help", UiButton.glyph(Ui.HELP), city::toggleHelp));
         budget = addRenderableWidget(topButton(right - 42, "citycraft.budget", (g, fx, fy, w, h, color) -> g.renderItem(EMERALD, fx + 1, fy + 1), city::toggleBudget));
-        addRenderableWidget(topButton(right - 63, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
+        traffic = addRenderableWidget(topButton(right - 63, "citycraft.traffic", (g, fx, fy, w, h, color) -> Ui.icon(g, Ui.CAR, fx + 4, fy + 5, 0xFFF2D13C), city::toggleTraffic));
+        addRenderableWidget(topButton(right - 84, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
     }
 
     private void budgetButtons() {
@@ -321,6 +324,7 @@ public class CityScreen extends Screen {
         tools.forEach((tool, button) -> button.setSelected(tool == city.tool()));
         help.setSelected(city.showHelp());
         budget.setSelected(city.showBudget());
+        traffic.setSelected(city.showTraffic());
         boolean broke = city.city().budget().broke();
         if (broke && city.tool() != null) {
             city.dropTool();
@@ -378,6 +382,9 @@ public class CityScreen extends Screen {
             Ui.panel(g, (width - trayWidth) / 2, height - BAR - TOOL - 8, trayWidth, TOOL + 9);
         }
         warning(g, city.city().budget());
+        if (city.showTraffic()) {
+            trafficPanel(g, city.traffic());
+        }
         if (city.showBudget()) {
             budgetPanel(g, city);
         }
@@ -569,6 +576,23 @@ public class CityScreen extends Screen {
     private void amount(GuiGraphics g, long amount, int right, int y) {
         String text = signed(amount);
         g.drawString(font, text, right - font.width(text), y, amount > 0 ? Ui.MONEY : amount < 0 ? Ui.BAD : Ui.MUTED, false);
+    }
+
+    /** Lo que se mueve la gente, y que quiere decir cada color. */
+    private void trafficPanel(GuiGraphics g, Traffic now) {
+        Component trips = Component.translatable("citycraft.traffic.trips", Ui.number(now.trips()));
+        Component jam = Component.translatable("citycraft.traffic.jam", now.jam());
+        int w = Math.max(110, Math.max(font.width(trips), font.width(jam)) + 16);
+        Ui.panel(g, 4, 26, w, 60);
+        Ui.heading(g, Component.translatable("citycraft.traffic"), 12, 32);
+        g.drawString(font, trips, 12, 43, Ui.TEXT, false);
+        g.drawString(font, jam, 12, 54, now.jam() > 25 ? Ui.BAD : Ui.TEXT, false);
+        for (int i = 0; i < w - 16; i++) {
+            g.fill(12 + i, 68, 13 + i, 71, 0xFF000000 | ClientCity.trafficColor(1.2 * i / (w - 16)));
+        }
+        g.drawString(font, Component.translatable("citycraft.traffic.free"), 12, 73, Ui.MUTED, false);
+        Component full = Component.translatable("citycraft.traffic.full");
+        g.drawString(font, full, w - 4 - font.width(full), 73, Ui.MUTED, false);
     }
 
     /** Arriba, cuando se debe dinero. */
@@ -846,7 +870,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "bulldoze", "budget", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "bulldoze", "budget", "traffic", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         int keys = 0;
@@ -856,7 +880,7 @@ public class CityScreen extends Screen {
             words = Math.max(words, font.width(Component.translatable("citycraft.help." + control)));
         }
         int w = keys + words + 26;
-        int h = CONTROLS.size() * 11 + 25;
+        int h = CONTROLS.size() * 10 + 27;
         int x = width - 4 - w;
         int y = 26;
         Ui.panel(g, x, y, w, h);
@@ -865,7 +889,7 @@ public class CityScreen extends Screen {
         for (String control : CONTROLS) {
             g.drawString(font, Component.translatable("citycraft.help." + control + ".key"), x + 8, row, Ui.TEXT, false);
             g.drawString(font, Component.translatable("citycraft.help." + control), x + 18 + keys, row, Ui.MUTED, false);
-            row += 11;
+            row += 10;
         }
     }
 
@@ -930,6 +954,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
             case GLFW.GLFW_KEY_V -> city.roadTool().setOver(!city.roadTool().over());
             case GLFW.GLFW_KEY_C -> city.roadTool().setCorner(!city.roadTool().corner());
+            case GLFW.GLFW_KEY_T -> city.toggleTraffic();
             case GLFW.GLFW_KEY_M -> city.toggleBudget();
             case GLFW.GLFW_KEY_H -> city.toggleHelp();
             case GLFW.GLFW_KEY_N -> city.camera().faceNorth();

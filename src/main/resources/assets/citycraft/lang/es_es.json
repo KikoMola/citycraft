@@ -201,5 +201,12 @@
   "citycraft.road.over.desc": "Pasar por encima de otras carreteras",
   "citycraft.problem.ramp": "La rampa tiene que unirse en diagonal",
   "citycraft.help.over": "Paso elevado",
-  "citycraft.help.over.key": "V"
+  "citycraft.help.over.key": "V",
+  "citycraft.traffic": "Tráfico",
+  "citycraft.traffic.trips": "Viajes al día: %s",
+  "citycraft.traffic.jam": "En atascos: %s %%",
+  "citycraft.traffic.free": "Libre",
+  "citycraft.traffic.full": "Lleno",
+  "citycraft.help.traffic": "Ver el tráfico",
+  "citycraft.help.traffic.key": "T"
 }

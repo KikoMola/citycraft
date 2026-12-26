@@ -82,6 +82,7 @@ public final class ClientEvents {
             ClientCity.current().works().tick();
             if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) {
                 ClientCity.current().scenery().tick(Minecraft.getInstance().level);
+                ClientCity.current().people().tick(Minecraft.getInstance().level);
             }
         }
     }
@@ -166,9 +167,13 @@ public final class ClientEvents {
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             city.marks().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             city.scenery().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            city.people().draw(eye, event.getPartialTick().getGameTimeDeltaPartialTick(false));
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             if (city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.ZONES) {
                 city.scenery().drawLayer(city.tool(), eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            }
+            if (city.showTraffic()) {
+                city.people().drawLayer(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());

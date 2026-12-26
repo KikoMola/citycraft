@@ -49,7 +49,7 @@ Lo que ha decidido el dueño, en el orden en que se hace. Cada punto va en su ra
 3. **Presupuesto.** Hecho. Impuesto por zona, gasto mensual y préstamo. Quedarse en negativo tiene que tener castigo, para que
    la gente gestione bien: perder la partida, pero solo cuando la ciudad haya avanzado.
 4. **Carreteras.** Hecho. Con y sin aparcamiento a los lados, con carril bus, y rampas y pasos elevados para la autopista.
-5. **Tráfico y autobús.** El autobús va siempre por el carril bus si lo hay. Vecinos: cifras y algún aldeano paseando,
+5. **Tráfico y autobús.** Hecho el tráfico. El autobús va siempre por el carril bus si lo hay. Vecinos: cifras y algún aldeano paseando,
    que seguir a cada uno baja el rendimiento.
 
 Que las calles lleven la tubería debajo le ha gustado: no se toca.
@@ -134,6 +134,17 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
 - **Las rampas** (`RoadDraft.rampWay`) deciden su sentido por el lado de la autopista del que salen: se conduce por la
   derecha. Para la autopista no son un cruce (`RoadNetwork.main`).
 - Lo que hay de autopista fuera del mapa no se puede demoler. El mantenimiento de las autopistas no lo paga la ciudad.
+
+## Decidido en el tráfico
+
+- **`core/Traffic`** no sigue a nadie: reparte los viajes entre las viviendas y diez sitios de trabajo, y entre las
+  fábricas y el borde del mapa, por el camino más corto. Va de tramo en tramo y no de cruce en cruce, porque así se sabe
+  qué giros se pueden hacer (`turns`): en la autopista no se cruza la mediana.
+- El servidor lo calcula cada cinco días y guarda solo el atasco (`City.jam`), que baja la demanda. El cliente lo calcula
+  aparte, en otro hilo, para pintarlo.
+- **`client/TrafficScenery`** pone coches solo cerca de la cámara, donde hay carga, y siguen por donde más va. No son
+  nadie: aparecen y desaparecen. Los aldeanos son entidades que no están en el mundo, solo se dibujan.
+- Lo que cabe en cada carretera y por dónde van sus carriles está en `RoadType` (`capacity`, `lanes`).
 
 ## Lo que vale del otro mod
 
