@@ -22,22 +22,23 @@ public final class MapColors {
     /** Lo mismo, con lo que se haya construido. */
     public static int blocks(Landscape landscape, int x, int z) {
         Landscape.Column column = landscape.column(x, z);
-        if (column.paving() == Landscape.Paving.ASPHALT) {
+        Landscape.Paving paving = column.over() == null ? column.paving() : column.over().paving();
+        if (paving == Landscape.Paving.ASPHALT) {
             return 0x484849;
         }
-        if (column.paving() == Landscape.Paving.BUS) {
+        if (paving == Landscape.Paving.BUS) {
             return 0x45070A;
         }
-        if (column.paving() == Landscape.Paving.PARKING) {
+        if (paving == Landscape.Paving.PARKING) {
             return 0x7D7D7D;
         }
-        if (column.paving() == Landscape.Paving.SIDEWALK) {
+        if (paving == Landscape.Paving.SIDEWALK) {
             return 0x9E9E9E;
         }
-        if (column.paving() == Landscape.Paving.LOT) {
+        if (paving == Landscape.Paving.LOT) {
             return 0x807D7A;
         }
-        return column.paving() != null || column.ground() != landscape.terrain().groundY(x, z) ? BLOCKS.grass : blocks(landscape.terrain(), x, z);
+        return paving != null || column.ground() != landscape.terrain().groundY(x, z) ? BLOCKS.grass : blocks(landscape.terrain(), x, z);
     }
 
     private static int of(Palette palette, Terrain terrain, int x, int z) {

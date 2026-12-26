@@ -42,7 +42,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         for (Road other : city.roads().roads()) {
             double gap = gap(building, other) - other.type().half;
             occupied |= gap < -0.5;
-            road |= other.type().buildable && faces(building, other);
+            road |= other.type().street && faces(building, other);
         }
         return new BuildingDraft(building, occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > UNEVEN ? Problem.UNEVEN
                 : kind.site == BuildingKind.Site.STREET && !road ? Problem.NO_ROAD

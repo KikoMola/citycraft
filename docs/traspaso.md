@@ -48,7 +48,7 @@ Lo que ha decidido el dueño, en el orden en que se hace. Cada punto va en su ra
    abandonan si algo falta mucho tiempo. Tres barras de demanda, que se irán equilibrando.
 3. **Presupuesto.** Hecho. Impuesto por zona, gasto mensual y préstamo. Quedarse en negativo tiene que tener castigo, para que
    la gente gestione bien: perder la partida, pero solo cuando la ciudad haya avanzado.
-4. **Carreteras.** Hechas las variantes. Con y sin aparcamiento a los lados, con carril bus, y rampas y pasos elevados para la autopista.
+4. **Carreteras.** Hecho. Con y sin aparcamiento a los lados, con carril bus, y rampas y pasos elevados para la autopista.
 5. **Tráfico y autobús.** El autobús va siempre por el carril bus si lo hay. Vecinos: cifras y algún aldeano paseando,
    que seguir a cada uno baja el rendimiento.
 
@@ -73,7 +73,6 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
   la malla lejana y por dónde pasa el ratón. Lo que se construya después entra por ahí.
 - **Los bloques los pone cada cliente** (`client/CityWorks`): el mundo guardado solo lleva el terreno virgen.
 - **La pintura del asfalto** (`client/RoadMarks`) es una malla, no bloques: así las líneas salen finas y rectas.
-- La autopista solo se une por su final. Faltan los enlaces con rampas y los pasos elevados.
 
 ## Decidido en la fase 3
 
@@ -128,6 +127,13 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
 - La calle con aparcamiento y las avenidas ocupan tres celdas; las de un sentido con algo al lado, una. Junto a un cruce
   no se aparca: la acera avanza.
 - Las clases se guardan por su orden en el enum: las nuevas van siempre al final.
+- **`street` y `buildable`**: una autopista y una rampa se construyen, pero no son calles: no llevan agua ni luz, ni da a
+  ellas ningún edificio.
+- **Un paso elevado** es un nodo con el bit `Road.UP`: está en la misma celda que el de abajo, pero es otro. Solo hay dos
+  pisos. `Landscape.Column` lleva el de encima en `over`, y `RoadNetwork.around` da los tramos de los dos.
+- **Las rampas** (`RoadDraft.rampWay`) deciden su sentido por el lado de la autopista del que salen: se conduce por la
+  derecha. Para la autopista no son un cruce (`RoadNetwork.main`).
+- Lo que hay de autopista fuera del mapa no se puede demoler. El mantenimiento de las autopistas no lo paga la ciudad.
 
 ## Lo que vale del otro mod
 

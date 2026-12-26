@@ -98,15 +98,20 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return draft.isValid() ? pay(draft.cost(), roads.with(draft.roads(), draft.levels()), utilities) : this;
     }
 
-    /** Lo que se recupera al demoler un tramo: la mitad de lo que cuesta en tierra firme. */
+    /** Lo que se recupera al demoler un tramo: la mitad de lo que cuesta en tierra firme, y nada por una autopista. */
     public static long refund(Road road) {
-        return road.type().cost / 2;
+        return road.type() == RoadType.HIGHWAY ? 0 : road.type().cost / 2;
+    }
+
+    /** Lo de fuera del mapa no se toca. */
+    public static boolean canDemolish(Road road) {
+        return Grid.contains(road.x(), road.z()) && Grid.contains(road.endX(), road.endZ());
     }
 
     /** Demuele un tramo por su clave. Devuelve la misma ciudad si no hay nada o no se puede. */
     public City demolish(int key) {
         Road road = roads.road(key);
-        return road == null || !road.type().buildable ? this
+        return road == null || !canDemolish(road) ? this
                 : pay(-refund(road), roads.without(List.of(key)), utilities);
     }
 

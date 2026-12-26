@@ -8,7 +8,11 @@ import java.util.List;
  *
  * @param corner si se hace un angulo recto en lugar de ir en linea recta
  */
-public record RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, boolean corner) {
+public record RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, boolean corner, boolean over) {
+    RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, boolean corner) {
+        this(type, fromX, fromZ, toX, toZ, corner, false);
+    }
+
     /** Las celdas por las que pasa, en orden. En linea recta acaba donde mas cerca queda del final, en una de ocho direcciones. */
     public List<Integer> path() {
         List<Integer> path = new ArrayList<>();

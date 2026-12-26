@@ -120,8 +120,8 @@ public final class Payloads {
                 ByteBufCodecs.VAR_INT, RoadOrder::fromZ,
                 ByteBufCodecs.VAR_INT, RoadOrder::toX,
                 ByteBufCodecs.VAR_INT, RoadOrder::toZ,
-                ByteBufCodecs.BOOL, RoadOrder::corner,
-                RoadOrder::new).map(Build::new, Build::order);
+                ByteBufCodecs.BYTE, order -> (byte) ((order.corner() ? 1 : 0) | (order.over() ? 2 : 0)),
+                (type, fromX, fromZ, toX, toZ, how) -> new RoadOrder(type, fromX, fromZ, toX, toZ, (how & 1) != 0, (how & 2) != 0)).map(Build::new, Build::order);
 
         @Override
         public Type<Build> type() {

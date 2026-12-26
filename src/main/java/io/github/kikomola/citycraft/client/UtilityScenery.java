@@ -236,7 +236,7 @@ final class UtilityScenery implements AutoCloseable {
                 int z = TiledMesh.tileZ(tile) / Grid.CELL + dz;
                 int cell = Road.node(x, z);
                 Building building = landscape.utilities().at(cell);
-                boolean consumes = building != null ? consumes(building, tool) : landscape.network().at(cell).stream().anyMatch(road -> road.type().buildable);
+                boolean consumes = building != null ? consumes(building, tool) : landscape.network().at(cell).stream().anyMatch(road -> road.type().street);
                 int color = !consumes ? tool == Tool.POWER && power.covered().contains(cell) ? COVERED : 0
                         : !served(landscape, building, cell, served, tool) ? DARK : tool == Tool.POWER ? SERVED : WET;
                 if (color != 0) {

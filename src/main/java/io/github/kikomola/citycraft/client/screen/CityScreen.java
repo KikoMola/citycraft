@@ -101,6 +101,7 @@ public class CityScreen extends Screen {
     private final Map<RoadType.Extra, UiButton> extras = new EnumMap<>(RoadType.Extra.class);
     private UiButton straight;
     private UiButton corner;
+    private UiButton over;
     private UiButton help;
     /** Donde han quedado las barras de demanda. */
     private int metersX;
@@ -213,6 +214,9 @@ public class CityScreen extends Screen {
         corner = addRenderableWidget(UiButton.icon(x + ROAD_HEIGHT + 3, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.corner"),
                 UiButton.glyph(Ui.CORNER), () -> tool.setCorner(true)));
         straight.setTooltip(Tooltip.create(straight.getMessage()));
+        over = addRenderableWidget(UiButton.icon(x + 2 * (ROAD_HEIGHT + 3), y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.over"),
+                UiButton.glyph(Ui.OVERPASS), () -> tool.setOver(!tool.over())));
+        over.setTooltip(Tooltip.create(Component.translatable("citycraft.hint.key", Component.translatable("citycraft.road.over.desc"), "V")));
         corner.setTooltip(Tooltip.create(corner.getMessage()));
     }
 
@@ -263,7 +267,7 @@ public class CityScreen extends Screen {
     }
 
     private static int roadPanelWidth() {
-        return RoadTool.TYPES.size() * (ROAD + 3) + 6 + 3 * (ROAD_HEIGHT + 3) + 6 + 2 * (ROAD_HEIGHT + 3) + 9;
+        return RoadTool.TYPES.size() * (ROAD + 3) + 6 + 3 * (ROAD_HEIGHT + 3) + 6 + 3 * (ROAD_HEIGHT + 3) + 9;
     }
 
     private int roadPanelX() {
@@ -346,7 +350,8 @@ public class CityScreen extends Screen {
             button.active = road.type().with(extra) != null;
             button.setSelected(extra == road.type().extra);
         });
-        straight.visible = corner.visible = city.tool() == Tool.ROADS;
+        over.setSelected(road.over());
+        over.visible = straight.visible = corner.visible = city.tool() == Tool.ROADS;
         straight.setSelected(!road.corner());
         corner.setSelected(road.corner());
         UtilityTool utility = city.utilityTool();
@@ -672,8 +677,8 @@ public class CityScreen extends Screen {
             amount = "+" + Ui.number(city.city().clearRefund(city.roadTool().obstacle()));
         } else if (city.tool() == Tool.BULLDOZE && city.roadTool().target() != null) {
             Road road = city.roadTool().target();
-            amount = road.type().buildable ? "+" + Ui.number(City.refund(road)) : null;
-            problem = road.type().buildable ? null : Component.translatable("citycraft.problem.keep_highway");
+            amount = City.canDemolish(road) ? "+" + Ui.number(City.refund(road)) : null;
+            problem = City.canDemolish(road) ? null : Component.translatable("citycraft.problem.keep_highway");
         }
         if (amount == null && problem == null) {
             return;
@@ -699,6 +704,27 @@ public class CityScreen extends Screen {
 
     /** Un trozo de carretera visto desde arriba. */
     private static void roadIcon(GuiGraphics g, RoadType type, int x, int centerY, int w) {
+        if (type == RoadType.HIGHWAY) {
+            g.fill(x, centerY - 8, x + w, centerY + 8, 0xFF3B4048);
+            g.fill(x, centerY - 1, x + w, centerY + 1, 0xFF6C9A48);
+            for (int side : new int[] {-8, -2, 1, 7}) {
+                g.fill(x, centerY + side, x + w, centerY + side + 1, 0xFFD9DADB);
+            }
+            for (int dash = x + 1; dash < x + w - 2; dash += 6) {
+                for (int side : new int[] {-6, -4, 3, 5}) {
+                    g.fill(dash, centerY + side, dash + 3, centerY + side + 1, 0xFF9AA0A8);
+                }
+            }
+            return;
+        }
+        if (type == RoadType.RAMP) {
+            g.fill(x, centerY + 3, x + w, centerY + 8, 0xFF3B4048);
+            for (int i = 0; i < 14; i++) {
+                g.fill(x + 6 + i, centerY + 3 - i * 11 / 14, x + 13 + i, centerY + 4 - i * 11 / 14, 0xFF6B7683);
+            }
+            g.fill(x, centerY + 5, x + w, centerY + 6, 0xFFD9DADB);
+            return;
+        }
         boolean avenue = type == RoadType.AVENUE;
         int walk = avenue ? 8 : type == RoadType.ONE_WAY ? 5 : 6;
         int lane = avenue ? 7 : type == RoadType.ONE_WAY ? 3 : 5;
@@ -820,7 +846,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "zones", "power", "water", "bulldoze", "budget", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "bulldoze", "budget", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         int keys = 0;
@@ -830,7 +856,7 @@ public class CityScreen extends Screen {
             words = Math.max(words, font.width(Component.translatable("citycraft.help." + control)));
         }
         int w = keys + words + 26;
-        int h = CONTROLS.size() * 12 + 24;
+        int h = CONTROLS.size() * 11 + 25;
         int x = width - 4 - w;
         int y = 26;
         Ui.panel(g, x, y, w, h);
@@ -839,7 +865,7 @@ public class CityScreen extends Screen {
         for (String control : CONTROLS) {
             g.drawString(font, Component.translatable("citycraft.help." + control + ".key"), x + 8, row, Ui.TEXT, false);
             g.drawString(font, Component.translatable("citycraft.help." + control), x + 18 + keys, row, Ui.MUTED, false);
-            row += 12;
+            row += 11;
         }
     }
 
@@ -902,6 +928,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_P -> city.toggleTool(Tool.POWER);
             case GLFW.GLFW_KEY_F -> city.toggleTool(Tool.WATER);
             case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
+            case GLFW.GLFW_KEY_V -> city.roadTool().setOver(!city.roadTool().over());
             case GLFW.GLFW_KEY_C -> city.roadTool().setCorner(!city.roadTool().corner());
             case GLFW.GLFW_KEY_M -> city.toggleBudget();
             case GLFW.GLFW_KEY_H -> city.toggleHelp();

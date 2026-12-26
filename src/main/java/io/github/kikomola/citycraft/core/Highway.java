@@ -29,7 +29,7 @@ final class Highway {
                 }
             }
         }
-        Map<Integer, Integer> levels = RoadDraft.levels(terrain, RoadNetwork.EMPTY, best, RoadType.HIGHWAY.maxRise);
+        Map<Integer, Integer> levels = RoadDraft.levels(terrain, RoadNetwork.EMPTY, best, RoadType.HIGHWAY.maxRise, Map.of(), Map.of());
         List<Road> roads = new ArrayList<>();
         for (int i = 0; i + 1 < best.size(); i++) {
             int from = best.get(i);

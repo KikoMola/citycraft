@@ -23,6 +23,8 @@ public final class RoadTool {
     private final ClientCity city;
     private RoadType type = RoadType.STREET;
     private boolean corner;
+    /** Si pasa por encima de las carreteras que encuentre, en lugar de cruzarse con ellas. */
+    private boolean over;
     /** La celda bajo el raton y aquella en la que se empezo a trazar. */
     private int hover = NONE;
     private int anchor = NONE;
@@ -56,6 +58,14 @@ public final class RoadTool {
 
     public void setExtra(RoadType.Extra extra) {
         type = type.with(extra) == null ? type : type.with(extra);
+    }
+
+    public boolean over() {
+        return over;
+    }
+
+    public void setOver(boolean over) {
+        this.over = over;
     }
 
     public boolean corner() {
@@ -112,7 +122,7 @@ public final class RoadTool {
     }
 
     private RoadOrder order() {
-        return new RoadOrder(type, Road.nodeX(anchor), Road.nodeZ(anchor), Road.nodeX(hover), Road.nodeZ(hover), corner);
+        return new RoadOrder(type, Road.nodeX(anchor), Road.nodeZ(anchor), Road.nodeX(hover), Road.nodeZ(hover), corner, over);
     }
 
     public void press() {
@@ -139,7 +149,8 @@ public final class RoadTool {
             return;
         }
         PacketDistributor.sendToServer(new Payloads.Build(order()));
-        anchor = clicking ? wanted.path().getLast() : NONE;
+        // El trazado de una rampa puede ir al reves de como se ha dibujado.
+        anchor = !clicking ? NONE : wanted.path().getLast() == anchor ? wanted.path().getFirst() : wanted.path().getLast();
     }
 
     /** Deja de trazar. @return si se estaba trazando */
@@ -156,7 +167,7 @@ public final class RoadTool {
             PacketDistributor.sendToServer(new Payloads.Clear(obstacle));
             obstacle = NONE;
         }
-        if (target != null && target.type().buildable) {
+        if (target != null && City.canDemolish(target)) {
             PacketDistributor.sendToServer(new Payloads.Demolish(target.key()));
             target = null;
         }

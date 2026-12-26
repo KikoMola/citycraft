@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 
 import org.joml.Matrix4f;
 
+import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadNetwork;
@@ -102,13 +103,16 @@ final class RoadMarks implements AutoCloseable {
         private Approach approach(Road from, int node) {
             Road current = from;
             for (int hop = 0; hop < 3; hop++) {
-                List<Road> here = network.at(node);
+                if (type == RoadType.RAMP && network.isHighway(node)) {
+                    return new Approach(RoadType.HIGHWAY.half * 1.5 - hop * length, false); // hasta el borde de la autopista
+                }
+                List<Road> here = network.main(node);
                 Road last = current;
                 if (network.isJunction(node)) {
                     double room = here.stream().filter(other -> other.direction() != last.direction())
                             .mapToDouble(other -> other.type().crossing()).max().orElse(0.5);
                     boolean acute = here.stream().anyMatch(other -> other.direction() != last.direction() && other.isDiagonal() != last.isDiagonal());
-                    return new Approach(room * (acute ? 1.5 : 1) - hop * length, here.size() > 2 && type != RoadType.HIGHWAY);
+                    return new Approach(room * (acute ? 1.5 : 1) - hop * length, here.size() > 2 && type.street);
                 }
                 if (here.size() < 2) {
                     return new Approach(-1, false);
@@ -144,6 +148,11 @@ final class RoadMarks implements AutoCloseable {
                     }
                 }
                 case ONE_WAY -> arrow(0);
+                case RAMP -> {
+                    solid(-2.6);
+                    solid(2.6);
+                    arrow(0);
+                }
                 case ONE_WAY_PARKING -> {
                     arrow(-1 * way());
                     bays(way() > 0 ? type.extraFrom : -type.extraTo, way() > 0 ? type.extraTo : -type.extraFrom, 2);
@@ -163,7 +172,7 @@ final class RoadMarks implements AutoCloseable {
                         solid(side * 2.5);
                         dash(side * 5.5);
                         dash(side * 8.5);
-                        solid(side * 11.5);
+                        shoulder(side * 11.5);
                     }
                 }
             }
@@ -181,6 +190,28 @@ final class RoadMarks implements AutoCloseable {
 
         private void dash(double side) {
             strip(Math.max(from(), length * 0.25), Math.min(to(), length * 0.75), side - LINE, side + LINE);
+        }
+
+        /** La raya del borde de la autopista, que se corta donde sale una rampa. */
+        private void shoulder(double side) {
+            for (double at = from(); at < to(); at++) {
+                if (!hasRamp(x(at + 0.5, side), z(at + 0.5, side))) {
+                    strip(at, Math.min(at + 1, to()), side - LINE, side + LINE);
+                }
+            }
+        }
+
+        private boolean hasRamp(double worldX, double worldZ) {
+            for (int cx = -1; cx <= 1; cx++) {
+                for (int cz = -1; cz <= 1; cz++) {
+                    for (Road other : network.at(Road.node(Grid.cell(worldX) + cx, Grid.cell(worldZ) + cz))) {
+                        if (other.type() == RoadType.RAMP && other.distance(worldX, worldZ) < RoadType.RAMP.asphalt) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
         }
 
         private void solid(double side) {
@@ -260,7 +291,7 @@ final class RoadMarks implements AutoCloseable {
         }
 
         private double height(double along, double side) {
-            return landscape.standY(x(along, side), z(along, side)) + LIFT;
+            return landscape.standY(road, x(along, side), z(along, side)) + LIFT;
         }
 
         private double x(double along, double side) {

@@ -64,6 +64,33 @@ public final class RoadNetwork {
         return byNode.getOrDefault(node, List.of());
     }
 
+    /** Los tramos que pasan por una celda, a ras o por encima. */
+    public List<Road> around(int cell) {
+        List<Road> below = at(cell);
+        List<Road> above = at(cell | Road.UP);
+        if (above.isEmpty()) {
+            return below;
+        }
+        List<Road> all = new ArrayList<>(below);
+        all.addAll(above);
+        return all;
+    }
+
+    /** Lo mismo que {@link #at}, sin las rampas que salen de una autopista: para ella no son un cruce. */
+    public List<Road> main(int node) {
+        List<Road> here = at(node);
+        if (here.size() < 3 || here.stream().anyMatch(road -> road.type() != RoadType.RAMP && road.type() != RoadType.HIGHWAY)) {
+            return here;
+        }
+        List<Road> highway = here.stream().filter(road -> road.type() == RoadType.HIGHWAY).toList();
+        return highway.size() == 2 ? highway : here;
+    }
+
+    /** Si una autopista pasa de largo por un nodo. */
+    public boolean isHighway(int node) {
+        return at(node).stream().filter(road -> road.type() == RoadType.HIGHWAY).count() > 1;
+    }
+
     public boolean hasNode(int node) {
         return byNode.containsKey(node);
     }
@@ -79,13 +106,13 @@ public final class RoadNetwork {
 
     /** Si en una celda se cruzan carreteras, o cambia la clase: ahi se interrumpen medianas y lineas. */
     public boolean isJunction(int node) {
-        List<Road> here = at(node);
+        List<Road> here = main(node);
         return here.size() > 2 || here.size() == 2 && here.get(0).type() != here.get(1).type();
     }
 
     /** Si por una celda la carretera sigue recta y sin cambiar de clase. */
     boolean isThrough(int node) {
-        List<Road> here = at(node);
+        List<Road> here = main(node);
         return here.size() == 2 && here.get(0).type() == here.get(1).type() && here.get(0).direction() == here.get(1).direction();
     }
 
@@ -98,7 +125,7 @@ public final class RoadNetwork {
         int cz = Grid.cell(worldZ);
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                for (Road road : at(Road.node(cx + dx, cz + dz))) {
+                for (Road road : around(Road.node(cx + dx, cz + dz))) {
                     double distance = road.distance(worldX, worldZ);
                     if (distance <= road.type().half && distance < bestDistance) {
                         best = road;
@@ -114,7 +141,7 @@ public final class RoadNetwork {
     public int snap(double worldX, double worldZ) {
         int cell = Road.node(Grid.cell(worldX), Grid.cell(worldZ));
         Road road = hasNode(cell) ? null : roadAt(worldX, worldZ);
-        return road == null ? cell : road.nearest(worldX, worldZ) < 0.5 ? road.start() : road.end();
+        return road == null ? cell : (road.nearest(worldX, worldZ) < 0.5 ? road.start() : road.end()) & ~Road.UP;
     }
 
     // --- Guardar y mandar ---

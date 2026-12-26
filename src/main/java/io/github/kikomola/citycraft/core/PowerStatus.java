@@ -38,9 +38,13 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
     static PowerStatus of(Terrain terrain, RoadNetwork network, Utilities utilities) {
         Map<Integer, Integer> needs = new HashMap<>();
         for (Road road : network.roads()) {
-            if (road.type().buildable) {
-                needs.put(road.start(), STREET);
-                needs.put(road.end(), STREET);
+            if (road.type().street) {
+                // Un paso elevado no lleva farolas ni gasta agua, aunque la deja pasar.
+                for (int node : new int[] {road.start(), road.end()}) {
+                    if (!Road.isUp(node)) {
+                        needs.put(node, STREET);
+                    }
+                }
             }
         }
         for (Building building : utilities.buildings()) {

@@ -11,7 +11,10 @@
 - HUD con las herramientas, la fecha, la población, el dinero y pausa con tres velocidades.
 - La ciudad se guarda con el mundo, y al volver se empieza en pausa y mirando al mismo sitio.
 - Autopista de tres carriles por sentido ya construida al fundar la ciudad: viene de fuera del mapa y acaba cerca de
-  donde se empieza. Las carreteras se enganchan a su final.
+  donde se empieza. Se puede alargar, y las carreteras se enganchan a su final.
+- Rampas para entrar y salir de la autopista a mitad de camino. Se trazan en diagonal, y ellas solas saben en qué sentido
+  se circula.
+- Pasos elevados: con la opción puesta, una carretera pasa por encima de las que encuentra en lugar de cruzarse.
 - Cuatro clases de carretera: calle de un carril por sentido, avenida de dos, y calles de sentido único de uno y de dos
   carriles. Se trazan arrastrando o con dos clics, en línea recta (también en diagonal) o en ángulo, y se ve antes el
   recorrido, el coste y lo que lo impide.

@@ -11,15 +11,15 @@ import javax.annotation.Nullable;
  */
 public enum RoadType {
     /** Un carril por sentido. */
-    STREET(1, 1, true, 40, 0, 3, 4, 4, 2),
+    STREET(1, 1, true, true, 40, 0, 3, 4, 4, 2),
     /** Dos carriles por sentido, con mediana y arboles a los lados. */
-    AVENUE(2, 2, true, 120, 1, 7, 9, 12, 2),
+    AVENUE(2, 2, true, true, 120, 1, 7, 9, 12, 2),
     /** Un carril de un solo sentido, con las aceras mas anchas. */
-    ONE_WAY(1, 0, true, 30, 0, 2, 4, 4, 2),
+    ONE_WAY(1, 0, true, true, 30, 0, 2, 4, 4, 2),
     /** Dos carriles del mismo sentido. */
-    ONE_WAY_DOUBLE(2, 0, true, 45, 0, 3, 4, 4, 2),
-    /** Tres carriles por sentido. Viene de fuera y no se construye. */
-    HIGHWAY(3, 3, false, 0, 2, 12, 12, 12, 1),
+    ONE_WAY_DOUBLE(2, 0, true, true, 45, 0, 3, 4, 4, 2),
+    /** Tres carriles por sentido. Una viene de fuera, y se puede alargar. No da a ella ningun edificio. */
+    HIGHWAY(3, 3, false, true, 220, 2, 12, 12, 12, 1),
     /** Una calle con aparcamiento en bateria a los dos lados. */
     STREET_PARKING(STREET, Extra.PARKING, 70, 3, 3, 8, 10, 12),
     /** Una avenida con aparcamiento en linea a los dos lados. */
@@ -29,7 +29,9 @@ public enum RoadType {
     /** Un carril con una fila de aparcamiento a la derecha. */
     ONE_WAY_PARKING(ONE_WAY, Extra.PARKING, 40, 3, 1, 3, 4, 4),
     /** Un carril para todos y otro, el de la derecha, para el autobus. */
-    ONE_WAY_BUS(ONE_WAY_DOUBLE, Extra.BUS, 60, 3, 0, 3, 4, 4);
+    ONE_WAY_BUS(ONE_WAY_DOUBLE, Extra.BUS, 60, 3, 0, 3, 4, 4),
+    /** El carril con el que se entra y se sale de la autopista. */
+    RAMP(1, 0, false, true, 60, 0, 3, 3, 4, 2);
 
     /** Lo que puede llevar una carretera junto a la acera. */
     public enum Extra {
@@ -43,6 +45,8 @@ public enum RoadType {
     /** Carriles en el sentido del trazado y en el contrario, sin contar el del autobus en las avenidas. */
     public final int ahead;
     public final int back;
+    /** Si es una calle: da a ella lo que se construye, lleva farolas y tuberias. */
+    public final boolean street;
     public final boolean buildable;
     /** Lo que cuesta cada tramo de una celda a la siguiente. */
     public final int cost;
@@ -60,9 +64,10 @@ public enum RoadType {
     public final int extraFrom;
     public final int extraTo;
 
-    RoadType(int ahead, int back, boolean buildable, int cost, int median, int asphalt, int sidewalk, int half, int maxRise) {
+    RoadType(int ahead, int back, boolean street, boolean buildable, int cost, int median, int asphalt, int sidewalk, int half, int maxRise) {
         this.ahead = ahead;
         this.back = back;
+        this.street = street;
         this.buildable = buildable;
         this.cost = cost;
         this.median = median;
@@ -79,6 +84,7 @@ public enum RoadType {
     RoadType(RoadType base, Extra extra, int cost, int asphalt, int extraFrom, int extraTo, int sidewalk, int half) {
         this.ahead = base.ahead;
         this.back = base.back;
+        this.street = true;
         this.buildable = true;
         this.cost = cost;
         this.median = base.median;
