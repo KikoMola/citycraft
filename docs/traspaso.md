@@ -116,14 +116,21 @@ publicada la 0.1.0.
 | Comercio genérico | 2 × 3 × 5 | 30 |
 | Ocio | 2 × 3 × 5 | 30 |
 | Cultura | 2 × 3 × 5 | 30 |
+| Industria | 3 niveles × 5 | 15 |
+| Oficinas | 5 niveles × 5 | 25 |
 | Zonas comunes | 6 parques, 7 de deporte y 8 monumentos | 21 |
 
 - El ocio y la cultura son zonas y no una norma de barrio: se eligen y se ven como las demás, y cada una tiene su
   demanda. El impuesto es el del comercio, para no llenar el presupuesto de barras.
 - La diferencia tiene que notarse al jugar: el ocio deja más y molesta; la cultura deja menos y mejora el barrio. Varios
   juntos no suman, o una calle de bares hundiría todo a su alrededor.
-- Hay un pintor por clase (`Homes`, `Flats`, `Shops`, `Stores`, `Venues`, `Resorts`, `Galleries`, `Museums`, `Commons`)
-  sobre `Plan`, que tiene las piezas comunes: fachadas, tejados, terrazas y jardines.
+- Las **oficinas** son la cuarta zona, junto a vivienda, comercio e industria, y no una variante del comercio: así lo pidió
+  el dueño. No tienen densidades y llegan al nivel cinco (`BuildingKind.grades`); lo demás se queda en tres. La norma
+  «Sin torres» de los barrios no las deja crecer.
+- El ocio, la cultura y las oficinas suben de nivel mientras se pidan, aunque sobren empleos. Las tiendas y las fábricas
+  siguen mirando si hay gente para trabajar en ellas.
+- Hay un pintor por clase (`Homes`, `Flats`, `Shops`, `Stores`, `Venues`, `Resorts`, `Galleries`, `Museums`, `Factories`,
+  `Offices`, `Commons`) sobre `Plan`, que tiene las piezas comunes: fachadas, tejados, terrazas y jardines.
 - `Silhouette` saca la versión lejana de los propios bloques. Un diseño nuevo no hay que dibujarlo dos veces.
 - `DesignTest` pinta todas las formas con los bloques del juego: que quepan en su solar, que no haya dos iguales y que no
   pasen de 96 de alto.
