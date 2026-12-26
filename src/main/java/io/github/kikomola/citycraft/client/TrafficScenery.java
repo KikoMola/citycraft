@@ -108,6 +108,7 @@ final class TrafficScenery implements AutoCloseable {
             case GARBAGE -> 0x3F9A52;
             case POLICE, AMBULANCE -> 0xE8ECEF;
             case HEARSE -> 0x1E2126;
+            case SCHOOL_BUS -> 0xF0B428;
             default -> Vehicle.paint(random.nextInt(1000));
         };
     }
@@ -120,6 +121,7 @@ final class TrafficScenery implements AutoCloseable {
             case POLICE -> Vehicle.POLICE;
             case HEALTH -> Vehicle.AMBULANCE;
             case BURIAL -> Vehicle.HEARSE;
+            case NURSERY, PRIMARY, SECONDARY, UNIVERSITY -> Vehicle.SCHOOL_BUS;
         };
     }
 

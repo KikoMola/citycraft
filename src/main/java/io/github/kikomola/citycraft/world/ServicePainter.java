@@ -34,6 +34,10 @@ public final class ServicePainter extends Lot {
             case HOSPITAL -> painter.hospital();
             case CEMETERY -> painter.cemetery(landscape.stage(building));
             case CREMATORIUM -> painter.crematorium();
+            case NURSERY -> painter.nursery();
+            case PRIMARY_SCHOOL -> painter.primary();
+            case SECONDARY_SCHOOL -> painter.secondary();
+            case UNIVERSITY -> painter.university();
             default -> throw new IllegalArgumentException(building.kind().id());
         }
     }
@@ -425,6 +429,151 @@ public final class ServicePainter extends Lot {
         cypress(2, 13);
         cypress(7, 13);
         cypress(13, 13);
+    }
+
+    /** Una casita de colores con arenero y juegos. Mide 16 por 16. */
+    private void nursery() {
+        Block[] colors = {Blocks.YELLOW_CONCRETE, Blocks.ORANGE_CONCRETE, Blocks.LIME_CONCRETE, Blocks.LIGHT_BLUE_CONCRETE};
+        box(0, -1, 0, 15, -1, 15, Blocks.GRASS_BLOCK);
+        box(6, -1, 0, 9, -1, 2, Blocks.SMOOTH_STONE);
+        walls(1, 0, 3, 14, 4, 9, Blocks.WHITE_CONCRETE, 5, 2);
+        for (int i = 0; i < 4; i++) {
+            int from = 1 + i * 7 / 2;
+            box(from, 5, 3, i == 3 ? 14 : from + 3, 5, 9, colors[i]);
+            box(from, 0, 3, from, 4, 3, colors[i]);
+        }
+        box(7, 0, 3, 8, 2, 3, Blocks.OAK_PLANKS);
+        // El arenero, el tobogan y los cubos
+        box(1, -1, 11, 5, -1, 14, Blocks.SAND);
+        rim(1, 0, 11, 5, 14, Blocks.OAK_SLAB);
+        box(8, 0, 13, 8, 2, 13, Blocks.RED_CONCRETE);
+        set(9, 1, 13, Blocks.YELLOW_CONCRETE);
+        set(10, 0, 13, Blocks.YELLOW_CONCRETE);
+        set(12, 0, 11, Blocks.LIGHT_BLUE_WOOL);
+        set(13, 0, 11, Blocks.LIME_WOOL);
+        set(13, 1, 11, Blocks.RED_WOOL);
+        low(0, 10, 0, 15);
+        low(15, 10, 15, 15);
+        low(0, 15, 15, 15);
+        tree(13, 13, 3);
+    }
+
+    /** Un seto bajo. */
+    private void low(int u0, int v0, int u1, int v1) {
+        for (int u = u0; u <= u1; u++) {
+            for (int v = v0; v <= v1; v++) {
+                leaf(u, 0, v, Blocks.AZALEA_LEAVES);
+            }
+        }
+    }
+
+    /** Dos plantas de ladrillo y un patio con su pista. Mide 24 por 16. */
+    private void primary() {
+        box(0, -1, 0, 23, -1, 15, Blocks.SMOOTH_STONE);
+        walls(1, 0, 2, 22, 7, 8, Blocks.BRICKS, 4, 2);
+        box(1, 3, 2, 22, 3, 2, Blocks.SMOOTH_SANDSTONE);
+        box(9, 0, 1, 14, 9, 2, Blocks.SMOOTH_SANDSTONE);
+        box(11, 0, 1, 12, 2, 1, Blocks.DARK_OAK_PLANKS);
+        box(11, 5, 1, 12, 6, 1, Blocks.LIGHT_BLUE_STAINED_GLASS);
+        box(1, 8, 2, 22, 8, 8, Blocks.DEEPSLATE_TILES);
+        box(2, 9, 4, 21, 9, 6, Blocks.DEEPSLATE_TILES);
+        court(3, 10, 14, 14, Blocks.GREEN_CONCRETE);
+        low(0, 15, 23, 15);
+        low(0, 9, 0, 14);
+        low(23, 9, 23, 14);
+        tree(18, 12, 3);
+        tree(21, 12, 4);
+        flag(5, 0, 8);
+    }
+
+    /** Una pista con sus lineas y dos canastas o porterias. */
+    private void court(int u0, int v0, int u1, int v1, Block ground) {
+        box(u0, -1, v0, u1, -1, v1, ground);
+        rim(u0, -1, v0, u1, v1, Blocks.WHITE_CONCRETE);
+        box((u0 + u1) / 2, -1, v0, (u0 + u1) / 2, -1, v1, Blocks.WHITE_CONCRETE);
+        int middle = (v0 + v1) / 2;
+        for (int u : new int[] {u0, u1}) {
+            box(u, 0, middle - 1, u, 1, middle - 1, Blocks.IRON_BLOCK);
+            box(u, 0, middle + 1, u, 1, middle + 1, Blocks.IRON_BLOCK);
+            box(u, 2, middle - 1, u, 2, middle + 1, Blocks.IRON_BLOCK);
+        }
+    }
+
+    /** Tres plantas en ele y dos pistas. Mide 24 por 24. */
+    private void secondary() {
+        box(0, -1, 0, 23, -1, 23, Blocks.SMOOTH_STONE);
+        walls(1, 0, 2, 22, 11, 9, Blocks.SMOOTH_SANDSTONE, 4, 3);
+        walls(1, 0, 10, 7, 7, 21, Blocks.SMOOTH_SANDSTONE, 4, 3);
+        for (int y = 3; y <= 11; y += 4) {
+            box(1, y, 2, 22, y, 2, Blocks.CYAN_TERRACOTTA);
+        }
+        box(1, 12, 2, 22, 12, 9, Blocks.LIGHT_GRAY_CONCRETE);
+        rim(1, 13, 2, 22, 9, Blocks.CYAN_TERRACOTTA);
+        box(1, 8, 10, 7, 8, 21, Blocks.LIGHT_GRAY_CONCRETE);
+        rim(1, 9, 10, 7, 21, Blocks.CYAN_TERRACOTTA);
+        box(10, 0, 2, 13, 2, 2, Blocks.LIGHT_GRAY_STAINED_GLASS);
+        box(9, 3, 1, 14, 3, 1, Blocks.CYAN_CONCRETE);
+        box(4, 13, 4, 7, 14, 7, Blocks.LIGHT_GRAY_CONCRETE);
+        box(15, 13, 5, 19, 13, 6, Blocks.BLUE_STAINED_GLASS);
+        court(10, 11, 21, 15, Blocks.RED_TERRACOTTA);
+        court(10, 17, 21, 21, Blocks.GREEN_CONCRETE);
+        low(0, 23, 23, 23);
+        flag(18, 0, 9);
+    }
+
+    /** Un patio con jardin entre tres alas, y la torre del reloj sobre la entrada. Mide 40 por 32. */
+    private void university() {
+        box(0, -1, 0, 39, -1, 31, Blocks.GRASS_BLOCK);
+        box(17, -1, 0, 22, -1, 31, Blocks.SMOOTH_STONE);
+        box(10, -1, 19, 29, -1, 21, Blocks.SMOOTH_STONE);
+        walls(2, 0, 5, 37, 11, 11, Blocks.SMOOTH_SANDSTONE, 4, 2);
+        gable(2, 12, 5, 37, 11, true);
+        for (int u : new int[] {2, 31}) {
+            walls(u, 0, 12, u + 6, 9, 28, Blocks.SMOOTH_SANDSTONE, 5, 2);
+            gable(u, 10, 12, u + 6, 28, false);
+        }
+        // La entrada con columnas y la torre
+        box(16, 0, 4, 23, 8, 5, Blocks.CUT_SANDSTONE);
+        box(18, 0, 3, 21, 5, 4, Blocks.AIR);
+        box(18, 0, 5, 21, 4, 5, Blocks.DARK_OAK_PLANKS);
+        for (int u : new int[] {15, 17, 22, 24}) {
+            box(u, 0, 3, u, 8, 3, Blocks.QUARTZ_PILLAR);
+        }
+        box(15, 9, 3, 24, 9, 5, Blocks.QUARTZ_BLOCK);
+        for (int y = 10; y <= 24; y++) {
+            box(17, y, 5, 22, y, 10, y % 5 == 4 ? Blocks.QUARTZ_BLOCK : Blocks.SMOOTH_SANDSTONE);
+        }
+        for (int v : new int[] {5, 10}) {
+            box(18, 20, v, 21, 23, v, Blocks.WHITE_CONCRETE);
+            box(19, 21, v, 19, 23, v, Blocks.BLACK_CONCRETE);
+            set(20, 21, v, Blocks.BLACK_CONCRETE);
+        }
+        for (int step = 0; step < 3; step++) {
+            box(17 + step, 25 + step * 2, 5 + step, 22 - step, 26 + step * 2, 10 - step, Blocks.OXIDIZED_CUT_COPPER);
+        }
+        // El claustro: una fuente seca de piedra y arboles
+        round(19.5, 0, 20, 2.6, 0, Blocks.SMOOTH_STONE);
+        round(19.5, 1, 20, 0.8, 2, Blocks.QUARTZ_BLOCK);
+        for (int u : new int[] {12, 15, 24, 27}) {
+            tree(u, 15, 4);
+            tree(u, 25, 4);
+        }
+        low(9, 31, 16, 31);
+        low(23, 31, 30, 31);
+        low(0, 0, 14, 0);
+        low(25, 0, 39, 0);
+    }
+
+    /** Un tejado a dos aguas de teja. @param along si la cumbrera va a lo largo de la calle */
+    private void gable(int u0, int y, int v0, int u1, int v1, boolean along) {
+        int steps = (along ? v1 - v0 : u1 - u0) / 2;
+        for (int step = 0; step <= steps; step++) {
+            if (along) {
+                box(u0, y + step, v0 + step, u1, y + step, v1 - step, Blocks.RED_TERRACOTTA);
+            } else {
+                box(u0 + step, y + step, v0, u1 - step, y + step, v1, Blocks.RED_TERRACOTTA);
+            }
+        }
     }
 
     private void wall(int u, int v) {

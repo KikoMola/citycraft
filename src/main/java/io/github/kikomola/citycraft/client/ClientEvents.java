@@ -6,6 +6,7 @@ import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.client.screen.CityScreen;
 import io.github.kikomola.citycraft.client.screen.TitleButtons;
 import net.minecraft.Util;
+import io.github.kikomola.citycraft.core.Service;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -174,15 +175,17 @@ public final class ClientEvents {
             }
             View view = city.view();
             boolean busy = city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.ZONES;
+            Service only = null;
             if (city.tool() == Tool.SERVICES) {
-                view = View.of(city.utilityTool().mode().building.service); // el del edificio que se va a poner
+                only = city.utilityTool().mode().building.service; // el del edificio que se va a poner
+                view = View.of(only);
             }
             if (view == View.TRAFFIC && !busy) {
                 city.people().drawLayer(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             } else if (view != null && view.tool != null && !busy) {
                 city.scenery().drawLayer(view.tool, eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             } else if (view != null && !busy) {
-                city.heat(view).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+                city.heat(view, only).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());

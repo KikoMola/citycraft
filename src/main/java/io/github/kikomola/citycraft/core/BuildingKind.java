@@ -34,7 +34,11 @@ public enum BuildingKind {
     HOSPITAL(4, 3, 40_000, 1_500, 250, 120, Service.HEALTH, 5_000, 80, 1_000),
     /** Se llena, como el vertedero. */
     CEMETERY(4, 3, 3_500, 80, 0, 4, Service.BURIAL, 1_500, 60, 0),
-    CREMATORIUM(2, 2, 8_000, 260, 60, 4, Service.BURIAL, 2_500, 60, 300);
+    CREMATORIUM(2, 2, 8_000, 260, 60, 4, Service.BURIAL, 2_500, 60, 300),
+    NURSERY(2, 2, 3_000, 150, 20, 8, Service.NURSERY, 500, 16, 0),
+    PRIMARY_SCHOOL(3, 2, 7_000, 320, 40, 16, Service.PRIMARY, 900, 24, 0),
+    SECONDARY_SCHOOL(3, 3, 18_000, 700, 80, 30, Service.SECONDARY, 2_200, 38, 300),
+    UNIVERSITY(5, 4, 60_000, 2_200, 250, 80, Service.UNIVERSITY, 8_000, 100, 1_000);
 
     /** Donde se puede poner. */
     public enum Site {

@@ -7,11 +7,15 @@ public enum Service {
     GARBAGE(Group.GARBAGE, false, 200, 5, 7, 60),
     POLICE(Group.POLICE, false, 200, 7, 5, 0),
     HEALTH(Group.HEALTH, true, 200, 8, 4, 0),
-    BURIAL(Group.HEALTH, true, 300, 0, 4, 90);
+    BURIAL(Group.HEALTH, true, 300, 0, 4, 90),
+    NURSERY(Group.EDUCATION, true, 200, 2, 1, 0),
+    PRIMARY(Group.EDUCATION, true, 200, 3, 1, 0),
+    SECONDARY(Group.EDUCATION, true, 300, 3, 1, 0),
+    UNIVERSITY(Group.EDUCATION, true, 1_000, 3, 1, 0);
 
     /** Las pestanas en las que se agrupan sus edificios. */
     public enum Group {
-        GARBAGE, POLICE, HEALTH;
+        GARBAGE, POLICE, HEALTH, EDUCATION;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);

@@ -158,8 +158,8 @@ public final class GameEvents {
         if (before.lines() != now.lines()) {
             PacketDistributor.sendToAllPlayers(new Payloads.LineChange(now.lines()));
         }
-        if (!before.fill().equals(now.fill())) {
-            PacketDistributor.sendToAllPlayers(new Payloads.FillChange(now.fill()));
+        if (before.studies() != now.studies() || !before.fill().equals(now.fill())) {
+            PacketDistributor.sendToAllPlayers(new Payloads.SlowChange(now.fill(), now.studies()));
         }
         pulse(game);
     }

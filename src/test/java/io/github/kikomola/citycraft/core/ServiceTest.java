@@ -116,6 +116,20 @@ class ServiceTest {
         assertTrue(Life.wait(Service.BURIAL, wait, false) <= Service.BURIAL.patience);
     }
 
+    /** Los estudios suben poco a poco hasta lo que ensenan las escuelas que hay, y con ellos los impuestos. */
+    @Test
+    void schoolsRaiseTaxesSlowly() {
+        City city = with(street(30, BuildingKind.COAL), BuildingKind.APARTMENTS, X + 10);
+        assertEquals(0, police(city).schooling());
+        city = with(with(city, BuildingKind.NURSERY, X + 14), BuildingKind.PRIMARY_SCHOOL, X + 18);
+        assertEquals(0.5, police(city).schooling(), 0.001);
+        City taught = city.with(0, 0, 40, Budget.START);
+        assertTrue(Accounts.of(taught.withStudies(City.EDUCATED)).homes() > Accounts.of(taught).homes() * 6 / 5);
+        // Sin agua no dan clase, y lo aprendido se va olvidando.
+        City later = new Simulation(PLAINS).advance(city.withStudies(500), 100 * Calendar.STEPS_PER_DAY);
+        assertEquals(400, later.studies());
+    }
+
     /** Con una carcel, las comisarias a las que se llega desde ella atienden a la mitad mas. */
     @Test
     void aPrisonHelpsTheStations() {

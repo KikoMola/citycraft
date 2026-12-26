@@ -7,6 +7,9 @@ public record Accounts(long homes, long shops, long industry, long power, long w
     private static final int PER_JOB = 90;
     /** Cada mes se va en mantenimiento esta parte de lo que costo una carretera. Las autopistas las mantiene el estado. */
     private static final int ROAD_LIFE = 20;
+    /** El tanto por ciento de mas que pagan los vecinos y los comercios cuando todos tienen estudios. */
+    private static final int STUDIED_HOMES = 25;
+    private static final int STUDIED_SHOPS = 30;
     /** Lo que se paga al mes por deber dinero, en tanto por ciento. */
     private static final int INTEREST = 5;
 
@@ -49,7 +52,8 @@ public record Accounts(long homes, long shops, long industry, long power, long w
         long taken = Math.min(jobs, Demand.workers(city.population()));
         long roads = city.roads().roads().stream().filter(road -> road.type() != RoadType.HIGHWAY).mapToLong(road -> road.type().cost).sum() / ROAD_LIFE;
         Budget budget = city.budget();
-        return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() * homesTaxed / Math.max(1, rooms) / 10_000, shopsTaxed * taken * PER_JOB * budget.shops() / jobs / 10_000,
+        return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() * homesTaxed / Math.max(1, rooms) / 10_000 * (100 + STUDIED_HOMES * city.studies() / City.EDUCATED) / 100,
+                shopsTaxed * taken * PER_JOB * budget.shops() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100,
                 industryTaxed * taken * PER_JOB * budget.industry() / jobs / 10_000, power, water, services, roads, city.lines().stream().mapToLong(BusLine::upkeep).sum(), budget.loan() == null ? 0 : budget.loan().payment,
                 Math.max(0, -city.money()) * INTEREST / 100);
     }

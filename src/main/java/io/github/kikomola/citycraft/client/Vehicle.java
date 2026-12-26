@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Los coches, hechos de cajas. */
 enum Vehicle {
-    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9), GARBAGE(6.6), POLICE(3.9), AMBULANCE(5), HEARSE(5);
+    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9), GARBAGE(6.6), POLICE(3.9), AMBULANCE(5), HEARSE(5), SCHOOL_BUS(6.8);
 
     private static final int[] PAINT = {0xD8DCDF, 0x2B2E33, 0x8A9098, 0xB3322C, 0x2F5FA8, 0xE0E3DA, 0x3D6B4A, 0xD9A63A, 0x5B6B7A, 0x7A3B2E};
     private static final int GLASS = 0x26323D;
@@ -61,7 +61,7 @@ enum Vehicle {
                 box.of(half - 0.9, half, 0.93, 0.3, 1.1, color);
                 box.of(half - 0.9, half - 0.3, 0.9, 1.1, 1.9, GLASS);
             }
-            case BUS -> {
+            case BUS, SCHOOL_BUS -> {
                 box.of(-half, half, 1.2, 0.35, 1.35, color);
                 box.of(-half + 0.15, half - 0.05, 1.17, 1.35, 2.35, GLASS);
                 box.of(-half, half, 1.2, 2.35, 2.75, color);
@@ -85,7 +85,7 @@ enum Vehicle {
                 box.of(half - 1.8, half - 0.2, 1.05, 2.3, 2.4, 0xE8E8E4);
             }
         }
-        double wide = this == TRUCK || this == BUS || this == GARBAGE ? 1.05 : 0.85;
+        double wide = this == TRUCK || this == BUS || this == SCHOOL_BUS || this == GARBAGE ? 1.05 : 0.85;
         for (int side = -1; side <= 1; side += 2) {
             box.plate(half + 0.02, side * wide * 0.7, LAMP);
             box.plate(-half - 0.02, side * wide * 0.7, BRAKE);

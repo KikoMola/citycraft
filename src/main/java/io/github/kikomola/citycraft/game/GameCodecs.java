@@ -124,7 +124,8 @@ public final class GameCodecs {
             BUDGET.optionalFieldOf("budget", Budget.START).forGetter(City::budget),
             Codec.intRange(0, 100).optionalFieldOf("jam", 0).forGetter(City::jam),
             BUS_LINES.optionalFieldOf("bus_lines", List.of()).forGetter(City::lines),
-            FILL.optionalFieldOf("fill", Map.of()).forGetter(City::fill)
+            FILL.optionalFieldOf("fill", Map.of()).forGetter(City::fill),
+            Codec.intRange(0, City.EDUCATED).optionalFieldOf("studies", 0).forGetter(City::studies)
     ).apply(i, City::new));
 
     private GameCodecs() {

@@ -1,6 +1,7 @@
 package io.github.kikomola.citycraft.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -182,8 +183,26 @@ public final class Coverage {
         return needed.contains(service) && service.isFor(building) && !serves(service, building.key());
     }
 
+    /** La parte de los que necesitan un servicio que lo tiene, de 0 a 1. */
+    private double share(Service service) {
+        Reach reach = reaches.get(service);
+        return reach.asked == 0 ? 1 : (double) reach.given / reach.asked;
+    }
+
+    /** La parte de los estudios que puede hacer la gente cerca de casa, de 0 a 1. */
+    double schooling() {
+        return Arrays.stream(Service.values()).filter(service -> service.group == Service.Group.EDUCATION)
+                .mapToDouble(service -> reaches.get(service).asked == 0 ? 0 : share(service)).average().orElse(0);
+    }
+
+    /** Si un servicio cuenta ya: porque se echa en falta o porque alguien lo da. */
+    public boolean matters(Service service) {
+        return needed.contains(service) || given(service) > 0;
+    }
+
     /** Lo que falta de todos los servicios, de 0 a 1. En un pueblo, nada. */
     double lack() {
-        return needed.stream().map(reaches::get).mapToDouble(reach -> reach.asked == 0 ? 0 : 1 - (double) reach.given / reach.asked).average().orElse(0);
+        int all = needed.stream().mapToInt(service -> service.lack).sum();
+        return all == 0 ? 0 : 1 - needed.stream().mapToDouble(service -> service.lack * share(service)).sum() / all;
     }
 }
