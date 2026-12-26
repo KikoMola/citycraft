@@ -180,20 +180,23 @@ final class FarLand implements AutoCloseable {
             }
             case APARTMENTS -> {
                 part(out, building, 0, 0, 16, 16, 0, 0.1F, 0x6C9A48);
-                part(out, building, 1, 2, 14, 11, 0, 25, 0xC8C9C6);
+                part(out, building, 1, 2, 14, 11, 0, 13 + 12 * building.grade(), 0xC8C9C6);
             }
             case SHOP -> {
                 part(out, building, 0, 1, 8, 2, 0, 4, 0xC46A5C);
                 part(out, building, 0, 2, 8, 10, 0, 9, 0x96614F);
+                if (building.grade() > 1) {
+                    part(out, building, 1, 5, 6, 6, 9, 6 + 4 * building.grade(), 0xB9A08C);
+                }
             }
             case STORE -> {
                 part(out, building, 0, 1, 16, 14, 0, 8, 0xE4E0D8);
-                part(out, building, 2, 3, 12, 10, 8, 36, 0x5F86B8);
+                part(out, building, 2, 3, 12, 10, 8, 24 + 12 * building.grade(), 0x5F86B8);
             }
             case FACTORY -> {
                 part(out, building, 0, 0, 24, 16, 0, 0.1F, 0x4A4E52);
                 part(out, building, 1, 4, 16, 11, 0, 9, 0xA0A09A);
-                part(out, building, 18, 12, 3, 3, 0, 17, 0x96614F);
+                part(out, building, 18, 12, 3, 3, 0, building.grade() == 3 ? 13 : 17, building.grade() == 3 ? 0xE4E0D8 : 0x96614F);
                 part(out, building, 18, 3, 5, 6, 0, 3, 0x4B5F8E);
             }
             case LANDFILL -> {

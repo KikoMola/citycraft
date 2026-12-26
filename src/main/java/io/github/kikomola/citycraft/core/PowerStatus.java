@@ -49,7 +49,7 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
         }
         for (Building building : utilities.buildings()) {
             if (building.kind().load > 0 && !building.abandoned()) {
-                needs.put(building.key(), building.kind().load);
+                needs.put(building.key(), building.load());
             }
         }
         Set<Integer> covered = new HashSet<>();

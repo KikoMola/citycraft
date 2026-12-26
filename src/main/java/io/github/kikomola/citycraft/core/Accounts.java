@@ -37,14 +37,14 @@ public record Accounts(long homes, long shops, long industry, long power, long w
             } else if (kind.zone == null) {
                 water += kind.upkeep;
             } else if (!building.abandoned() && kind.zone.group == Zone.Group.SHOPS) {
-                shopJobs += kind.room;
-                shopsTaxed += (long) kind.room * land.taxed(building);
+                shopJobs += building.room();
+                shopsTaxed += (long) building.room() * land.taxed(building);
             } else if (!building.abandoned() && kind.zone.group == Zone.Group.INDUSTRY) {
-                industryJobs += kind.room;
-                industryTaxed += (long) kind.room * land.taxed(building);
+                industryJobs += building.room();
+                industryTaxed += (long) building.room() * land.taxed(building);
             } else if (!building.abandoned()) {
-                rooms += kind.room;
-                homesTaxed += (long) kind.room * land.taxed(building);
+                rooms += building.room();
+                homesTaxed += (long) building.room() * land.taxed(building);
             }
         }
         // Un empleo sin nadie que lo ocupe no da nada.

@@ -62,7 +62,7 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
                 }
                 default -> {
                     if (building.kind().water > 0 && !building.abandoned()) {
-                        needs.put(building.key(), building.kind().water);
+                        needs.put(building.key(), building.water());
                     }
                 }
             }

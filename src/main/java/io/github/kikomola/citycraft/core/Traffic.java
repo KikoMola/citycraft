@@ -153,7 +153,7 @@ public final class Traffic {
             Zone zone = building.kind().zone;
             if (zone != null && !building.abandoned()) {
                 (zone.group == Zone.Group.HOMES ? homes : jobs).add(building);
-                housing += zone.group == Zone.Group.HOMES ? building.kind().room : 0;
+                housing += zone.group == Zone.Group.HOMES ? building.room() : 0;
             }
         }
         homes.sort(Comparator.comparingInt(Building::key));
@@ -181,7 +181,7 @@ public final class Traffic {
                 continue;
             }
             // En centesimas de viaje, para no perder los de las casas pequenas.
-            long people = (long) city.population() * home.kind().room * TRIPS / housing;
+            long people = (long) city.population() * home.room() * TRIPS / housing;
             long abroad = outside == null ? 0 : trees.isEmpty() ? people : people * ABROAD / 100;
             total += abroad == 0 ? 0 : graph.travel(outside, door, abroad, load);
             for (int i = 0; i < CHOICES && !trees.isEmpty(); i++) {
@@ -194,7 +194,7 @@ public final class Traffic {
         for (Building job : jobs) {
             Road door = graph.access(job);
             if (job.kind().zone == Zone.INDUSTRY && door != null && outside != null) {
-                total += graph.travel(outside, door, (long) job.kind().room * FREIGHT, load);
+                total += graph.travel(outside, door, (long) job.room() * FREIGHT, load);
             }
         }
         Map<Integer, Integer> loads = new HashMap<>();

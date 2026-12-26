@@ -22,6 +22,7 @@ import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Life;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.MapKind;
@@ -63,7 +64,8 @@ public final class GameCodecs {
             Codec.INT.fieldOf("z").forGetter(Building::z),
             Codec.INT.fieldOf("level").forGetter(Building::level),
             Codec.intRange(0, 3).optionalFieldOf("facing", 0).forGetter(Building::facing),
-            Codec.BOOL.optionalFieldOf("abandoned", false).forGetter(Building::abandoned)
+            Codec.BOOL.optionalFieldOf("abandoned", false).forGetter(Building::abandoned),
+            Codec.intRange(1, Grade.MOST).optionalFieldOf("grade", 1).forGetter(Building::grade)
     ).apply(i, Building::new));
     /** Cada cable o tramo de tuberia son dos numeros seguidos. */
     private static final Codec<Collection<Span>> SPANS = NUMBERS.xmap(

@@ -12,10 +12,14 @@ import io.github.kikomola.citycraft.world.CityBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.lighting.LightEngine;
 
 /**
@@ -62,6 +66,12 @@ final class CityWorks {
             return;
         }
         List<BlockPos> lit = new ArrayList<>();
+        // El servidor manda la luz hasta una seccion por encima del terreno, que es lo unico que conoce.
+        int known = level.getMinSection();
+        for (int i = 0; i < chunk.getSectionsCount(); i++) {
+            known = chunk.getSection(i).hasOnlyAir() ? known : chunk.getSectionYFromSectionIndex(i) + 1;
+        }
+        int unknown = known + 1;
         CityBuilder.build(city.landscape(), chunk, (pos, state) -> {
             BlockState old = chunk.getBlockState(pos);
             chunk.setBlockState(pos, state, false);
@@ -70,6 +80,13 @@ final class CityWorks {
             }
         });
         // La luz del terreno virgen llega detras, en la misma cola: la de las obras se calcula despues de ella.
-        level.queueLightUpdate(() -> level.queueLightUpdate(() -> lit.forEach(level.getChunkSource().getLightEngine()::checkBlock)));
+        level.queueLightUpdate(() -> level.queueLightUpdate(() -> {
+            LevelLightEngine engine = level.getChunkSource().getLightEngine();
+            // Mas arriba solo hay cielo y lo que hayan subido las torres, que sin esto saldrian negras.
+            for (int y = unknown; y < engine.getMaxLightSection(); y++) {
+                engine.queueSectionData(LightLayer.SKY, SectionPos.of(chunk.getPos(), y), new DataLayer(15));
+            }
+            lit.forEach(engine::checkBlock);
+        }));
     }
 }

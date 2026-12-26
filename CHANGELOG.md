@@ -66,4 +66,7 @@
 - Estaciones de tranvía, finales e intermedias. La línea se crea sola al unir dos finales por la vía, y se ponen tantos
   tranvías como quepan sin encontrarse de frente en la vía única. Lleva a más gente que el autobús.
 - El autobús y el tranvía comparten el botón «Transporte».
+- Tres niveles de edificios. Las casas y las tiendas suben con el valor del suelo y los estudios, y las fábricas, con los
+  estudios. En cada nivel cabe más gente, y las fábricas ensucian menos. Hace falta que sobren luz y agua. Al dejar el
+  ratón sobre un edificio se ve su nivel y lo que le falta para el siguiente.
 - Logo del mod.

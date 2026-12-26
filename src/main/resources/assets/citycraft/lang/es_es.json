@@ -338,5 +338,9 @@
   "citycraft.road.street_tram_side.desc": "Vía única a la derecha y aparcamiento a la izquierda",
   "citycraft.road.extra.tram": "Con vía de tranvía en medio",
   "citycraft.road.extra.tram_side": "Con vía a un lado y aparcamiento al otro",
-  "citycraft.budget.transport": "Transporte"
+  "citycraft.budget.transport": "Transporte",
+  "citycraft.building.grade": "Nivel %s de %s",
+  "citycraft.building.needs_value": "Para el nivel %s: suelo de %s o más",
+  "citycraft.building.needs_studies": "Para el nivel %s: %s %% con estudios",
+  "citycraft.building.needs_supply": "Para el nivel %s: que sobren luz y agua"
 }

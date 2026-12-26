@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.core;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,7 +81,7 @@ public final class Simulation {
 
     private City day(City city) {
         look(city);
-        City next = books(grow(learn(collect(live(city)))));
+        City next = books(grade(grow(learn(collect(live(city))))));
         return Calendar.days(city.step()) % TRAFFIC_DAYS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
     }
 
@@ -112,8 +113,8 @@ public final class Simulation {
     }
 
     /** Los vecinos que admiten una vivienda: con impuestos muy altos se va parte de la gente. */
-    private static int capacity(City city, BuildingKind kind) {
-        return kind.room * Math.min(100, 100 - (city.budget().homes() - HIGH_TAX) * 10) / 100;
+    private static int capacity(City city, Building building) {
+        return building.room() * Math.min(100, 100 - (city.budget().homes() - HIGH_TAX) * 10) / 100;
     }
 
     /** Los vecinos entran y salen, y lo que lleva mucho tiempo sin algo se abandona. */
@@ -134,8 +135,8 @@ public final class Simulation {
             int trouble = well ? Math.max(0, now.trouble() - 2) : now.trouble() + 1;
             int people = now.people();
             if (building.kind().zone.group == Zone.Group.HOMES) {
-                int step = Math.max(1, building.kind().room / 10);
-                int most = capacity(city, building.kind());
+                int step = Math.max(1, building.room() / 10);
+                int most = capacity(city, building);
                 people = trouble > Life.PATIENCE ? Math.max(0, people - step) : people > most ? Math.max(most, people - step) : well ? Math.min(most, people + step) : people;
             }
             if (building.abandoned() && trouble > Life.COLLAPSE) {
@@ -184,6 +185,60 @@ public final class Simulation {
             }
         }
         return built.isEmpty() ? city : city.with(now, city.life(), city.population());
+    }
+
+    /** Los kilovatios que quedan sin usar, sin contar a quien no le llega la corriente por falta de red. */
+    public static int sparePower(Utilities utilities, PowerStatus power) {
+        return power.supply() - power.served().stream().mapToInt(place -> {
+            Building building = utilities.building(place);
+            return building == null ? PowerStatus.STREET : building.load();
+        }).sum();
+    }
+
+    /** Lo mismo con el agua, en metros cubicos al dia: lo que se puede sacar y tragar de mas. */
+    public static int spareWater(Utilities utilities, WaterStatus water) {
+        return Math.min(water.supply(), water.drained()) - water.served().stream().mapToInt(place -> {
+            Building building = utilities.building(place);
+            return building == null ? WaterStatus.STREET : building.water();
+        }).sum();
+    }
+
+    /** De cada mil edificios que pueden cambiar de nivel, los que lo hacen cada dia. */
+    private static final int CHANGE = 25;
+
+    /**
+     * Sube de nivel lo que esta en buen sitio, y baja lo que ha dejado de estarlo. Las casas suben si alguien quiere venir, y
+     * las tiendas y las fabricas, si hay gente para sus empleos: son ellas las que tiran de la ciudad. Hace falta que sobren luz
+     * y agua, que una ciudad no se puede quedar a oscuras por ir bien.
+     */
+    private City grade(City city) {
+        Land ground = land(city);
+        Demand demand = Demand.of(city, coverage);
+        int jobs = demand.jobs();
+        int mostJobs = Demand.workers(city.population()) * 5 / 4;
+        int sparePower = sparePower(city.utilities(), power);
+        int spareWater = spareWater(city.utilities(), water);
+        List<Building> changed = new ArrayList<>();
+        for (Building building : city.utilities().buildings().stream().sorted(Comparator.comparingInt(Building::key)).toList()) {
+            if (building.kind().zone == null || building.abandoned() || Math.floorMod(Noise.hash(city.step(), building.key(), 53), 1_000) >= CHANGE) {
+                continue;
+            }
+            double value = ground.value(building);
+            Life life = city.life().getOrDefault(building.key(), Life.NEW);
+            boolean home = building.kind().zone.group == Zone.Group.HOMES;
+            Building better = building.graded(Math.min(Grade.MOST, building.grade() + 1));
+            if (Grade.falls(building, value, city.studies())) {
+                changed.add(building.graded(building.grade() - 1));
+            } else if (Grade.rises(building, value, city.studies()) && life.trouble() == 0
+                    && (home ? demand.homes() > 0 && life.people() >= capacity(city, building) : jobs + better.room() - building.room() <= mostJobs) && power.served().contains(building.key()) && water.served().contains(building.key())
+                    && better.load() - building.load() <= sparePower && better.water() - building.water() <= spareWater) {
+                sparePower -= better.load() - building.load();
+                spareWater -= better.water() - building.water();
+                jobs += home ? 0 : better.room() - building.room();
+                changed.add(better);
+            }
+        }
+        return changed.isEmpty() ? city : city.with(city.utilities().replace(changed, List.of()), city.life(), city.population());
     }
 
     /** Con agua y luz en la calle, y un poste que alcance el solar. */
