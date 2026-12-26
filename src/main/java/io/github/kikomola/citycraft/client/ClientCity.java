@@ -6,6 +6,7 @@ import java.util.Set;
 
 import javax.annotation.Nullable;
 
+import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Landscape;
@@ -32,9 +33,9 @@ public final class ClientCity {
     private final CityCamera camera;
     private final FarLand farLand;
     private final RoadMarks marks;
-    private final PowerScenery power;
+    private final UtilityScenery scenery;
     private final CityWorks works;
-    private final PowerTool powerTool;
+    private final UtilityTool utilityTool;
     private final RoadTool roadTool;
     private City city;
     private Landscape landscape;
@@ -59,9 +60,9 @@ public final class ClientCity {
         }
         farLand = new FarLand(this);
         marks = new RoadMarks(this);
-        power = new PowerScenery(this);
+        scenery = new UtilityScenery(this);
         works = new CityWorks(this);
-        powerTool = new PowerTool(this);
+        utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
         // Los chunks que ya hubieran llegado estan sin vestir.
         city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
@@ -86,7 +87,8 @@ public final class ClientCity {
         } else if (message instanceof Payloads.UtilityChange change && current != null) {
             Utilities before = current.city.utilities();
             Utilities now = change.utilities();
-            current.change(current.city.roads(), now, now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size());
+            current.change(current.city.roads(), now, now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
+                    || now.pipes().size() < before.pipes().size());
         }
     }
 
@@ -94,7 +96,7 @@ public final class ClientCity {
         if (current != null) {
             current.farLand.close();
             current.marks.close();
-            current.power.close();
+            current.scenery.close();
             current = null;
         }
     }
@@ -116,10 +118,17 @@ public final class ClientCity {
         for (int cell : different(before.power().served(), landscape.power().served())) {
             roads.at(cell).forEach(road -> regions.addAll(Landscape.regions(road)));
         }
+        // Las fuentes que se llenan o se secan.
+        for (int place : different(before.water().served(), landscape.water().served())) {
+            Building building = utilities.building(place);
+            if (building != null) {
+                regions.addAll(Landscape.regions(building));
+            }
+        }
         works.rebuild(regions);
         farLand.rebuild(regions);
         marks.rebuild(regions);
-        power.rebuild(regions);
+        scenery.rebuild(regions);
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
                 demolished ? SoundEvents.DEEPSLATE_TILES_BREAK : SoundEvents.DEEPSLATE_TILES_PLACE, 0.8F, 0.6F));
     }
@@ -159,12 +168,12 @@ public final class ClientCity {
         return marks;
     }
 
-    PowerScenery power() {
-        return power;
+    UtilityScenery scenery() {
+        return scenery;
     }
 
-    public PowerTool powerTool() {
-        return powerTool;
+    public UtilityTool utilityTool() {
+        return utilityTool;
     }
 
     CityWorks works() {
@@ -202,14 +211,14 @@ public final class ClientCity {
     /** Coge una herramienta, o la suelta si ya se tenia. */
     public void toggleTool(Tool wanted) {
         roadTool.cancel();
-        powerTool.cancel();
+        utilityTool.cancel();
         tool = tool == wanted ? null : wanted;
         showHelp &= tool == null; // se pisaria con el panel de la herramienta
     }
 
     public void dropTool() {
         roadTool.cancel();
-        powerTool.cancel();
+        utilityTool.cancel();
         tool = null;
     }
 

@@ -100,6 +100,10 @@ public final class GameEvents {
         change(context, game -> game.wire(message.from(), message.to()));
     }
 
+    public static void handlePipe(Payloads.Pipe message, IPayloadContext context) {
+        change(context, game -> game.pipe(message.from(), message.to()));
+    }
+
     public static void handleClear(Payloads.Clear message, IPayloadContext context) {
         change(context, game -> game.clear(message.cell()));
     }

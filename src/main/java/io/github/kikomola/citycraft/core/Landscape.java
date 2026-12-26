@@ -52,6 +52,7 @@ public final class Landscape {
     private final RoadNetwork network;
     private final Utilities utilities;
     private final PowerStatus power;
+    private final WaterStatus water;
     private final Map<Long, List<Road>> regions = new HashMap<>();
     private final Map<Long, List<Building>> lots = new HashMap<>();
     private final Map<Long, List<Integer>> pylons = new HashMap<>();
@@ -70,6 +71,7 @@ public final class Landscape {
         this.network = network;
         this.utilities = utilities;
         this.power = PowerStatus.of(network, utilities);
+        this.water = WaterStatus.of(network, utilities, power);
         for (Building building : utilities.buildings()) {
             regions(building).forEach(region -> lots.computeIfAbsent(region, key -> new ArrayList<>()).add(building));
         }
@@ -97,6 +99,10 @@ public final class Landscape {
 
     public PowerStatus power() {
         return power;
+    }
+
+    public WaterStatus water() {
+        return water;
     }
 
     private static long region(int x, int z) {

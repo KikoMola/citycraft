@@ -10,7 +10,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
     private static final int UNEVEN = 8;
 
     public enum Problem {
-        OUTSIDE, OCCUPIED, WATER, UNEVEN, NO_ROAD, MONEY;
+        OUTSIDE, OCCUPIED, WATER, UNEVEN, NO_ROAD, NO_SHORE, MONEY;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -42,10 +42,28 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         for (Road other : city.roads().roads()) {
             double gap = gap(building, other) - other.type().half;
             occupied |= gap < -0.5;
-            road |= gap < 2 && other.type().buildable;
+            road |= other.type().buildable && faces(building, other);
         }
         return new BuildingDraft(building, occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > UNEVEN ? Problem.UNEVEN
-                : kind.needsRoad && !road ? Problem.NO_ROAD : kind.cost > city.money() ? Problem.MONEY : null);
+                : kind.site == BuildingKind.Site.STREET && !road ? Problem.NO_ROAD
+                : kind.site == BuildingKind.Site.SHORE && !onShore(terrain, building) ? Problem.NO_SHORE : kind.cost > city.money() ? Problem.MONEY : null);
+    }
+
+    /** Si alguna de las celdas de alrededor es de agua. */
+    private static boolean onShore(Terrain terrain, Building building) {
+        for (int x = building.x() - 1; x <= building.x() + building.kind().width; x++) {
+            for (int z = building.z() - 1; z <= building.z() + building.kind().depth; z++) {
+                if (terrain.isWater((int) Grid.center(x), (int) Grid.center(z))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Si un solar da a una calle. */
+    static boolean faces(Building building, Road road) {
+        return gap(building, road) - road.type().half < 2;
     }
 
     /** Lo que dista el eje de un tramo de un solar. */

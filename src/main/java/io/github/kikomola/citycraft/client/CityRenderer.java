@@ -61,7 +61,7 @@ final class CityRenderer {
     private static final int GRID_REACH = 7;
 
     static void tool(ClientCity city, Vec3 eye) {
-        if (city.tool() == null || city.tool() == Tool.WATER) {
+        if (city.tool() == null) {
             return;
         }
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
@@ -77,8 +77,8 @@ final class CityRenderer {
                 int color = road.type().buildable ? 0xA0000000 | BAD : 0x60808080;
                 ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
             }
-        } else if (city.tool() == Tool.POWER) {
-            power(ribbon, city);
+        } else if (city.tool() == Tool.POWER || city.tool() == Tool.WATER) {
+            utility(ribbon, city);
         } else if (tool.hover() >= 0) {
             grid(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()));
             RoadDraft draft = tool.draft();
@@ -114,8 +114,8 @@ final class CityRenderer {
         ribbon.line(x + Grid.CELL, z, x + Grid.CELL, z + Grid.CELL, 0.3, color);
     }
 
-    private static void power(Ribbon ribbon, ClientCity city) {
-        PowerTool tool = city.powerTool();
+    private static void utility(Ribbon ribbon, ClientCity city) {
+        UtilityTool tool = city.utilityTool();
         if (tool.hover() < 0) {
             return;
         }
@@ -123,9 +123,18 @@ final class CityRenderer {
         BuildingDraft site = tool.building();
         if (site != null) {
             int color = site.problem() == null ? GOOD : BAD;
-            reach(ribbon, site.building().x(), site.building().z(), site.building().kind().width, site.building().kind().depth);
+            if (city.tool() == Tool.POWER) {
+                reach(ribbon, site.building().x(), site.building().z(), site.building().kind().width, site.building().kind().depth);
+            }
             ribbon.lot(site.building(), 0xA0000000 | color);
-        } else if (tool.mode().building == null) {
+        } else if (tool.pipe() != null) {
+            int color = 0xF0000000 | (tool.pipe().problem() == null ? GOOD : BAD);
+            for (int i = 0; i + 1 < tool.pipe().path().size(); i++) {
+                int from = tool.pipe().path().get(i);
+                int to = tool.pipe().path().get(i + 1);
+                ribbon.line(Grid.center(Road.nodeX(from)), Grid.center(Road.nodeZ(from)), Grid.center(Road.nodeX(to)), Grid.center(Road.nodeZ(to)), 0.9, color);
+            }
+        } else if (tool.mode() == UtilityTool.Mode.LINE) {
             reach(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), 1, 1);
             LineDraft line = tool.line();
             if (line != null) {

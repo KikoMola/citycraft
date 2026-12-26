@@ -111,6 +111,10 @@ public final class CityGame extends SavedData {
         return change(city.wire(terrain, from, to));
     }
 
+    boolean pipe(int from, int to) {
+        return change(city.pipe(from, to));
+    }
+
     boolean clear(int cell) {
         return change(city.clear(cell));
     }

@@ -150,7 +150,21 @@ public final class Payloads {
         }
     }
 
-    /** Cliente a servidor: quitar el edificio o el poste de una celda. */
+    /** Cliente a servidor: enterrar una tuberia entre dos celdas. */
+    public record Pipe(int from, int to) implements CustomPacketPayload {
+        public static final Type<Pipe> TYPE = new Type<>(CityCraft.id("pipe"));
+        public static final StreamCodec<ByteBuf, Pipe> CODEC = StreamCodec.composite(
+                ByteBufCodecs.INT, Pipe::from,
+                ByteBufCodecs.INT, Pipe::to,
+                Pipe::new);
+
+        @Override
+        public Type<Pipe> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: quitar el edificio, el poste o las tuberias de una celda. */
     public record Clear(int cell) implements CustomPacketPayload {
         public static final Type<Clear> TYPE = new Type<>(CityCraft.id("clear"));
         public static final StreamCodec<ByteBuf, Clear> CODEC = ByteBufCodecs.INT.map(Clear::new, Clear::cell);

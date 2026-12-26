@@ -132,7 +132,7 @@ class PowerTest {
                 int x = 20 + random.nextInt(40);
                 int z = 20 + random.nextInt(40);
                 city = switch (random.nextInt(4)) {
-                    case 0 -> city.place(terrain, BuildingKind.values()[random.nextInt(2)], x, z);
+                    case 0 -> city.place(terrain, BuildingKind.values()[random.nextInt(BuildingKind.values().length)], x, z);
                     case 1 -> city.wire(terrain, Road.node(x, z), Road.node(x + random.nextInt(20) - 10, z + random.nextInt(20) - 10));
                     default -> city.build(terrain, new RoadOrder(random.nextBoolean() ? RoadType.STREET : RoadType.AVENUE, x, z, x + random.nextInt(15) - 7, z + random.nextInt(15) - 7, true));
                 };
@@ -150,7 +150,7 @@ class PowerTest {
                 assertNull(city.utilities().at(node));
                 assertFalse(terrain.isWater((int) Grid.center(Road.nodeX(node)), (int) Grid.center(Road.nodeZ(node))));
             }
-            assertEquals(city.utilities(), new Utilities(city.utilities().buildings(), city.utilities().spans()));
+            assertEquals(city.utilities(), new Utilities(city.utilities().buildings(), city.utilities().spans(), city.utilities().pipes()));
         }
     }
 }

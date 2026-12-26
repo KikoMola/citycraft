@@ -1,6 +1,9 @@
 package io.github.kikomola.citycraft.client;
 
 import java.util.Collection;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Set;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -24,8 +27,8 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
 
-/** Lo electrico que no son bloques: los cables, las aspas, el humo y la capa que ensena a donde llega la corriente. */
-final class PowerScenery implements AutoCloseable {
+/** Lo que no son bloques: los cables, las aspas, el humo, los chorros y las capas que ensenan a donde llegan la corriente y el agua. */
+final class UtilityScenery implements AutoCloseable {
     private static final int WIRE = 0xFF1B1E22;
     private static final double WIRE_WIDTH = 0.09;
     /** Lo que cuelga un cable, por bloque de largo. */
@@ -38,27 +41,30 @@ final class PowerScenery implements AutoCloseable {
     private static final int COVERED = 0x40FFD75E;
     private static final int SERVED = 0xA0FFC928;
     private static final int DARK = 0xB0E2452F;
+    private static final int WET = 0xA03FA9F5;
+    private static final int PIPE = 0xFF2C7FD0;
+    /** Medio ancho de una tuberia en la capa, y en cuantos trozos se parte para seguir el terreno. */
+    private static final double PIPE_WIDTH = 0.7;
+    private static final int PIPE_PARTS = 4;
 
     private final ClientCity city;
     private final TiledMesh wires;
-    /** La capa de cobertura. Se rehace al ir a verla, no con cada obra. */
-    private TiledMesh layer;
+    /** La capa de cada herramienta. Se rehacen al ir a verlas, no con cada obra. */
+    private final Map<Tool, TiledMesh> layers = new EnumMap<>(Tool.class);
 
-    PowerScenery(ClientCity city) {
+    UtilityScenery(ClientCity city) {
         this.city = city;
         this.wires = new TiledMesh(this::wires);
     }
 
     void rebuild(Collection<Long> regions) {
         wires.rebuild(regions);
-        closeLayer();
+        closeLayers();
     }
 
-    private void closeLayer() {
-        if (layer != null) {
-            layer.close();
-            layer = null;
-        }
+    private void closeLayers() {
+        layers.values().forEach(TiledMesh::close);
+        layers.clear();
     }
 
     // --- Cables ---
@@ -113,7 +119,7 @@ final class PowerScenery implements AutoCloseable {
         }
     }
 
-    // --- Aspas y humo ---
+    // --- Aspas, humo y chorros ---
 
     void draw(Vec3 eye, Matrix4f modelView, Matrix4f projection) {
         RenderSystem.enableDepthTest();
@@ -149,7 +155,7 @@ final class PowerScenery implements AutoCloseable {
         quad(out, rootA, rootB, tipB, tipA, BLADE_SHADE);
     }
 
-    /** El humo de las chimeneas y el vapor de la torre. */
+    /** El humo de las chimeneas, el vapor de la torre y el agua de las fuentes. */
     void tick(ClientLevel level) {
         for (Building building : city.city().utilities().buildings()) {
             if (building.kind() == BuildingKind.COAL && level.random.nextInt(4) == 0) {
@@ -162,15 +168,21 @@ final class PowerScenery implements AutoCloseable {
                 level.addAlwaysVisibleParticle(ParticleTypes.CLOUD, true, x + 25 + level.random.nextGaussian() * 2, y + 16.5, z + 8 + level.random.nextGaussian() * 2,
                         0.01, 0.12, 0);
             }
+            if (building.kind() == BuildingKind.FOUNTAIN && city.landscape().water().served().contains(building.key())) {
+                for (int i = 0; i < 6; i++) {
+                    level.addAlwaysVisibleParticle(ParticleTypes.SPLASH, true, building.centerX() + level.random.nextGaussian() * 0.4,
+                            building.level() + 1.2 + WorksPainter.JET, building.centerZ() + level.random.nextGaussian() * 0.4,
+                            level.random.nextGaussian() * 0.12, 0.3, level.random.nextGaussian() * 0.12);
+                }
+            }
         }
     }
 
     // --- Capa ---
 
-    void drawLayer(Vec3 eye, Matrix4f modelView, Matrix4f projection) {
-        if (layer == null) {
-            layer = new TiledMesh(this::cells);
-        }
+    /** @param tool la electricidad o el agua */
+    void drawLayer(Tool tool, Vec3 eye, Matrix4f modelView, Matrix4f projection) {
+        TiledMesh layer = layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> cells(out, tile, key)));
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
@@ -182,9 +194,10 @@ final class PowerScenery implements AutoCloseable {
         RenderSystem.depthMask(true);
     }
 
-    private void cells(BufferBuilder out, int tile) {
+    private void cells(BufferBuilder out, int tile, Tool tool) {
         Landscape landscape = city.landscape();
         PowerStatus power = landscape.power();
+        Set<Integer> served = tool == Tool.POWER ? power.served() : landscape.water().served();
         if (tile == TiledMesh.OUTER) {
             return;
         }
@@ -193,12 +206,48 @@ final class PowerScenery implements AutoCloseable {
                 int x = TiledMesh.tileX(tile) / Grid.CELL + dx;
                 int z = TiledMesh.tileZ(tile) / Grid.CELL + dz;
                 int cell = Road.node(x, z);
-                boolean consumes = landscape.network().at(cell).stream().anyMatch(road -> road.type().buildable);
-                int color = consumes ? power.served().contains(cell) ? SERVED : DARK : power.covered().contains(cell) ? COVERED : 0;
+                Building building = landscape.utilities().at(cell);
+                boolean consumes = building != null ? consumes(building, tool) : landscape.network().at(cell).stream().anyMatch(road -> road.type().buildable);
+                int color = !consumes ? tool == Tool.POWER && power.covered().contains(cell) ? COVERED : 0
+                        : !served(landscape, building, cell, served, tool) ? DARK : tool == Tool.POWER ? SERVED : WET;
                 if (color != 0) {
                     cell(out, landscape, x, z, color);
                 }
             }
+        }
+        if (tool == Tool.WATER) {
+            for (Span pipe : landscape.utilities().pipes()) {
+                if (TiledMesh.tileAt(Grid.center(Road.nodeX(pipe.from())), Grid.center(Road.nodeZ(pipe.from()))) == tile) {
+                    pipe(out, landscape, pipe);
+                }
+            }
+        }
+    }
+
+    /** Si un edificio necesita la corriente, o tiene que ver con el agua. */
+    private static boolean consumes(Building building, Tool tool) {
+        return tool == Tool.POWER ? building.kind().load > 0 : building.power() == 0;
+    }
+
+    private static boolean served(Landscape landscape, Building building, int cell, Set<Integer> served, Tool tool) {
+        if (building != null && tool == Tool.WATER && building.kind() != BuildingKind.FOUNTAIN) {
+            return landscape.power().served().contains(building.key()); // una bomba o un desague: si estan en marcha
+        }
+        return served.contains(building == null ? cell : building.key());
+    }
+
+    private static void pipe(VertexConsumer out, Landscape landscape, Span pipe) {
+        double x0 = Grid.center(Road.nodeX(pipe.from()));
+        double z0 = Grid.center(Road.nodeZ(pipe.from()));
+        double dx = (Grid.center(Road.nodeX(pipe.to())) - x0) / PIPE_PARTS;
+        double dz = (Grid.center(Road.nodeZ(pipe.to())) - z0) / PIPE_PARTS;
+        double nx = -dz / Math.hypot(dx, dz) * PIPE_WIDTH;
+        double nz = dx / Math.hypot(dx, dz) * PIPE_WIDTH;
+        for (int i = 0; i < PIPE_PARTS; i++) {
+            double x = x0 + dx * i;
+            double z = z0 + dz * i;
+            double y = 0.3 + Math.max(landscape.standY(x, z), landscape.standY(x + dx, z + dz));
+            quad(out, new Vec3(x - nx, y, z - nz), new Vec3(x + nx, y, z + nz), new Vec3(x + dx + nx, y, z + dz + nz), new Vec3(x + dx - nx, y, z + dz - nz), PIPE);
         }
     }
 
@@ -217,6 +266,6 @@ final class PowerScenery implements AutoCloseable {
     @Override
     public void close() {
         wires.close();
-        closeLayer();
+        closeLayers();
     }
 }

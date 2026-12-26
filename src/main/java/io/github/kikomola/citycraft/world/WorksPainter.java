@@ -14,6 +14,8 @@ public final class WorksPainter {
     public static final int HUB = 23;
     public static final int CHIMNEY = 24;
     public static final int ARM = 9;
+    /** De donde sale el agua de una fuente. */
+    public static final int JET = 4;
 
     private final Landscape landscape;
 
@@ -28,6 +30,9 @@ public final class WorksPainter {
         switch (building.kind()) {
             case WIND -> wind(canvas, x, y, z);
             case COAL -> coal(canvas, x, y, z);
+            case PUMP -> pump(canvas, x, y, z);
+            case DRAIN -> drain(canvas, x, y, z);
+            case FOUNTAIN -> fountain(canvas, x, y, z, landscape.water().served().contains(building.key()));
         }
     }
 
@@ -79,6 +84,69 @@ public final class WorksPainter {
                 canvas.set(x + dx, y + height, z + dz, (skylight ? Blocks.LIGHT_BLUE_STAINED_GLASS : wall ? Blocks.SMOOTH_STONE_SLAB : Blocks.GRAY_CONCRETE).defaultBlockState());
             }
         }
+    }
+
+    /** Caseta de bombas y dos depositos altos. Mide 16 por 16, como las dos siguientes. */
+    private static void pump(Canvas canvas, int x, int y, int z) {
+        box(canvas, x + 1, y - 1, z + 1, x + 14, y - 1, z + 14, Blocks.LIGHT_GRAY_CONCRETE);
+        hall(canvas, x + 1, y, z + 2, 7, 12, 5, Blocks.WHITE_TERRACOTTA);
+        for (int cz : new int[] {4, 11}) {
+            for (int dy = 0; dy < 8; dy++) {
+                disc(canvas, x + 11, y + dy, z + cz, 3.2, dy == 3 || dy == 7 ? Blocks.WHITE_CONCRETE : Blocks.LIGHT_BLUE_CONCRETE);
+            }
+        }
+    }
+
+    /** Dos balsas redondas, donde se posa lo que trae el agua, y una caseta. */
+    private static void drain(Canvas canvas, int x, int y, int z) {
+        box(canvas, x + 1, y - 1, z + 1, x + 14, y - 1, z + 14, Blocks.LIGHT_GRAY_CONCRETE);
+        hall(canvas, x + 1, y, z + 5, 5, 6, 4, Blocks.BROWN_TERRACOTTA);
+        for (int cz : new int[] {4, 11}) {
+            disc(canvas, x + 11, y - 1, z + cz, 3.4, Blocks.BROWN_CONCRETE);
+            disc(canvas, x + 11, y, z + cz, 3.4, Blocks.MUD);
+            ring(canvas, x + 11, y, z + cz, 4.2, 1.1, Blocks.STONE_BRICKS);
+            box(canvas, x + 8, y + 1, z + cz, x + 14, y + 1, z + cz, Blocks.IRON_BLOCK);
+        }
+    }
+
+    /** Una plaza con arboles en las esquinas y una fuente en medio, que sin agua se queda seca. */
+    private static void fountain(Canvas canvas, int x, int y, int z, boolean running) {
+        for (int dx = 0; dx < 16; dx++) {
+            for (int dz = 0; dz < 16; dz++) {
+                boolean cross = dx == 7 || dx == 8 || dz == 7 || dz == 8;
+                boolean edge = dx == 0 || dx == 15 || dz == 0 || dz == 15;
+                canvas.set(x + dx, y - 1, z + dz, (edge ? Blocks.SMOOTH_STONE : cross ? Blocks.POLISHED_ANDESITE : Blocks.POLISHED_DIORITE).defaultBlockState());
+            }
+        }
+        for (int dx = 0; dx < 10; dx++) {
+            for (int dz = 0; dz < 10; dz++) {
+                double distance = Math.hypot(dx - 4.5, dz - 4.5);
+                if (distance < 5) {
+                    canvas.set(x + 3 + dx, y, z + 3 + dz, (distance > 4 ? Blocks.STONE_BRICKS : running ? Blocks.WATER : Blocks.AIR).defaultBlockState());
+                    if (distance <= 4) {
+                        canvas.set(x + 3 + dx, y - 1, z + 3 + dz, (running ? Blocks.PRISMARINE_BRICKS : Blocks.CRACKED_STONE_BRICKS).defaultBlockState());
+                    }
+                }
+            }
+        }
+        box(canvas, x + 7, y, z + 7, x + 8, y + JET - 1, z + 8, Blocks.QUARTZ_BLOCK);
+        for (int cx : new int[] {1, 13}) {
+            for (int cz : new int[] {1, 13}) {
+                box(canvas, x + cx, y - 1, z + cz, x + cx + 1, y - 1, z + cz + 1, Blocks.GRASS_BLOCK);
+                box(canvas, x + cx, y, z + cz, x + cx, y + 2, z + cz, Blocks.OAK_LOG);
+                for (int dx = -1; dx <= 2; dx++) {
+                    for (int dz = -1; dz <= 2; dz++) {
+                        for (int dy = 3; dy <= 5; dy++) {
+                            canvas.leaf(x + cx + dx, y + dy, z + cz + dz, Blocks.OAK_LEAVES);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void disc(Canvas canvas, double centerX, int y, double centerZ, double radius, Block block) {
+        ring(canvas, centerX, y, centerZ, radius, radius + 1, block);
     }
 
     private static void box(Canvas canvas, int x0, int y0, int z0, int x1, int y1, int z1, Block block) {
