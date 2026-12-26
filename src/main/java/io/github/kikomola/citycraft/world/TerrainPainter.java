@@ -112,9 +112,19 @@ final class TerrainPainter {
             }
             return;
         }
-        boolean asphalt = column.paving() == Landscape.Paving.ASPHALT;
         // Pizarra pulida, y no hormigon, porque tiene losa: asi las cuestas son del mismo color.
-        Block full = asphalt ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_STONE;
+        Block full = switch (column.paving()) {
+            case ASPHALT -> Blocks.POLISHED_DEEPSLATE;
+            case BUS -> Blocks.RED_NETHER_BRICKS;
+            case PARKING -> Blocks.STONE;
+            default -> Blocks.SMOOTH_STONE;
+        };
+        Block slab = switch (column.paving()) {
+            case ASPHALT -> Blocks.POLISHED_DEEPSLATE_SLAB;
+            case BUS -> Blocks.RED_NETHER_BRICK_SLAB;
+            case PARKING -> Blocks.STONE_SLAB;
+            default -> Blocks.SMOOTH_STONE_SLAB;
+        };
         if (column.bridge()) {
             canvas.set(x, top - 1, z, Blocks.STONE_BRICKS.defaultBlockState());
             if (column.edge()) {
@@ -128,7 +138,7 @@ final class TerrainPainter {
                 }
             }
         }
-        canvas.set(x, top, z, half ? (asphalt ? Blocks.POLISHED_DEEPSLATE_SLAB : Blocks.SMOOTH_STONE_SLAB).defaultBlockState() : full.defaultBlockState());
+        canvas.set(x, top, z, half ? slab.defaultBlockState() : full.defaultBlockState());
     }
 
     /** Cuatro bloques en el centro de una celda si y otra no. */

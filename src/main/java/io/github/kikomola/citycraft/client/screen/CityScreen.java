@@ -98,6 +98,7 @@ public class CityScreen extends Screen {
     private UiButton menu;
     /** Donde empieza el dinero en la barra de abajo. */
     private int moneyX;
+    private final Map<RoadType.Extra, UiButton> extras = new EnumMap<>(RoadType.Extra.class);
     private UiButton straight;
     private UiButton corner;
     private UiButton help;
@@ -192,6 +193,21 @@ public class CityScreen extends Screen {
             x += ROAD + 3;
         }
         x += 6;
+        for (RoadType.Extra extra : RoadType.Extra.values()) {
+            String[] glyph = switch (extra) {
+                case NONE -> Ui.PLAIN;
+                case PARKING -> Ui.PARKING;
+                case BUS -> Ui.BUS;
+            };
+            UiButton button = UiButton.icon(x, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.extra." + extra.id()),
+                    (g, fx, fy, w, h, color) -> Ui.icon(g, glyph, fx + (w - glyph[0].length()) / 2, fy + (h - glyph.length) / 2,
+                            tool.type().with(extra) == null ? 0xFF6A7888 : extra == RoadType.Extra.PARKING ? 0xFF6CC8F5 : extra == RoadType.Extra.BUS ? 0xFFF08A6C : color),
+                    () -> tool.setExtra(extra));
+            button.setTooltip(Tooltip.create(button.getMessage()));
+            extras.put(extra, addRenderableWidget(button));
+            x += ROAD_HEIGHT + 3;
+        }
+        x += 6;
         straight = addRenderableWidget(UiButton.icon(x, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.straight"),
                 UiButton.glyph(Ui.STRAIGHT), () -> tool.setCorner(false)));
         corner = addRenderableWidget(UiButton.icon(x + ROAD_HEIGHT + 3, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.corner"),
@@ -247,7 +263,7 @@ public class CityScreen extends Screen {
     }
 
     private static int roadPanelWidth() {
-        return RoadTool.TYPES.size() * (ROAD + 3) + 6 + 2 * (ROAD_HEIGHT + 3) + 9;
+        return RoadTool.TYPES.size() * (ROAD + 3) + 6 + 3 * (ROAD_HEIGHT + 3) + 6 + 2 * (ROAD_HEIGHT + 3) + 9;
     }
 
     private int roadPanelX() {
@@ -323,7 +339,12 @@ public class CityScreen extends Screen {
         RoadTool road = city.roadTool();
         roads.forEach((type, button) -> {
             button.visible = city.tool() == Tool.ROADS;
-            button.setSelected(type == road.type());
+            button.setSelected(type == road.type().base);
+        });
+        extras.forEach((extra, button) -> {
+            button.visible = city.tool() == Tool.ROADS;
+            button.active = road.type().with(extra) != null;
+            button.setSelected(extra == road.type().extra);
         });
         straight.visible = corner.visible = city.tool() == Tool.ROADS;
         straight.setSelected(!road.corner());

@@ -17,7 +17,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Lo que se tiene entre manos al trazar o demoler carreteras. Se puede trazar arrastrando o con dos clics. */
 public final class RoadTool {
-    public static final List<RoadType> TYPES = Stream.of(RoadType.values()).filter(type -> type.buildable).toList();
+    public static final List<RoadType> TYPES = Stream.of(RoadType.values()).filter(type -> type.buildable && type.base == type).toList();
     private static final int NONE = -1;
 
     private final ClientCity city;
@@ -48,8 +48,14 @@ public final class RoadTool {
         return type;
     }
 
-    public void setType(RoadType type) {
-        this.type = type;
+    /** Elige la carretera, y conserva lo que llevaba al lado si la nueva tambien lo tiene. */
+    public void setType(RoadType base) {
+        RoadType same = base.with(type.extra);
+        type = same == null ? base : same;
+    }
+
+    public void setExtra(RoadType.Extra extra) {
+        type = type.with(extra) == null ? type : type.with(extra);
     }
 
     public boolean corner() {

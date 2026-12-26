@@ -48,7 +48,7 @@ Lo que ha decidido el dueño, en el orden en que se hace. Cada punto va en su ra
    abandonan si algo falta mucho tiempo. Tres barras de demanda, que se irán equilibrando.
 3. **Presupuesto.** Hecho. Impuesto por zona, gasto mensual y préstamo. Quedarse en negativo tiene que tener castigo, para que
    la gente gestione bien: perder la partida, pero solo cuando la ciudad haya avanzado.
-4. **Carreteras.** Con y sin aparcamiento a los lados, con carril bus, y rampas y pasos elevados para la autopista.
+4. **Carreteras.** Hechas las variantes. Con y sin aparcamiento a los lados, con carril bus, y rampas y pasos elevados para la autopista.
 5. **Tráfico y autobús.** El autobús va siempre por el carril bus si lo hay. Vecinos: cifras y algún aldeano paseando,
    que seguir a cada uno baja el rendimiento.
 
@@ -120,6 +120,14 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
 - **Perder**: seis meses seguidos debiendo, pero solo si la ciudad ha llegado a 500 vecinos (`Budget.GROWN`). Quebrada, se
   queda parada y el servidor no acepta órdenes.
 - **Equilibrio**: un barrio con carbón pierde dinero hasta unos 250 vecinos, y con 600 deja unos 3.700 al mes.
+
+## Decidido en las carreteras
+
+- **Las variantes** son clases de `RoadType` con su `base` y su `extra` (aparcamiento o carril bus), que ocupa una franja
+  junto a la acera. En las de un sentido va solo a la derecha de quien circula.
+- La calle con aparcamiento y las avenidas ocupan tres celdas; las de un sentido con algo al lado, una. Junto a un cruce
+  no se aparca: la acera avanza.
+- Las clases se guardan por su orden en el enum: las nuevas van siempre al final.
 
 ## Lo que vale del otro mod
 

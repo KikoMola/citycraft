@@ -181,5 +181,18 @@
   "citycraft.broke.text": "Seis meses seguidos en números rojos. Llegó a tener %s vecinos.",
   "citycraft.broke.menu": "Abrir el menú",
   "citycraft.help.budget": "Presupuesto",
-  "citycraft.help.budget.key": "M"
+  "citycraft.help.budget.key": "M",
+  "citycraft.road.street_parking": "Calle con aparcamiento",
+  "citycraft.road.street_parking.desc": "Un carril por sentido y plazas en batería",
+  "citycraft.road.avenue_parking": "Avenida con aparcamiento",
+  "citycraft.road.avenue_parking.desc": "Dos carriles por sentido y plazas en línea",
+  "citycraft.road.avenue_bus": "Avenida con carril bus",
+  "citycraft.road.avenue_bus.desc": "Dos carriles por sentido y uno para el bus",
+  "citycraft.road.one_way_parking": "Sentido único con aparcamiento",
+  "citycraft.road.one_way_parking.desc": "Un carril y plazas a la derecha",
+  "citycraft.road.one_way_bus": "Sentido único con carril bus",
+  "citycraft.road.one_way_bus.desc": "Un carril, y otro para el bus",
+  "citycraft.road.extra.none": "Sin nada a los lados",
+  "citycraft.road.extra.parking": "Con aparcamiento",
+  "citycraft.road.extra.bus": "Con carril bus"
 }

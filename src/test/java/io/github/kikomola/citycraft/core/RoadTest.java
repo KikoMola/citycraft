@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -121,7 +122,7 @@ class RoadTest {
             Terrain terrain = new Terrain(kind, seed);
             City city = City.found(terrain);
             RoadNetwork network = city.roads();
-            List<Integer> ends = network.roads().stream().flatMap(road -> java.util.stream.Stream.of(road.start(), road.end()))
+            List<Integer> ends = network.roads().stream().flatMap(road -> Stream.of(road.start(), road.end()))
                     .distinct().filter(node -> network.at(node).size() == 1).toList();
             assertEquals(2, ends.size());
             int inside = ends.stream().filter(node -> Grid.contains(Road.nodeX(node), Road.nodeZ(node))).findFirst().orElseThrow();
@@ -150,7 +151,7 @@ class RoadTest {
     /** Muchas obras al azar en el mapa dificil: nada se sale de las cuestas, y guardar y mandar los cambios da lo mismo. */
     @Test
     void randomCitiesStayConsistent() {
-        RoadType[] types = {RoadType.STREET, RoadType.AVENUE, RoadType.ONE_WAY, RoadType.ONE_WAY_DOUBLE};
+        RoadType[] types = Stream.of(RoadType.values()).filter(type -> type.buildable).toArray(RoadType[]::new);
         int built = 0;
         int bridges = 0;
         for (int seed = 0; seed < 6; seed++) {
@@ -160,7 +161,7 @@ class RoadTest {
             for (int i = 0; i < 80; i++) {
                 int x = random.nextInt(Grid.SIZE);
                 int z = random.nextInt(Grid.SIZE);
-                RoadOrder order = new RoadOrder(types[random.nextInt(4)], x, z, x + random.nextInt(31) - 15, z + random.nextInt(31) - 15, random.nextBoolean());
+                RoadOrder order = new RoadOrder(types[random.nextInt(types.length)], x, z, x + random.nextInt(31) - 15, z + random.nextInt(31) - 15, random.nextBoolean());
                 RoadDraft draft = RoadDraft.of(terrain, city, order);
                 City next = city.build(terrain, order);
                 assertEquals(draft.isValid(), next != city);
@@ -199,6 +200,29 @@ class RoadTest {
         assertEquals(Landscape.Paving.VERGE, landscape.column(x, z + 11).paving());
         assertNull(landscape.column(x, z + 13).paving());
         assertEquals(PLAINS.groundY(x, z + 40), landscape.column(x, z + 40).ground());
+    }
+
+    @Test
+    void parkingAndBusLanesGoByTheKerb() {
+        int x = (int) Grid.center(X) + 4;
+        int z = (int) Grid.center(Z);
+        Landscape bus = new Landscape(PLAINS, empty().build(PLAINS, order(RoadType.AVENUE_BUS, -6, 0, 6, 0)));
+        assertEquals(Landscape.Paving.BUS, bus.column(x, z + 8).paving());
+        assertEquals(Landscape.Paving.BUS, bus.column(x, z - 9).paving());
+        Landscape bays = new Landscape(PLAINS, empty().build(PLAINS, order(RoadType.STREET_PARKING, -6, 0, 6, 0)));
+        assertEquals(Landscape.Paving.PARKING, bays.column(x, z + 5).paving());
+        // De un sentido, solo a la derecha de quien circula.
+        Landscape east = new Landscape(PLAINS, empty().build(PLAINS, order(RoadType.ONE_WAY_BUS, -6, 0, 6, 0)));
+        assertEquals(Landscape.Paving.BUS, east.column(x, z + 1).paving());
+        assertEquals(Landscape.Paving.ASPHALT, east.column(x, z - 2).paving());
+        Landscape west = new Landscape(PLAINS, empty().build(PLAINS, order(RoadType.ONE_WAY_BUS, 6, 0, -6, 0)));
+        assertEquals(Landscape.Paving.ASPHALT, west.column(x, z + 1).paving());
+        assertEquals(Landscape.Paving.BUS, west.column(x, z - 2).paving());
+        // Junto a un cruce no se aparca.
+        City crossed = empty().build(PLAINS, order(RoadType.STREET_PARKING, -6, 0, 6, 0)).build(PLAINS, order(RoadType.STREET, 0, -5, 0, 5));
+        assertEquals(Landscape.Paving.SIDEWALK, new Landscape(PLAINS, crossed).column((int) Grid.center(X) + 6, z + 5).paving());
+        assertNull(RoadType.STREET.with(RoadType.Extra.BUS));
+        assertEquals(RoadType.AVENUE, RoadType.AVENUE_BUS.with(RoadType.Extra.NONE));
     }
 
     /** Por el eje de una carretera nunca hay un escalon de mas de medio bloque. */
