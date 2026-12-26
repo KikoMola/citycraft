@@ -134,6 +134,36 @@ enum Vehicle {
         }
     }
 
+    /** Los faros, con el haz en el suelo, y las luces de atras. @param half medio largo; @param front si van delante los blancos */
+    static void lights(VertexConsumer out, Vec3 at, Vec3 way, double slope, double half, float night, boolean front) {
+        int strong = (int) (0x58 * night) << 24;
+        if (front) {
+            for (int side = -1; side <= 1; side += 2) {
+                double lamp = side * 0.55;
+                beam(out, at, way, slope, half, lamp - 0.25, half + 7, side * 1.5 - 1, strong | 0xFFE9B0);
+                glow(out, at, way, slope, half + 0.06, lamp, 0xFFFFF6D8);
+            }
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            glow(out, at, way, slope, front ? -half - 0.06 : half + 0.06, side * 0.55, 0xFFFF3A2A);
+        }
+    }
+
+    private static void beam(VertexConsumer out, Vec3 at, Vec3 way, double slope, double from, double fromSide, double to, double toSide, int color) {
+        double[][] corners = {{from, fromSide, 1}, {from, fromSide + 0.5, 1}, {to, toSide + 2, 0}, {to, toSide, 0}};
+        for (double[] corner : corners) {
+            out.addVertex((float) (at.x + way.x * corner[0] - way.z * corner[1]), (float) (at.y + 0.06 + slope * corner[0]), (float) (at.z + way.z * corner[0] + way.x * corner[1]))
+                    .setColor(corner[2] > 0 ? color : color & 0xFFFFFF);
+        }
+    }
+
+    private static void glow(VertexConsumer out, Vec3 at, Vec3 way, double slope, double along, double across, int color) {
+        for (double[] corner : new double[][] {{-0.2, 0.5}, {0.2, 0.5}, {0.2, 0.82}, {-0.2, 0.82}}) {
+            double side = across + corner[0];
+            out.addVertex((float) (at.x + way.x * along - way.z * side), (float) (at.y + corner[1] + slope * along), (float) (at.z + way.z * along + way.x * side)).setColor(color);
+        }
+    }
+
     /** Un anden con su marquesina. @param half medio largo; @param end si es un final de linea */
     static void platform(VertexConsumer out, Vec3 at, Vec3 way, double half, boolean end) {
         Box box = new Box(out, at, way, 0);

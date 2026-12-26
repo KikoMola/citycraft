@@ -24,6 +24,8 @@ edificios, darles servicios, de la basura a la universidad, cuadrar las cuentas 
 | Presupuesto | M, o clic en el dinero |
 | Vistas: tráfico, valor del suelo, contaminación… | T |
 | Autobús y tranvía | U, y clic en cada parada o estación; la vía se traza en Carreteras |
+| Sol y sombras | L |
+| Quitar los paneles | F1 |
 | Demoler | B, y clic o arrastrar |
 | Pausar | Espacio |
 | Velocidad | 1, 2 y 3 |
