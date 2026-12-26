@@ -7,7 +7,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Los coches, hechos de cajas. */
 enum Vehicle {
-    CAR(3.6), VAN(4.4), TRUCK(7.2);
+    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9);
 
     private static final int[] PAINT = {0xD8DCDF, 0x2B2E33, 0x8A9098, 0xB3322C, 0x2F5FA8, 0xE0E3DA, 0x3D6B4A, 0xD9A63A, 0x5B6B7A, 0x7A3B2E};
     private static final int GLASS = 0x26323D;
@@ -39,6 +39,15 @@ enum Vehicle {
                 box.of(half - 0.9, half, 0.93, 0.3, 1.1, color);
                 box.of(half - 0.9, half - 0.3, 0.9, 1.1, 1.9, GLASS);
             }
+            case BUS -> {
+                box.of(-half, half, 1.2, 0.35, 1.35, color);
+                box.of(-half + 0.15, half - 0.05, 1.17, 1.35, 2.35, GLASS);
+                box.of(-half, half, 1.2, 2.35, 2.75, color);
+                box.of(-half + 1.5, half - 2.5, 0.6, 2.75, 3, 0xD8DCDF);
+                for (double post = -half; post <= half; post += (length - 0.3) / 4) {
+                    box.of(post, post + 0.3, 1.19, 1.35, 2.35, color);
+                }
+            }
             case TRUCK -> {
                 box.of(-half, half - 2, 1.15, 0.6, 2.9, color);
                 box.of(half - 1.8, half, 1.05, 0.35, 1.3, 0xE8E8E4);
@@ -46,11 +55,21 @@ enum Vehicle {
                 box.of(half - 1.8, half - 0.2, 1.05, 2.3, 2.4, 0xE8E8E4);
             }
         }
-        double wide = this == TRUCK ? 1.05 : 0.85;
+        double wide = this == TRUCK || this == BUS ? 1.05 : 0.85;
         for (int side = -1; side <= 1; side += 2) {
             box.plate(half + 0.02, side * wide * 0.7, LAMP);
             box.plate(-half - 0.02, side * wide * 0.7, BRAKE);
         }
+    }
+
+    /** Una marquesina con su poste, de espaldas a los edificios. */
+    static void shelter(VertexConsumer out, Vec3 at, Vec3 way, int color) {
+        Box box = new Box(out, at, way, 0);
+        box.of(-1.6, 1.6, 0.5, 2.1, 2.25, color);
+        box.of(-1.6, -1.5, 0.45, 0, 2.1, GLASS);
+        box.of(1.5, 1.6, 0.45, 0, 2.1, GLASS);
+        box.of(2.2, 2.35, 0.08, 0, 2.9, 0x3B4048);
+        box.of(2, 2.55, 0.1, 2.3, 2.9, color);
     }
 
     /** Cajas en las medidas del vehiculo: a lo largo, a lo ancho y desde el suelo. */

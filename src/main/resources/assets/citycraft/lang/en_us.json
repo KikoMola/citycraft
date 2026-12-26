@@ -208,5 +208,19 @@
   "citycraft.traffic.free": "Clear",
   "citycraft.traffic.full": "Full",
   "citycraft.help.traffic": "See the traffic",
-  "citycraft.help.traffic.key": "T"
+  "citycraft.help.traffic.key": "T",
+  "citycraft.tool.bus": "Bus",
+  "citycraft.bus.new": "New line",
+  "citycraft.bus.new.desc": "Click each stop, on the streets",
+  "citycraft.bus.line": "Line %s",
+  "citycraft.bus.finish": "Create line",
+  "citycraft.bus.remove": "Remove line",
+  "citycraft.bus.no_route": "There is no way between its stops",
+  "citycraft.bus.full": "No room for more lines",
+  "citycraft.bus.stops": "Stops: %s",
+  "citycraft.bus.riders": "Riders a day: %s",
+  "citycraft.bus.buses": "Buses: %s",
+  "citycraft.budget.buses": "Buses",
+  "citycraft.help.bus": "Bus lines",
+  "citycraft.help.bus.key": "U"
 }

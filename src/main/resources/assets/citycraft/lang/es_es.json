@@ -208,5 +208,19 @@
   "citycraft.traffic.free": "Libre",
   "citycraft.traffic.full": "Lleno",
   "citycraft.help.traffic": "Ver el tráfico",
-  "citycraft.help.traffic.key": "T"
+  "citycraft.help.traffic.key": "T",
+  "citycraft.tool.bus": "Autobús",
+  "citycraft.bus.new": "Línea nueva",
+  "citycraft.bus.new.desc": "Haz clic en cada parada, sobre las calles",
+  "citycraft.bus.line": "Línea %s",
+  "citycraft.bus.finish": "Crear línea",
+  "citycraft.bus.remove": "Quitar línea",
+  "citycraft.bus.no_route": "No hay camino entre sus paradas",
+  "citycraft.bus.full": "No caben más líneas",
+  "citycraft.bus.stops": "Paradas: %s",
+  "citycraft.bus.riders": "Viajeros al día: %s",
+  "citycraft.bus.buses": "Autobuses: %s",
+  "citycraft.budget.buses": "Autobuses",
+  "citycraft.help.bus": "Líneas de autobús",
+  "citycraft.help.bus.key": "U"
 }

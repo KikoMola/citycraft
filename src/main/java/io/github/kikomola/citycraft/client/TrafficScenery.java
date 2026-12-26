@@ -16,6 +16,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import org.joml.Matrix4f;
 
+import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.Road;
@@ -57,6 +58,7 @@ final class TrafficScenery implements AutoCloseable {
     private final ClientCity city;
     private final RandomSource random = RandomSource.create();
     private final List<Car> cars = new ArrayList<>();
+    private final List<Bus> buses = new ArrayList<>();
     private final List<Walker> walkers = new ArrayList<>();
     private Traffic traffic = Traffic.NONE;
     private boolean stale = true;
@@ -83,6 +85,12 @@ final class TrafficScenery implements AutoCloseable {
         return traffic;
     }
 
+    /** Avisa de que la ciudad ha cambiado y de que alguien esta esperando a verlo. */
+    void hurry() {
+        stale = true;
+        waited = PATIENCE;
+    }
+
     /** Avisa de que la ciudad ha cambiado. */
     void refresh() {
         stale = true;
@@ -96,6 +104,7 @@ final class TrafficScenery implements AutoCloseable {
             traffic = pending.isCompletedExceptionally() ? Traffic.NONE : pending.join();
             pending = null;
             ticks = 0;
+            deploy();
             if (layer != null) {
                 layer.rebuildAll();
             }
@@ -136,6 +145,25 @@ final class TrafficScenery implements AutoCloseable {
         }
         double step = city.speed() == Speed.PAUSED ? 0 : 1;
         walkers.forEach(walker -> walker.tick(step));
+    }
+
+    /** Pone en marcha los autobuses que falten y retira los que sobren. Los de una linea que sigue igual no se tocan. */
+    private void deploy() {
+        List<BusLine> lines = city.city().lines();
+        buses.removeIf(bus -> bus.line >= traffic.lines().size() || bus.line >= lines.size() || !bus.route.equals(traffic.lines().get(bus.line).route()));
+        for (int line = 0; line < Math.min(lines.size(), traffic.lines().size()); line++) {
+            Traffic.Route route = traffic.lines().get(line).route();
+            int index = line;
+            if (route == null || buses.stream().anyMatch(bus -> bus.line == index)) {
+                continue;
+            }
+            int count = Math.min(lines.get(line).buses(), Math.max(1, route.legs().size() / 4));
+            for (int i = 0; i < count; i++) {
+                Bus bus = new Bus(line, route, route.legs().size() * i / count);
+                bus.plan(city.city().roads());
+                buses.add(bus);
+            }
+        }
     }
 
     private double reach() {
@@ -179,18 +207,21 @@ final class TrafficScenery implements AutoCloseable {
 
     // --- Quien se mueve ---
 
-    private final class Car extends Mover {
-        private final Vehicle kind;
-        private final int color = Vehicle.paint(random.nextInt(1000));
-        private double speed;
-        /** Lo que lleva a la vista y lo que lleva parado, en segundos. */
-        private double age;
-        private double stuck;
+    private class Car extends Mover {
+        final Vehicle kind;
+        private final int color;
+        double speed;
+        /** Lo que lleva parado, en segundos. */
+        double stuck;
 
         Car(Road road, boolean forward, double done) {
+            this(road, forward, done, dice(), Vehicle.paint(random.nextInt(1000)));
+        }
+
+        Car(Road road, boolean forward, double done, Vehicle kind, int color) {
             super(road, forward, done);
-            int roll = random.nextInt(20);
-            kind = roll == 0 ? Vehicle.TRUCK : roll < 4 ? Vehicle.VAN : Vehicle.CAR;
+            this.kind = kind;
+            this.color = color;
             double[] lanes = road.type().lanes();
             side = lanes[random.nextInt(lanes.length)];
         }
@@ -228,8 +259,55 @@ final class TrafficScenery implements AutoCloseable {
             double wanted = DRIVE * road.type().speed() * pace * (1 - 0.7 * Math.min(1, full)) * (1 - 0.5 * turning());
             wanted = Math.min(wanted, Math.max(0, room) * 2.5);
             speed += (wanted - speed) * Math.min(1, seconds * (wanted < speed ? 8 : 2));
-            age += seconds;
             stuck = pace > 0 && speed < 0.3 ? stuck + seconds : 0;
+        }
+    }
+
+    private Vehicle dice() {
+        int roll = random.nextInt(20);
+        return roll == 0 ? Vehicle.TRUCK : roll < 4 ? Vehicle.VAN : Vehicle.CAR;
+    }
+
+    /** Un autobus, que sigue su vuelta y para en cada parada. */
+    private final class Bus extends Car {
+        private static final double WAIT = 2.5;
+
+        private final int line;
+        private final Traffic.Route route;
+        /** En que tramo de la vuelta esta. */
+        private int leg;
+        private double waiting;
+
+        Bus(int line, Traffic.Route route, int leg) {
+            super(route.legs().get(leg).road(), route.legs().get(leg).forward(), 0, Vehicle.BUS, BusTool.COLORS[line % BusTool.COLORS.length]);
+            this.line = line;
+            this.route = route;
+            this.leg = leg - 1;
+            side = road.type().busLane();
+        }
+
+        @Override
+        void choose(RoadNetwork network) {
+            leg = (leg + 1) % route.legs().size();
+            waiting = route.stops().contains(leg) ? WAIT : 0;
+            Traffic.Leg after = route.legs().get((leg + 1) % route.legs().size());
+            next = after.road();
+            nextForward = after.forward();
+            nextSide = next.type().busLane();
+        }
+
+        @Override
+        void drive(double seconds, double pace, double room) {
+            if (waiting > 0) {
+                waiting -= seconds * pace;
+                speed = 0;
+                return;
+            }
+            super.drive(seconds, pace, room);
+            // Por su carril no le afectan los atascos.
+            if (pace > 0 && road.type().extra == RoadType.Extra.BUS && room > 4) {
+                speed = Math.max(speed, DRIVE * 0.9 * pace * (1 - 0.5 * turning()));
+            }
         }
     }
 
@@ -305,6 +383,12 @@ final class TrafficScenery implements AutoCloseable {
         for (Car car : cars) {
             car.kind.draw(out, car.position().subtract(eye), car.heading(), car.slope(), car.color);
         }
+        for (Bus bus : buses) {
+            if (!isFar(bus)) {
+                bus.kind.draw(out, bus.position().subtract(eye), bus.heading(), bus.slope(), ((Car) bus).color);
+            }
+        }
+        shelters(out, eye);
         buffers.endBatch(RenderType.debugQuads());
         ClientLevel level = Minecraft.getInstance().level;
         if (level != null && !walkers.isEmpty()) {
@@ -314,10 +398,36 @@ final class TrafficScenery implements AutoCloseable {
         }
     }
 
+    /** Las marquesinas, en la acera donde se para el autobus. */
+    private void shelters(VertexConsumer out, Vec3 eye) {
+        RoadNetwork network = city.city().roads();
+        for (int line = 0; line < traffic.lines().size(); line++) {
+            Traffic.Route route = traffic.lines().get(line).route();
+            if (route == null) {
+                continue;
+            }
+            int color = BusTool.COLORS[line % BusTool.COLORS.length];
+            for (int stop : route.stops()) {
+                Traffic.Leg leg = route.legs().get(stop);
+                Road road = leg.road();
+                if (!road.equals(network.road(road.key()))) {
+                    continue;
+                }
+                double sign = (leg.forward() ? 1 : -1) / road.length();
+                Vec3 way = new Vec3((road.worldX(1) - road.worldX(0)) * sign, 0, (road.worldZ(1) - road.worldZ(0)) * sign);
+                double side = road.type().sidewalk - 0.7;
+                Vec3 at = new Vec3(road.worldX(0.5) - way.z * side, network.height(road, 0.5) + 1.05, road.worldZ(0.5) + way.x * side).subtract(eye);
+                Vehicle.shelter(out, at, way, color);
+            }
+        }
+    }
+
     /** Mueve los coches sin que se suban unos a otros. */
     private void drive(double seconds, double pace) {
         Map<Long, List<Car>> lanes = new HashMap<>();
-        for (Car car : cars) {
+        List<Car> all = new ArrayList<>(cars);
+        all.addAll(buses);
+        for (Car car : all) {
             lanes.computeIfAbsent(lane(car.road, car.forward, car.side), key -> new ArrayList<>()).add(car);
         }
         lanes.values().forEach(lane -> lane.sort(Comparator.comparingDouble(car -> car.done)));
@@ -337,6 +447,7 @@ final class TrafficScenery implements AutoCloseable {
             }
         }
         RoadNetwork network = city.city().roads();
+        buses.removeIf(bus -> !bus.isOn(network) || !bus.advance(network, bus.speed * seconds));
         cars.removeIf(car -> car.stuck > 8 || !car.isOn(network) || !car.advance(network, car.speed * seconds));
     }
 

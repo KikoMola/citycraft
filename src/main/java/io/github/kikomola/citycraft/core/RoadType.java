@@ -137,6 +137,12 @@ public enum RoadType {
         };
     }
 
+    /** Por donde va el autobus: por su carril si lo hay, y si no por el de la derecha. */
+    public double busLane() {
+        double[] lanes = lanes();
+        return extra == Extra.BUS ? (extraFrom + extraTo) / 2.0 : lanes[lanes.length - 1];
+    }
+
     public boolean isOneWay() {
         return back == 0;
     }

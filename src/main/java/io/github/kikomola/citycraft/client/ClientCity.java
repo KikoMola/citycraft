@@ -42,6 +42,7 @@ public final class ClientCity {
     private final UtilityTool utilityTool;
     private final RoadTool roadTool;
     private final ZoneTool zoneTool;
+    private final BusTool busTool;
     private City city;
     private Landscape landscape;
     private Demand demand;
@@ -75,6 +76,7 @@ public final class ClientCity {
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
         zoneTool = new ZoneTool(this);
+        busTool = new BusTool(this);
         count();
         // Los chunks que ya hubieran llegado estan sin vestir.
         city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
@@ -106,6 +108,12 @@ public final class ClientCity {
                 current.sound(now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
                         || now.pipes().size() < before.pipes().size());
             }
+        } else if (message instanceof Payloads.LineChange change && current != null) {
+            boolean less = change.lines().size() < current.city.lines().size();
+            current.city = current.city.withLines(change.lines());
+            current.count();
+            current.people.hurry();
+            current.sound(less);
         } else if (message instanceof Payloads.ZoneChange change && current != null) {
             current.city = current.city.with(current.city.zones().apply(change.patch()));
             current.scenery.refreshZones(change.patch().stream().map(packed -> packed >>> 3).toList());
@@ -226,6 +234,10 @@ public final class ClientCity {
         return works;
     }
 
+    public BusTool busTool() {
+        return busTool;
+    }
+
     public ZoneTool zoneTool() {
         return zoneTool;
     }
@@ -272,6 +284,7 @@ public final class ClientCity {
         roadTool.cancel();
         utilityTool.cancel();
         zoneTool.cancel();
+        busTool.drop();
         tool = tool == wanted ? null : wanted;
         showHelp &= tool == null; // se pisaria con el panel de la herramienta
     }
@@ -280,6 +293,7 @@ public final class ClientCity {
         roadTool.cancel();
         utilityTool.cancel();
         zoneTool.cancel();
+        busTool.drop();
         tool = null;
     }
 

@@ -1,5 +1,9 @@
 package io.github.kikomola.citycraft.client;
 
+import java.util.List;
+
+import javax.annotation.Nullable;
+
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import io.github.kikomola.citycraft.core.Building;
@@ -13,6 +17,7 @@ import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.Traffic;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -80,6 +85,8 @@ final class CityRenderer {
             }
         } else if (city.tool() == Tool.POWER || city.tool() == Tool.WATER) {
             utility(ribbon, city);
+        } else if (city.tool() == Tool.BUS) {
+            lines(ribbon, city);
         } else if (city.tool() == Tool.ZONES) {
             ZoneTool zones = city.zoneTool();
             int color = 0xD0000000 | (zones.zone() == null ? BAD : UtilityScenery.color(zones.zone()));
@@ -95,6 +102,35 @@ final class CityRenderer {
             }
         }
         buffers.endBatch(RenderType.debugQuads());
+    }
+
+    /** Las vueltas de los autobuses y sus paradas. */
+    private static void lines(Ribbon ribbon, ClientCity city) {
+        BusTool tool = city.busTool();
+        List<Traffic.Line> lines = city.traffic().lines();
+        for (int i = 0; i < Math.min(lines.size(), city.city().lines().size()); i++) {
+            boolean faint = tool.chosen() >= 0 ? tool.chosen() != i : !tool.stops().isEmpty();
+            line(ribbon, lines.get(i).route(), city.city().lines().get(i).stops(), (faint ? 0x50000000 : 0xE0000000) | BusTool.COLORS[i], i * 0.25 - 0.8);
+        }
+        line(ribbon, tool.route(), tool.stops(), 0xE0000000 | BusTool.COLORS[Math.min(lines.size(), BusTool.COLORS.length - 1)], 0);
+        if (tool.hover() >= 0) {
+            ribbon.cell(Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), 0x90FFFFFF);
+        }
+    }
+
+    private static void line(Ribbon ribbon, @Nullable Traffic.Route route, List<Integer> stops, int color, double shift) {
+        if (route != null) {
+            for (Traffic.Leg leg : route.legs()) {
+                Road road = leg.road();
+                double side = (leg.forward() ? 1 : -1) * (road.type().busLane() + shift) / road.length();
+                double x = -(road.worldZ(1) - road.worldZ(0)) * side;
+                double z = (road.worldX(1) - road.worldX(0)) * side;
+                ribbon.line(road.worldX(0) + x, road.worldZ(0) + z, road.worldX(1) + x, road.worldZ(1) + z, 0.4, color);
+            }
+        }
+        for (int stop : stops) {
+            ribbon.cell(Road.nodeX(stop), Road.nodeZ(stop), color);
+        }
     }
 
     /** Las celdas de alrededor del raton, que se apagan al alejarse, y la elegida. */

@@ -15,6 +15,7 @@ import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.math.Axis;
 
+import io.github.kikomola.citycraft.client.BusTool;
 import io.github.kikomola.citycraft.client.CityCamera;
 import io.github.kikomola.citycraft.client.ClientCity;
 import io.github.kikomola.citycraft.client.RoadTool;
@@ -26,6 +27,7 @@ import io.github.kikomola.citycraft.core.Budget;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingDraft;
 import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
@@ -62,11 +64,12 @@ public class CityScreen extends Screen {
     private static final int ROAD_HEIGHT = 22;
     private static final int ROAD_PANEL = 56;
     private static final int POWER = 34;
+    private static final int LINE = 21;
     private static final int UTILITY_PANEL = 70;
     private static final int UTILITY_PANEL_WIDTH = 300;
     private static final int DATE_WIDTH = 82;
     private static final int BUDGET_WIDTH = 210;
-    private static final int BUDGET_HEIGHT = 186;
+    private static final int BUDGET_HEIGHT = 197;
     private static final int BUDGET_Y = 26;
     /** Grados por punto de pantalla al girar con el raton, y por segundo con las teclas. */
     private static final double DRAG_TURN = 0.5;
@@ -101,6 +104,10 @@ public class CityScreen extends Screen {
     /** Donde empieza el dinero en la barra de abajo. */
     private int moneyX;
     private final Map<RoadType.Extra, UiButton> extras = new EnumMap<>(RoadType.Extra.class);
+    /** Los de las lineas de autobus: la nueva y las que hay. */
+    private final List<UiButton> lines = new ArrayList<>();
+    private UiButton finishLine;
+    private UiButton removeLine;
     private UiButton straight;
     private UiButton corner;
     private UiButton over;
@@ -148,6 +155,7 @@ public class CityScreen extends Screen {
         roadButtons(city.roadTool());
         utilityButtons(city.utilityTool());
         zoneButtons(city.zoneTool());
+        busButtons(city.busTool());
         budgetButtons();
         int right = width - 4 - TOP_BUTTON;
         addRenderableWidget(topButton(right, "citycraft.city.menu", UiButton.glyph(Ui.MENU), this::openMenu));
@@ -155,6 +163,30 @@ public class CityScreen extends Screen {
         budget = addRenderableWidget(topButton(right - 42, "citycraft.budget", (g, fx, fy, w, h, color) -> g.renderItem(EMERALD, fx + 1, fy + 1), city::toggleBudget));
         traffic = addRenderableWidget(topButton(right - 63, "citycraft.traffic", (g, fx, fy, w, h, color) -> Ui.icon(g, Ui.CAR, fx + 4, fy + 5, 0xFFF2D13C), city::toggleTraffic));
         addRenderableWidget(topButton(right - 84, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
+    }
+
+    private void busButtons(BusTool tool) {
+        int x = utilityPanelX() + 6;
+        int y = utilityPanelY() + 28;
+        for (int i = -1; i < BusLine.MOST_LINES; i++) {
+            int line = i;
+            Component name = line < 0 ? Component.translatable("citycraft.bus.new") : Component.translatable("citycraft.bus.line", line + 1);
+            UiButton button = UiButton.icon(x, y, LINE, ROAD_HEIGHT, name, (g, fx, fy, w, h, color) -> {
+                if (line < 0) {
+                    Ui.icon(g, Ui.PLUS, fx + (w - 7) / 2, fy + (h - 7) / 2, color);
+                } else {
+                    g.fill(fx + 4, fy + h - 6, fx + w - 4, fy + h - 4, 0xFF000000 | BusTool.COLORS[line]);
+                    String number = String.valueOf(line + 1);
+                    g.drawString(font, number, fx + (w - font.width(number) + 1) / 2, fy + 5, color, false);
+                }
+            }, () -> tool.choose(line));
+            button.setTooltip(Tooltip.create(name));
+            lines.add(addRenderableWidget(button));
+            x += LINE + 2;
+        }
+        int right = utilityPanelX() + UTILITY_PANEL_WIDTH - 6;
+        finishLine = addRenderableWidget(new UiButton(right - 78, y, 78, ROAD_HEIGHT, Component.translatable("citycraft.bus.finish"), true, tool::finish));
+        removeLine = addRenderableWidget(new UiButton(right - 78, y, 78, ROAD_HEIGHT, Component.translatable("citycraft.bus.remove"), false, tool::removeChosen));
     }
 
     private void budgetButtons() {
@@ -171,13 +203,13 @@ public class CityScreen extends Screen {
             }
         }
         for (Loan loan : Loan.values()) {
-            UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 160, 62, 18, Component.literal(Ui.number(loan.amount)), false,
+            UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 171, 62, 18, Component.literal(Ui.number(loan.amount)), false,
                     () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.of(loan))));
             Component terms = Component.translatable("citycraft.budget.terms", Ui.number(loan.payment), loan.months);
             button.setTooltip(Tooltip.create(loan.population == 0 ? terms : Component.translatable("citycraft.budget.terms.grown", terms, loan.population)));
             loans.put(loan, addRenderableWidget(button));
         }
-        repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 160, BUDGET_WIDTH - 16, 18, Component.empty(), false,
+        repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 171, BUDGET_WIDTH - 16, 18, Component.empty(), false,
                 () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.empty()))));
         menu = addRenderableWidget(new UiButton(width / 2 - 60, height / 2 + 14, 120, 20, Component.translatable("citycraft.broke.menu"), true, this::openMenu));
     }
@@ -367,7 +399,16 @@ public class CityScreen extends Screen {
             button.visible = city.tool() == Tool.ZONES;
             button.setSelected(zone.orElse(null) == city.zoneTool().zone());
         });
+        BusTool bus = city.busTool();
+        for (int i = 0; i < lines.size(); i++) {
+            lines.get(i).visible = city.tool() == Tool.BUS && i <= city.city().lines().size();
+            lines.get(i).setSelected(i - 1 == bus.chosen());
+        }
+        finishLine.visible = city.tool() == Tool.BUS && bus.chosen() < 0;
+        finishLine.active = bus.canFinish();
+        removeLine.visible = city.tool() == Tool.BUS && bus.chosen() >= 0;
         boolean free = !overHud(mouseX, mouseY);
+        bus.hover(free && city.tool() == Tool.BUS ? pick(city) : null);
         city.zoneTool().hover(free && city.tool() == Tool.ZONES ? pick(city) : null);
         inspect(free && city.tool() == null && !broke ? pick(city) : null, city);
         utility.hover(free && isUtility(city.tool()) ? pick(city) : null);
@@ -397,6 +438,8 @@ public class CityScreen extends Screen {
             utilityPanel(g, city);
         } else if (city.tool() == Tool.ZONES) {
             zonePanel(g, city);
+        } else if (city.tool() == Tool.BUS) {
+            busPanel(g, city);
         } else if (city.tool() != null) {
             toolPanel(g, city.tool());
         }
@@ -470,6 +513,34 @@ public class CityScreen extends Screen {
             g.drawString(font, line, left, row, bad ? Ui.BAD : Ui.MUTED, false);
             row += 10;
         }
+    }
+
+    private void busPanel(GuiGraphics g, ClientCity city) {
+        int x = utilityPanelX();
+        int y = utilityPanelY();
+        int right = x + UTILITY_PANEL_WIDTH - 8;
+        Ui.panel(g, x, y, UTILITY_PANEL_WIDTH, UTILITY_PANEL);
+        BusTool tool = city.busTool();
+        int line = tool.chosen();
+        if (line < 0) {
+            boolean lost = tool.stops().size() >= 2 && tool.route() == null;
+            Ui.heading(g, Component.translatable("citycraft.bus.new"), x + 8, y + 6);
+            g.drawString(font, Component.translatable(lost ? "citycraft.bus.no_route" : city.city().lines().size() >= BusLine.MOST_LINES ? "citycraft.bus.full"
+                    : "citycraft.bus.new.desc"), x + 8, y + 17, lost ? Ui.BAD : Ui.MUTED, false);
+            String cost = Ui.number(BusLine.cost(tool.stops().size()));
+            money(g, cost, right - font.width(cost), y + 6, Ui.MONEY);
+            figure(g, "bus.stops", tool.stops().size(), x + 8, y + 56, 0, false);
+            return;
+        }
+        BusLine chosen = city.city().lines().get(line);
+        Traffic.Line now = line < city.traffic().lines().size() ? city.traffic().lines().get(line) : null;
+        boolean lost = now != null && now.route() == null;
+        Ui.heading(g, Component.translatable("citycraft.bus.line", line + 1), x + 8, y + 6);
+        g.drawString(font, lost ? Component.translatable("citycraft.bus.no_route") : Component.translatable("citycraft.bus.stops", chosen.stops().size()),
+                x + 8, y + 17, lost ? Ui.BAD : Ui.MUTED, false);
+        figure(g, "bus.riders", now == null ? 0 : now.riders(), x + 8, y + 56, 0, false);
+        figure(g, "bus.buses", chosen.buses(), x + UTILITY_PANEL_WIDTH / 2, y + 56, 0.5F, false);
+        figure(g, "budget.monthly", -chosen.upkeep(), right, y + 56, 1, false);
     }
 
     private void zonePanel(GuiGraphics g, ClientCity city) {
@@ -559,8 +630,8 @@ public class CityScreen extends Screen {
             amount(g, accounts.tax(group), right, row);
         }
         int row = BUDGET_Y + 74;
-        long[] costs = {accounts.power(), accounts.water(), accounts.roads(), accounts.loan(), accounts.interest()};
-        String[] names = {"power", "water", "roads", "loan", "interest"};
+        long[] costs = {accounts.power(), accounts.water(), accounts.roads(), accounts.buses(), accounts.loan(), accounts.interest()};
+        String[] names = {"power", "water", "roads", "buses", "loan", "interest"};
         for (int i = 0; i < costs.length; i++) {
             g.drawString(font, Component.translatable("citycraft.budget." + names[i]), x + 8, row, Ui.MUTED, false);
             amount(g, -costs[i], right, row);
@@ -570,7 +641,7 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable("citycraft.budget.total"), x + 8, row + 6, Ui.TEXT, false);
         amount(g, accounts.balance(), right, row + 6);
         g.drawString(font, now.loan() == null ? Component.translatable("citycraft.budget.borrow")
-                : Component.translatable("citycraft.budget.months", Math.ceilDiv(now.loanDays(), Calendar.DAYS_PER_MONTH)), x + 8, BUDGET_Y + 148, Ui.MUTED, false);
+                : Component.translatable("citycraft.budget.months", Math.ceilDiv(now.loanDays(), Calendar.DAYS_PER_MONTH)), x + 8, BUDGET_Y + 159, Ui.MUTED, false);
     }
 
     private void amount(GuiGraphics g, long amount, int right, int y) {
@@ -837,6 +908,10 @@ public class CityScreen extends Screen {
             g.fill(x + 9, y + 9, x + 15, y + 15, 0xFF3FBF55);
             return;
         }
+        if (tool == Tool.BUS) {
+            Ui.icon(g, Ui.BUS, x + 3, y + 3, 0xFFF08A6C);
+            return;
+        }
         if (tool == Tool.POWER) {
             Ui.icon(g, Ui.BOLT, x + 3, y + 1, 0xFFF4C542);
             return;
@@ -870,7 +945,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "bulldoze", "budget", "traffic", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "bus", "bulldoze", "budget", "traffic", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         int keys = 0;
@@ -934,7 +1009,7 @@ public class CityScreen extends Screen {
         }
         switch (key) {
             case GLFW.GLFW_KEY_ESCAPE -> {
-                if (city.roadTool().cancel() || city.utilityTool().cancel() || city.zoneTool().cancel()) {
+                if (city.roadTool().cancel() || city.utilityTool().cancel() || city.zoneTool().cancel() || city.busTool().cancel()) {
                     return true;
                 }
                 if (city.tool() != null) {
@@ -949,6 +1024,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_3 -> city.setSpeed(Speed.FASTEST);
             case GLFW.GLFW_KEY_R -> city.toggleTool(Tool.ROADS);
             case GLFW.GLFW_KEY_Z -> city.toggleTool(Tool.ZONES);
+            case GLFW.GLFW_KEY_U -> city.toggleTool(Tool.BUS);
             case GLFW.GLFW_KEY_P -> city.toggleTool(Tool.POWER);
             case GLFW.GLFW_KEY_F -> city.toggleTool(Tool.WATER);
             case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
@@ -975,7 +1051,7 @@ public class CityScreen extends Screen {
     private boolean overHud(double mouseX, double mouseY) {
         ClientCity city = ClientCity.current();
         boolean overPanel = city != null && city.tool() == Tool.ROADS && mouseX >= roadPanelX() && mouseX < roadPanelX() + roadPanelWidth()
-                && mouseY >= roadPanelY() || city != null && (isUtility(city.tool()) || city.tool() == Tool.ZONES) && mouseX >= utilityPanelX()
+                && mouseY >= roadPanelY() || city != null && (isUtility(city.tool()) || city.tool() == Tool.ZONES || city.tool() == Tool.BUS) && mouseX >= utilityPanelX()
                 && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY();
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
         return mouseY >= height - BAR || overPanel || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
@@ -1000,6 +1076,8 @@ public class CityScreen extends Screen {
                 city.utilityTool().press();
             } else if (city.tool() == Tool.ZONES) {
                 city.zoneTool().press();
+            } else if (city.tool() == Tool.BUS) {
+                city.busTool().press();
             }
             wrecking = city.tool() == Tool.BULLDOZE;
             if (wrecking) {
@@ -1019,7 +1097,7 @@ public class CityScreen extends Screen {
         } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && city.tool() == Tool.ZONES && dragging) {
             city.zoneTool().release();
         } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && dragging && !moved && !city.roadTool().cancel()
-                && !city.utilityTool().cancel() && !city.zoneTool().cancel()) {
+                && !city.utilityTool().cancel() && !city.zoneTool().cancel() && !city.busTool().cancel()) {
             city.dropTool();
         }
         wrecking = false;
