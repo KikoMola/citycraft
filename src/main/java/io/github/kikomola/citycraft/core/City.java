@@ -18,14 +18,15 @@ import javax.annotation.Nullable;
  * @param zones      las celdas reservadas
  * @param life       lo que pasa dentro de cada edificio de una zona, por su clave
  * @param budget     los impuestos, el prestamo y los numeros rojos
+ * @param jam        cuanto se atasca el trafico, de 0 a 100
  */
 public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities, Zones zones, Map<Integer, Life> life,
-                   Budget budget) {
+                   Budget budget, int jam) {
     public static final long STARTING_MONEY = 70_000;
 
     /** Una ciudad recien fundada, solo con la autopista que la une con el resto del mundo. */
     public static City found(Terrain terrain) {
-        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START);
+        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START, 0);
     }
 
     public Calendar date() {
@@ -34,30 +35,34 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Una ciudad sin zonas ni vecinos. */
     public City(long step, long money, int population, RoadNetwork roads, Utilities utilities) {
-        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START);
+        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START, 0);
     }
 
     /** Pasa un instante, sin que ocurra nada mas: de eso se encarga {@link Simulation}. */
     City next() {
-        return new City(step + 1, money, population, roads, utilities, zones, life, budget);
+        return new City(step + 1, money, population, roads, utilities, zones, life, budget, jam);
     }
 
     City with(Utilities now, Map<Integer, Life> lives, int people) {
-        return new City(step, money, people, roads, now, zones, lives, budget);
+        return new City(step, money, people, roads, now, zones, lives, budget, jam);
     }
 
     /** Con otras cifras. */
     public City with(long nowStep, long nowMoney, int people, Budget nowBudget) {
-        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget);
+        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget, jam);
     }
 
     /** Con otras obras. */
     public City with(RoadNetwork network, Utilities now) {
-        return new City(step, money, population, network, now, zones, life, budget);
+        return new City(step, money, population, network, now, zones, life, budget, jam);
+    }
+
+    public City withJam(int nowJam) {
+        return new City(step, money, population, roads, utilities, zones, life, budget, nowJam);
     }
 
     public City with(Zones painted) {
-        return new City(step, money, population, roads, utilities, painted, life, budget);
+        return new City(step, money, population, roads, utilities, painted, life, budget, jam);
     }
 
     /** Cambia un impuesto. Devuelve la misma ciudad si no vale. */
@@ -76,7 +81,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     private City pay(long cost, RoadNetwork network, Utilities now) {
-        return new City(step, money - cost, population, network, now, zones, life, budget);
+        return new City(step, money - cost, population, network, now, zones, life, budget, jam);
     }
 
     /** Reserva las celdas de un rectangulo. Devuelve la misma ciudad si no cambia ninguna. @param zone {@code null} para quitarla */

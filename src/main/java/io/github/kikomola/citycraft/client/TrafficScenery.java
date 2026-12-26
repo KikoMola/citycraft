@@ -1,0 +1,416 @@
+package io.github.kikomola.citycraft.client;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+import javax.annotation.Nullable;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
+import org.joml.Matrix4f;
+
+import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.MapColors;
+import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.RoadNetwork;
+import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Traffic;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * La gente que se ve: coches y algun aldeano, solo cerca de la camara. No son nadie en concreto: salen donde hay trafico y
+ * siguen por donde mas va.
+ */
+final class TrafficScenery implements AutoCloseable {
+    private static final int MOST_CARS = 220;
+    private static final int MOST_WALKERS = 24;
+    /** Lo mas lejos que esta la camara para que se vean aldeanos. */
+    private static final double WALKERS_FROM = 150;
+    /** Cada cuantos ticks se puede volver a calcular el reparto. */
+    private static final int PATIENCE = 60;
+    /** Bloques por segundo de un coche en una calle, y de alguien a pie. */
+    private static final double DRIVE = 9;
+    private static final double WALK = 1.6;
+    /** Sitio que ocupa un coche en su carril, con su distancia. */
+    private static final double GAP = 1.8;
+
+    private final ClientCity city;
+    private final RandomSource random = RandomSource.create();
+    private final List<Car> cars = new ArrayList<>();
+    private final List<Walker> walkers = new ArrayList<>();
+    private Traffic traffic = Traffic.NONE;
+    private boolean stale = true;
+    private int waited = PATIENCE;
+    @Nullable
+    private CompletableFuture<Traffic> pending;
+    private List<Way> ways = List.of();
+    private double wantedCars;
+    private int ticks;
+    private long lastFrame = Util.getMillis();
+    /** La vista de trafico. */
+    @Nullable
+    private TiledMesh layer;
+
+    /** Un sentido de un tramo cercano con lo que atrae. */
+    private record Way(Road road, boolean forward, double weight) {
+    }
+
+    TrafficScenery(ClientCity city) {
+        this.city = city;
+    }
+
+    Traffic traffic() {
+        return traffic;
+    }
+
+    /** Avisa de que la ciudad ha cambiado. */
+    void refresh() {
+        stale = true;
+    }
+
+    // --- Al paso del juego ---
+
+    void tick(ClientLevel level) {
+        waited++;
+        if (pending != null && pending.isDone()) {
+            traffic = pending.isCompletedExceptionally() ? Traffic.NONE : pending.join();
+            pending = null;
+            ticks = 0;
+            if (layer != null) {
+                layer.rebuildAll();
+            }
+        }
+        if (stale && pending == null && waited >= PATIENCE) {
+            stale = false;
+            waited = 0;
+            City now = city.city(); // es inmutable: se puede calcular aparte sin que nadie la toque
+            pending = CompletableFuture.supplyAsync(() -> Traffic.of(now), Util.backgroundExecutor());
+        }
+        if (ticks++ % 10 == 0) {
+            lookAround();
+        }
+        RoadNetwork network = city.city().roads();
+        cars.removeIf(car -> !car.isOn(network) || isFar(car));
+        walkers.removeIf(walker -> !walker.isOn(network) || isFar(walker) || city.camera().distance() > WALKERS_FROM * 1.2);
+        if (ways.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < 4 && cars.size() < Math.min(MOST_CARS, wantedCars); i++) {
+            Way way = pick(false);
+            if (way != null) {
+                Car car = new Car(way.road, way.forward, random.nextDouble());
+                car.plan(network);
+                if (cars.stream().noneMatch(other -> other.road.key() == car.road.key() && other.forward == car.forward && other.side == car.side
+                        && Math.abs(other.done - car.done) * car.length() < 7)) {
+                    cars.add(car);
+                }
+            }
+        }
+        if (walkers.size() < Math.min(MOST_WALKERS, city.city().population() / 6) && city.camera().distance() < WALKERS_FROM && random.nextInt(4) == 0) {
+            Way way = pick(true);
+            if (way != null) {
+                Walker walker = new Walker(level, way.road, random.nextBoolean());
+                walker.plan(network);
+                walkers.add(walker);
+            }
+        }
+        double step = city.speed() == Speed.PAUSED ? 0 : 1;
+        walkers.forEach(walker -> walker.tick(step));
+    }
+
+    private double reach() {
+        return 60 + city.camera().distance() * 0.8;
+    }
+
+    private boolean isFar(Mover mover) {
+        return Math.hypot(mover.road.worldX(0.5) - city.camera().x(), mover.road.worldZ(0.5) - city.camera().z()) > reach() * 1.15;
+    }
+
+    private void lookAround() {
+        List<Way> near = new ArrayList<>();
+        wantedCars = 0;
+        double reach = reach();
+        for (Road road : city.city().roads().roads()) {
+            if (Math.hypot(road.worldX(0.5) - city.camera().x(), road.worldZ(0.5) - city.camera().z()) > reach) {
+                continue;
+            }
+            for (boolean forward : new boolean[] {true, false}) {
+                if (traffic.load(road, forward) > 0) {
+                    double weight = (0.05 + 0.5 * Math.min(1.1, traffic.fullness(road, forward))) * road.type().lanes().length * road.length() / 8;
+                    near.add(new Way(road, forward, weight));
+                    wantedCars += weight;
+                }
+            }
+        }
+        ways = near;
+    }
+
+    @Nullable
+    private Way pick(boolean onFoot) {
+        double roll = random.nextDouble() * wantedCars;
+        for (Way way : ways) {
+            roll -= way.weight;
+            if (roll <= 0) {
+                return onFoot && (!way.road.type().street || way.road.isOver()) ? null : way;
+            }
+        }
+        return null;
+    }
+
+    // --- Quien se mueve ---
+
+    private final class Car extends Mover {
+        private final Vehicle kind;
+        private final int color = Vehicle.paint(random.nextInt(1000));
+        private double speed;
+        /** Lo que lleva a la vista y lo que lleva parado, en segundos. */
+        private double age;
+        private double stuck;
+
+        Car(Road road, boolean forward, double done) {
+            super(road, forward, done);
+            int roll = random.nextInt(20);
+            kind = roll == 0 ? Vehicle.TRUCK : roll < 4 ? Vehicle.VAN : Vehicle.CAR;
+            double[] lanes = road.type().lanes();
+            side = lanes[random.nextInt(lanes.length)];
+        }
+
+        @Override
+        void choose(RoadNetwork network) {
+            next = null;
+            double total = 0;
+            for (Road other : network.at(node())) {
+                boolean ahead = (other.start() == node());
+                int load = Traffic.allows(other, ahead) && Traffic.turns(network, road, forward, other, ahead) ? traffic.load(other, ahead) : 0;
+                total += load;
+                if (load > 0 && random.nextDouble() * total < load) {
+                    next = other;
+                    nextForward = ahead;
+                }
+            }
+            if (next != null) {
+                nextSide = lane(network);
+            }
+        }
+
+        /** Sigue por su carril si puede; al girar, coge el de su lado. */
+        private double lane(RoadNetwork network) {
+            double[] lanes = next.type().lanes();
+            if (next.type() == road.type() && next.direction() == road.direction()) {
+                return side;
+            }
+            boolean toHighway = next.type() == RoadType.HIGHWAY;
+            return lanes[toHighway ? lanes.length - 1 : random.nextInt(lanes.length)];
+        }
+
+        void drive(double seconds, double pace, double room) {
+            double full = Math.max(0, traffic.fullness(road, forward) - 0.8);
+            double wanted = DRIVE * road.type().speed() * pace * (1 - 0.7 * Math.min(1, full)) * (1 - 0.5 * turning());
+            wanted = Math.min(wanted, Math.max(0, room) * 2.5);
+            speed += (wanted - speed) * Math.min(1, seconds * (wanted < speed ? 8 : 2));
+            age += seconds;
+            stuck = pace > 0 && speed < 0.3 ? stuck + seconds : 0;
+        }
+    }
+
+    private final class Walker extends Mover {
+        @Nullable
+        private final Villager villager;
+        private double before;
+
+        Walker(ClientLevel level, Road road, boolean forward) {
+            super(road, forward, random.nextDouble());
+            side = kerb(road);
+            villager = EntityType.VILLAGER.create(level);
+            if (villager != null) {
+                villager.setVillagerData(new VillagerData(BuiltInRegistries.VILLAGER_TYPE.getRandom(random).orElseThrow().value(),
+                        BuiltInRegistries.VILLAGER_PROFESSION.getRandom(random).orElseThrow().value(), 1));
+            }
+        }
+
+        private static double kerb(Road road) {
+            return road.type().sidewalk - 0.6;
+        }
+
+        @Override
+        void choose(RoadNetwork network) {
+            List<Road> on = network.at(node()).stream().filter(other -> other.type().street && !other.isOver() && other.key() != road.key()).toList();
+            next = on.isEmpty() ? road : on.get(random.nextInt(on.size()));
+            nextForward = on.isEmpty() ? !forward : next.start() == node();
+            nextSide = kerb(next);
+        }
+
+        void tick(double step) {
+            before = done;
+            if (villager != null) {
+                advance(city.city().roads(), WALK / 20 * step);
+                villager.tickCount++;
+                villager.walkAnimation.update((float) (0.35 * step), 0.4F);
+            }
+        }
+
+        void draw(PoseStack pose, MultiBufferSource buffers, ClientLevel level, Vec3 eye, float partial) {
+            if (villager == null) {
+                return;
+            }
+            double now = done;
+            done = before <= now ? before + (now - before) * partial : now;
+            Vec3 at = position();
+            Vec3 way = heading();
+            done = now;
+            float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+            villager.setPos(at);
+            villager.setYRot(yaw);
+            villager.yRotO = villager.yBodyRot = villager.yBodyRotO = villager.yHeadRot = villager.yHeadRotO = yaw;
+            Minecraft.getInstance().getEntityRenderDispatcher().render(villager, at.x - eye.x, at.y - eye.y, at.z - eye.z, yaw, partial, pose, buffers,
+                    LevelRenderer.getLightColor(level, BlockPos.containing(at.x, at.y + 1, at.z)));
+        }
+    }
+
+    // --- Dibujo ---
+
+    void draw(Vec3 eye, float partial) {
+        long now = Util.getMillis();
+        double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
+        lastFrame = now;
+        double pace = Minecraft.getInstance().isPaused() ? 0 : switch (city.speed()) {
+            case PAUSED -> 0;
+            case NORMAL -> 1;
+            case FAST -> 1.6;
+            case FASTEST -> 2.4;
+        };
+        drive(seconds, pace);
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        for (Car car : cars) {
+            car.kind.draw(out, car.position().subtract(eye), car.heading(), car.slope(), car.color);
+        }
+        buffers.endBatch(RenderType.debugQuads());
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null && !walkers.isEmpty()) {
+            PoseStack pose = new PoseStack();
+            walkers.forEach(walker -> walker.draw(pose, buffers, level, eye, partial));
+            buffers.endBatch();
+        }
+    }
+
+    /** Mueve los coches sin que se suban unos a otros. */
+    private void drive(double seconds, double pace) {
+        Map<Long, List<Car>> lanes = new HashMap<>();
+        for (Car car : cars) {
+            lanes.computeIfAbsent(lane(car.road, car.forward, car.side), key -> new ArrayList<>()).add(car);
+        }
+        lanes.values().forEach(lane -> lane.sort(Comparator.comparingDouble(car -> car.done)));
+        for (List<Car> lane : lanes.values()) {
+            for (int i = 0; i < lane.size(); i++) {
+                Car car = lane.get(i);
+                Car ahead = i + 1 < lane.size() ? lane.get(i + 1) : null;
+                double away = ahead == null ? Double.MAX_VALUE : (ahead.done - car.done) * car.length();
+                if (ahead == null && car.next != null) {
+                    List<Car> onward = lanes.get(lane(car.next, car.nextForward, car.nextSide));
+                    if (onward != null && onward.getFirst() != car) {
+                        ahead = onward.getFirst();
+                        away = (1 - car.done) * car.length() + ahead.done * ahead.length();
+                    }
+                }
+                car.drive(seconds, pace, ahead == null ? Double.MAX_VALUE : away - (car.kind.length + ahead.kind.length) / 2 - GAP);
+            }
+        }
+        RoadNetwork network = city.city().roads();
+        cars.removeIf(car -> car.stuck > 8 || !car.isOn(network) || !car.advance(network, car.speed * seconds));
+    }
+
+    private static long lane(Road road, boolean forward, double side) {
+        return (long) road.key() << 8 | (long) (side * 2 + 40) << 1 | (forward ? 1 : 0);
+    }
+
+    // --- Vista ---
+
+    void drawLayer(Vec3 eye, Matrix4f modelView, Matrix4f projection) {
+        if (layer == null) {
+            layer = new TiledMesh(this::paint);
+        }
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        layer.draw(new Matrix4f(modelView).scale(0.998F).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
+        RenderSystem.disableBlend();
+        RenderSystem.enableCull();
+        RenderSystem.depthMask(true);
+    }
+
+    /** Cada sentido, de su color. */
+    private void paint(BufferBuilder out, int tile) {
+        for (Road road : city.city().roads().roads()) {
+            if (TiledMesh.tileAt(road.worldX(0), road.worldZ(0)) != tile) {
+                continue;
+            }
+            boolean both = !road.type().isOneWay();
+            double edge = road.type().crossing();
+            for (boolean forward : new boolean[] {true, false}) {
+                if (Traffic.allows(road, forward)) {
+                    double from = both ? forward ? road.type().median : -edge : -edge;
+                    double to = both ? forward ? edge : -road.type().median : edge;
+                    strip(out, road, from, to, color(traffic.fullness(road, forward), traffic.load(road, forward)));
+                }
+            }
+        }
+    }
+
+    static int color(double full, int load) {
+        if (load == 0) {
+            return 0x60808890;
+        }
+        int hue = full < 0.6 ? MapColors.blend(full / 0.6, 0x3FBF6A, 0xF2D13C) : MapColors.blend(Math.min(1, (full - 0.6) / 0.6), 0xF2D13C, 0xE0352B);
+        return 0xC0000000 | hue;
+    }
+
+    private void strip(BufferBuilder out, Road road, double from, double to, int color) {
+        double dx = (road.worldX(1) - road.worldX(0)) / road.length();
+        double dz = (road.worldZ(1) - road.worldZ(0)) / road.length();
+        int parts = 4;
+        for (int i = 0; i < parts; i++) {
+            double t0 = (double) i / parts;
+            double t1 = (double) (i + 1) / parts;
+            double y0 = city.city().roads().height(road, t0) + 1.35;
+            double y1 = city.city().roads().height(road, t1) + 1.35;
+            corner(out, road.worldX(t0) - dz * from, y0, road.worldZ(t0) + dx * from, color);
+            corner(out, road.worldX(t0) - dz * to, y0, road.worldZ(t0) + dx * to, color);
+            corner(out, road.worldX(t1) - dz * to, y1, road.worldZ(t1) + dx * to, color);
+            corner(out, road.worldX(t1) - dz * from, y1, road.worldZ(t1) + dx * from, color);
+        }
+    }
+
+    private static void corner(VertexConsumer out, double x, double y, double z, int color) {
+        out.addVertex((float) x, (float) y, (float) z).setColor(color);
+    }
+
+    @Override
+    public void close() {
+        if (layer != null) {
+            layer.close();
+        }
+    }
+}

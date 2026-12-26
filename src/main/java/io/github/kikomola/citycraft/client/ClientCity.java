@@ -16,6 +16,7 @@ import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.network.Payloads;
 import net.minecraft.client.Minecraft;
@@ -36,6 +37,7 @@ public final class ClientCity {
     private final FarLand farLand;
     private final RoadMarks marks;
     private final UtilityScenery scenery;
+    private final TrafficScenery people;
     private final CityWorks works;
     private final UtilityTool utilityTool;
     private final RoadTool roadTool;
@@ -51,6 +53,7 @@ public final class ClientCity {
     private Tool tool;
     private boolean showHelp;
     private boolean showBudget;
+    private boolean showTraffic;
 
     private ClientCity(Payloads.Welcome welcome) {
         setup = welcome.setup();
@@ -67,6 +70,7 @@ public final class ClientCity {
         farLand = new FarLand(this);
         marks = new RoadMarks(this);
         scenery = new UtilityScenery(this);
+        people = new TrafficScenery(this);
         works = new CityWorks(this);
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
@@ -88,7 +92,7 @@ public final class ClientCity {
             clear();
             current = new ClientCity(welcome);
         } else if (message instanceof Payloads.Pulse pulse && current != null) {
-            current.city = current.city.with(pulse.step(), pulse.money(), pulse.population(), pulse.budget());
+            current.city = current.city.with(pulse.step(), pulse.money(), pulse.population(), pulse.budget()).withJam(pulse.jam());
             current.count();
             current.speed = pulse.speed();
         } else if (message instanceof Payloads.RoadChange change && current != null) {
@@ -114,6 +118,7 @@ public final class ClientCity {
             current.farLand.close();
             current.marks.close();
             current.scenery.close();
+            current.people.close();
             current = null;
         }
     }
@@ -153,6 +158,7 @@ public final class ClientCity {
     private void count() {
         demand = Demand.of(city);
         accounts = Accounts.of(city);
+        people.refresh();
     }
 
     private void sound(boolean demolished) {
@@ -193,6 +199,19 @@ public final class ClientCity {
 
     RoadMarks marks() {
         return marks;
+    }
+
+    TrafficScenery people() {
+        return people;
+    }
+
+    /** De que color se pinta una calle segun lo llena que va. */
+    public static int trafficColor(double full) {
+        return TrafficScenery.color(full, 1) & 0xFFFFFF;
+    }
+
+    public Traffic traffic() {
+        return people.traffic();
     }
 
     UtilityScenery scenery() {
@@ -271,6 +290,14 @@ public final class ClientCity {
     public void toggleHelp() {
         showHelp = !showHelp;
         showBudget = false;
+    }
+
+    public boolean showTraffic() {
+        return showTraffic;
+    }
+
+    public void toggleTraffic() {
+        showTraffic = !showTraffic;
     }
 
     public boolean showBudget() {

@@ -109,6 +109,34 @@ public enum RoadType {
         return null;
     }
 
+    /** Lo deprisa que se va, comparado con una calle. */
+    public double speed() {
+        return switch (base) {
+            case HIGHWAY -> 2.6;
+            case AVENUE -> 1.5;
+            case RAMP -> 1.3;
+            default -> 1;
+        };
+    }
+
+    /** Viajes al dia que caben. @param along en el sentido del trazado, o en el contrario */
+    public int capacity(boolean along) {
+        int lanes = along ? ahead - (extra == Extra.BUS && isOneWay() ? 1 : 0) : back;
+        return lanes * (base == HIGHWAY ? 260 : base == AVENUE ? 170 : base == RAMP ? 200 : 140);
+    }
+
+    private static final double[][] LANES = {{1.5}, {2.5, 5.5}, {0}, {-1.5, 1.5}, {4, 7, 10}};
+
+    /** Por donde va el centro de cada carril de un sentido, a la derecha del eje segun se circula. */
+    public double[] lanes() {
+        return switch (this) {
+            case ONE_WAY_PARKING -> new double[] {-1};
+            case ONE_WAY_BUS -> new double[] {-1.5};
+            case RAMP -> LANES[2];
+            default -> LANES[base.ordinal()];
+        };
+    }
+
     public boolean isOneWay() {
         return back == 0;
     }

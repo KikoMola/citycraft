@@ -103,7 +103,8 @@ public final class GameCodecs {
             UTILITIES.optionalFieldOf("utilities", Utilities.EMPTY).forGetter(City::utilities),
             NUMBERS.xmap(Zones::unpack, Zones::pack).optionalFieldOf("zones", Zones.EMPTY).forGetter(City::zones),
             LIFE.optionalFieldOf("life", Map.of()).forGetter(City::life),
-            BUDGET.optionalFieldOf("budget", Budget.START).forGetter(City::budget)
+            BUDGET.optionalFieldOf("budget", Budget.START).forGetter(City::budget),
+            Codec.intRange(0, 100).optionalFieldOf("jam", 0).forGetter(City::jam)
     ).apply(i, City::new));
 
     private GameCodecs() {

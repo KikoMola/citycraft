@@ -42,4 +42,7 @@
   se construye y tres préstamos. Los impuestos altos frenan la demanda, y los muy altos echan a los vecinos.
 - Números rojos: se pagan intereses y nadie quiere mudarse. Una ciudad que haya llegado a 500 vecinos quiebra si pasa
   seis meses seguidos debiendo dinero, y se acaba la partida. A un pueblo no se le deja deber más de 10.000.
+- Tráfico: los vecinos van a trabajar y los camiones entran y salen por la autopista, cada uno por su camino más corto.
+  Las calles que no dan abasto se atascan, y los atascos frenan la demanda. Una vista enseña lo llena que va cada una.
+- Coches por las calles, coches aparcados donde hay plazas y algún aldeano paseando.
 - Logo del mod.

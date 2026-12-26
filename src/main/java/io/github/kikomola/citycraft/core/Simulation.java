@@ -13,6 +13,8 @@ import java.util.Map;
 public final class Simulation {
     /** Edificios que salen al dia por zona, en centesimas, con la demanda al maximo. */
     private static final int GROWTH = 60;
+    /** Cada cuanto se vuelve a mirar el trafico. */
+    private static final int TRAFFIC_DAYS = 5;
     /** El impuesto a partir del cual los vecinos empiezan a marcharse. */
     private static final int HIGH_TAX = 12;
 
@@ -55,7 +57,8 @@ public final class Simulation {
 
     private City day(City city) {
         look(city);
-        return books(grow(live(city)));
+        City next = books(grow(live(city)));
+        return Calendar.days(city.step()) % TRAFFIC_DAYS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
     }
 
     /** Cobra y paga lo del dia. */
