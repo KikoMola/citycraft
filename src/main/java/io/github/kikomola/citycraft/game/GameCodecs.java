@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.game;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -74,12 +75,27 @@ public final class GameCodecs {
             SPANS.optionalFieldOf("pipes", List.of()).forGetter(Utilities::pipes)
     ).apply(i, Utilities::new));
 
-    /** De cada edificio, tres numeros seguidos: su clave, sus vecinos y los dias que lleva sin algo. */
-    private static final Codec<Map<Integer, Life>> LIFE = NUMBERS.xmap(
-            numbers -> IntStream.range(0, numbers.size() / 3).boxed()
-                    .collect(Collectors.toMap(i -> numbers.get(3 * i), i -> new Life(numbers.get(3 * i + 1), numbers.get(3 * i + 2)), (one, other) -> one)),
-            life -> life.entrySet().stream().sorted(Map.Entry.comparingByKey())
-                    .flatMap(entry -> Stream.of(entry.getKey(), entry.getValue().people(), entry.getValue().trouble())).toList());
+    /** Los numeros de cada edificio, que van seguidos: su clave y lo que hay en {@link Life}. Delante de todos, cuantos son, en negativo. */
+    private static final int LIFE_SIZE = 4;
+    private static final Codec<Map<Integer, Life>> LIFE = NUMBERS.xmap(GameCodecs::readLife,
+            life -> Stream.concat(Stream.of(-LIFE_SIZE), life.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                    .flatMap(entry -> Stream.of(entry.getKey(), entry.getValue().people(), entry.getValue().trouble(), entry.getValue().trash()))).toList());
+
+    private static Map<Integer, Life> readLife(List<Integer> numbers) {
+        // Antes de que hubiera servicios eran tres y no se decia.
+        boolean told = !numbers.isEmpty() && numbers.getFirst() < 0;
+        int size = told ? -numbers.getFirst() : 3;
+        Map<Integer, Life> life = new HashMap<>();
+        for (int at = told ? 1 : 0; at + size <= numbers.size(); at += size) {
+            life.put(numbers.get(at), new Life(numbers.get(at + 1), numbers.get(at + 2), size > 3 ? numbers.get(at + 3) : 0));
+        }
+        return life;
+    }
+
+    /** Lo que llevan dentro los edificios que se llenan: su clave y cuanto. */
+    public static final Codec<Map<Integer, Integer>> FILL = NUMBERS.xmap(
+            numbers -> IntStream.range(0, numbers.size() / 2).boxed().collect(Collectors.toMap(i -> numbers.get(2 * i), i -> numbers.get(2 * i + 1), (one, other) -> one)),
+            fill -> fill.entrySet().stream().sorted(Map.Entry.comparingByKey()).flatMap(entry -> Stream.of(entry.getKey(), entry.getValue())).toList());
 
     public static final Codec<List<BusLine>> BUS_LINES = NUMBERS.xmap(BusLine::new, BusLine::stops).listOf();
     private static final Codec<Integer> TAX = Codec.intRange(0, Budget.MAX_TAX);
@@ -107,7 +123,8 @@ public final class GameCodecs {
             LIFE.optionalFieldOf("life", Map.of()).forGetter(City::life),
             BUDGET.optionalFieldOf("budget", Budget.START).forGetter(City::budget),
             Codec.intRange(0, 100).optionalFieldOf("jam", 0).forGetter(City::jam),
-            BUS_LINES.optionalFieldOf("bus_lines", List.of()).forGetter(City::lines)
+            BUS_LINES.optionalFieldOf("bus_lines", List.of()).forGetter(City::lines),
+            FILL.optionalFieldOf("fill", Map.of()).forGetter(City::fill)
     ).apply(i, City::new));
 
     private GameCodecs() {

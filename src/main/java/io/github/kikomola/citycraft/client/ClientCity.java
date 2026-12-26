@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 import io.github.kikomola.citycraft.core.Accounts;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Demand;
 import io.github.kikomola.citycraft.core.Landscape;
@@ -102,7 +103,7 @@ public final class ClientCity {
             current = new ClientCity(welcome);
         } else if (message instanceof Payloads.Pulse pulse && current != null) {
             current.city = current.city.with(pulse.step(), pulse.money(), pulse.population(), pulse.budget()).withJam(pulse.jam());
-            current.count();
+            current.look();
             current.speed = pulse.speed();
         } else if (message instanceof Payloads.RoadChange change && current != null) {
             current.change(current.city.roads().apply(change.patch()), current.city.utilities());
@@ -115,6 +116,9 @@ public final class ClientCity {
                 current.sound(now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
                         || now.pipes().size() < before.pipes().size());
             }
+        } else if (message instanceof Payloads.FillChange change && current != null) {
+            current.city = current.city.withFill(change.fill());
+            current.look();
         } else if (message instanceof Payloads.LineChange change && current != null) {
             boolean less = change.lines().size() < current.city.lines().size();
             current.city = current.city.withLines(change.lines());
@@ -143,9 +147,9 @@ public final class ClientCity {
     private void change(RoadNetwork roads, Utilities utilities) {
         Landscape before = landscape;
         city = city.with(roads, utilities);
-        count();
         landscape = new Landscape(terrain, city);
         camera.setLandscape(landscape);
+        count();
         Set<Long> regions = new HashSet<>();
         before.network().changed(roads).forEach(road -> regions.addAll(Landscape.regions(road)));
         different(before.utilities().buildings(), utilities.buildings()).forEach(building -> regions.addAll(Landscape.regions(building)));
@@ -170,11 +174,31 @@ public final class ClientCity {
         scenery.rebuild(regions);
     }
 
+    /** Pone al dia las cifras y, si con ellas cambia lo que se ve o a quien se atiende, tambien eso. */
+    private void look() {
+        if (landscape.fits(city)) {
+            count();
+            return;
+        }
+        Landscape before = landscape;
+        landscape = new Landscape(terrain, city);
+        camera.setLandscape(landscape);
+        count();
+        for (int key : city.fill().keySet()) {
+            Building building = city.utilities().building(key);
+            if (building != null && before.stage(building) != landscape.stage(building)) {
+                works.rebuild(Landscape.regions(building));
+                farLand.rebuild(Landscape.regions(building));
+            }
+        }
+    }
+
     /** Lo que se deduce de la ciudad y no viaja. */
     private void count() {
-        demand = Demand.of(city);
-        if (land == null || !land.fits(city)) {
-            land = Land.of(city);
+        Coverage coverage = landscape.coverage();
+        demand = Demand.of(city, coverage);
+        if (land == null || !land.fits(city, coverage)) {
+            land = Land.of(city, coverage);
         }
         accounts = Accounts.of(city, land);
         people.refresh();
@@ -332,10 +356,10 @@ public final class ClientCity {
     }
 
     /** La capa de una vista de celdas. */
-    HeatLayer heat() {
-        if (heat == null || heat.view() != view) {
+    HeatLayer heat(View wanted) {
+        if (heat == null || heat.view() != wanted) {
             closeHeat();
-            heat = new HeatLayer(this, view);
+            heat = new HeatLayer(this, wanted);
         }
         return heat;
     }

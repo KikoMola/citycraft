@@ -19,7 +19,12 @@ public enum BuildingKind {
     APARTMENTS(2, 2, Zone.RES_HIGH, 60, 20, 40),
     SHOP(1, 2, Zone.COM_LOW, 15, 3, 6),
     STORE(2, 2, Zone.COM_HIGH, 80, 18, 30),
-    FACTORY(3, 2, Zone.INDUSTRY, 60, 20, 20);
+    FACTORY(3, 2, Zone.INDUSTRY, 60, 20, 20),
+    /** Se va llenando, y cuando no le cabe mas deja de recoger. */
+    LANDFILL(4, 4, 4_000, 150, 10, 0, Service.GARBAGE, 1_200, 60, 0),
+    RECYCLER(3, 3, 14_000, 450, 80, 10, Service.GARBAGE, 900, 45, 300),
+    /** Quema basura y da luz: poca, pero desde el primer dia. */
+    INCINERATOR(3, 3, 9_000, 350, 0, 0, Service.GARBAGE, 600, 45, 0);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -48,16 +53,29 @@ public enum BuildingKind {
     public final Zone zone;
     /** Vecinos o empleos que caben. */
     public final int room;
+    /** Lo que da a los demas, o {@code null}. */
+    @Nullable
+    public final Service service;
+    /** Vecinos y empleos a los que puede atender, y hasta que distancia por las calles, en celdas. */
+    public final int serves;
+    public final int reach;
+    /** Los vecinos que ha tenido que tener la ciudad para que se pueda construir. */
+    public final int grown;
 
     BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water) {
-        this(width, depth, cost, upkeep, site, load, flow, water, null, 0);
+        this(width, depth, cost, upkeep, site, load, flow, water, null, 0, null, 0, 0, 0);
     }
 
     BuildingKind(int width, int depth, Zone zone, int load, int water, int room) {
-        this(width, depth, 0, 0, Site.ZONE, load, 0, water, zone, room);
+        this(width, depth, 0, 0, Site.ZONE, load, 0, water, zone, room, null, 0, 0, 0);
     }
 
-    BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water, @Nullable Zone zone, int room) {
+    BuildingKind(int width, int depth, int cost, int upkeep, int load, int water, Service service, int serves, int reach, int grown) {
+        this(width, depth, cost, upkeep, Site.STREET, load, 0, water, null, 0, service, serves, reach, grown);
+    }
+
+    BuildingKind(int width, int depth, int cost, int upkeep, Site site, int load, int flow, int water, @Nullable Zone zone, int room,
+                 @Nullable Service service, int serves, int reach, int grown) {
         this.width = width;
         this.depth = depth;
         this.cost = cost;
@@ -68,6 +86,10 @@ public enum BuildingKind {
         this.water = water;
         this.zone = zone;
         this.room = room;
+        this.service = service;
+        this.serves = serves;
+        this.reach = reach;
+        this.grown = grown;
     }
 
     public String id() {
@@ -91,13 +113,20 @@ public enum BuildingKind {
             case COAL -> 70;
             case FACTORY -> 34;
             case DRAIN -> 24;
+            case LANDFILL -> 45;
+            case INCINERATOR -> 60;
             default -> 0;
         };
     }
 
+    /** Lo que le cabe antes de llenarse, en vecinos atendidos por dia, o 0 si no se llena. */
+    public int store() {
+        return this == LANDFILL ? 1_300_000 : 0;
+    }
+
     /** Si da electricidad. */
     public boolean isPlant() {
-        return this == WIND || this == COAL;
+        return this == WIND || this == COAL || this == INCINERATOR;
     }
 
     /** Si saca agua. */
@@ -110,6 +139,7 @@ public enum BuildingKind {
         return switch (this) {
             case WIND -> CALM + (int) Math.round((GALE - CALM) / 10.0 * terrain.wind(Grid.center(x), Grid.center(z))) * 10;
             case COAL -> 4_000;
+            case INCINERATOR -> 600;
             default -> 0;
         };
     }

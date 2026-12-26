@@ -50,5 +50,9 @@
 - Valor del suelo, de 0 a 100: sube con las plazas, las paradas de autobús y el desarrollo de la zona, y baja con la
   contaminación, los edificios abandonados y los atascos. Donde vale más se pagan más impuestos y se construye antes.
 - Contaminación de las centrales de carbón, las fábricas, los desagües y el ruido de la autopista.
-- Un botón con todas las vistas: tráfico, valor del suelo, contaminación, electricidad y agua.
+- Un botón con todas las vistas: tráfico, valor del suelo, contaminación, electricidad, agua y servicios.
+- Servicios: cada edificio público atiende a un máximo de vecinos y empleos, yendo por las calles y empezando por los más
+  cercanos. Antes de colocarlo se ve hasta dónde llegaría. Hacen falta desde los 200 vecinos.
+- Basura: vertedero, que con los años se llena; incineradora, que da 600 kW pero ensucia; y planta de reciclaje, desde
+  los 300 vecinos. Si nadie la recoge, baja el valor del suelo y, a los dos meses, los edificios empiezan a vaciarse.
 - Logo del mod.

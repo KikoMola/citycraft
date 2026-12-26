@@ -14,6 +14,7 @@ import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.world.ServicePainter;
 import io.github.kikomola.citycraft.world.WorksPainter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
@@ -124,7 +125,7 @@ final class FarLand implements AutoCloseable {
     private static void buildings(BufferBuilder out, Landscape landscape, int tile) {
         for (Building building : landscape.utilities().buildings()) {
             if (TiledMesh.tileAt(building.centerX(), building.centerZ()) == tile) {
-                building(out, building);
+                building(out, building, landscape);
             }
         }
     }
@@ -140,7 +141,7 @@ final class FarLand implements AutoCloseable {
     }
 
     /** Un edificio a grandes rasgos. Los postes no se ven desde tan lejos; sus cables, si. */
-    private static void building(BufferBuilder out, Building building) {
+    private static void building(BufferBuilder out, Building building, Landscape landscape) {
         int x = building.x() * Grid.CELL;
         int y = building.level() + 1;
         int z = building.z() * Grid.CELL;
@@ -194,6 +195,24 @@ final class FarLand implements AutoCloseable {
                 part(out, building, 1, 4, 16, 11, 0, 9, 0xA0A09A);
                 part(out, building, 18, 12, 3, 3, 0, 17, 0x96614F);
                 part(out, building, 18, 3, 5, 6, 0, 3, 0x4B5F8E);
+            }
+            case LANDFILL -> {
+                float full = 0.45F + 0.55F * landscape.stage(building) / 6;
+                part(out, building, 0, 0, 32, 32, 0, 0.1F, 0x6B5038);
+                part(out, building, 3, 2, 7, 4, 0, 5, 0xC9CDB8);
+                part(out, building, 4, 14, 11, 12, 0, 6 * full, 0x6E5A4A);
+                part(out, building, 14, 15, 13, 14, 0, 7 * full, 0x75675C);
+            }
+            case RECYCLER -> {
+                part(out, building, 0, 0, 24, 24, 0, 0.1F, 0x7D7D73);
+                part(out, building, 7, 4, 16, 14, 0, 10, 0x6E8F45);
+                part(out, building, 17, 1, 6, 3, 0, 6, 0xE4E0D8);
+            }
+            case INCINERATOR -> {
+                part(out, building, 0, 0, 24, 24, 0, 0.1F, 0x4A4E52);
+                part(out, building, 2, 3, 11, 7, 0, 8, 0x7D7D73);
+                part(out, building, 4, 10, 13, 12, 0, 15, 0xC9C9C6);
+                part(out, building, 18, 18, 4, 4, 0, ServicePainter.FLUE, 0x8E8E86);
             }
         }
     }

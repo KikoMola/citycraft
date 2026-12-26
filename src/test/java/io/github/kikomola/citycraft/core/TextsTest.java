@@ -79,6 +79,10 @@ class TextsTest {
                 keys.add("build." + kind.id() + ".desc");
             }
         }
+        for (Service service : Service.values()) {
+            keys.addAll(List.of("services." + service.group.id(), "services." + service.id() + ".missing", "services." + service.id() + ".all",
+                    "building.no_" + service.id(), "view." + service.id()));
+        }
         for (Zone zone : Zone.values()) {
             keys.addAll(List.of("zone." + zone.id(), "zone." + zone.id() + ".desc", "demand." + zone.group.name().toLowerCase(Locale.ROOT)));
         }

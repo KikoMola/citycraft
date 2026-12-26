@@ -67,23 +67,23 @@ public final class Landscape {
     private final Utilities utilities;
     private final PowerStatus power;
     private final WaterStatus water;
+    private final City city;
+    @Nullable
+    private Coverage coverage;
     private final Map<Long, List<Road>> regions = new HashMap<>();
     private final Map<Long, List<Building>> lots = new HashMap<>();
     private final Map<Long, List<Integer>> pylons = new HashMap<>();
 
     /** El terreno sin nada construido. */
     public Landscape(Terrain terrain) {
-        this(terrain, RoadNetwork.EMPTY, Utilities.EMPTY);
+        this(terrain, new City(0, 0, 0, RoadNetwork.EMPTY, Utilities.EMPTY));
     }
 
     public Landscape(Terrain terrain, City city) {
-        this(terrain, city.roads(), city.utilities());
-    }
-
-    private Landscape(Terrain terrain, RoadNetwork network, Utilities utilities) {
         this.terrain = terrain;
-        this.network = network;
-        this.utilities = utilities;
+        this.city = city;
+        this.network = city.roads();
+        this.utilities = city.utilities();
         this.power = PowerStatus.of(terrain, network, utilities);
         this.water = WaterStatus.of(network, utilities, power);
         for (Building building : utilities.buildings()) {
@@ -117,6 +117,32 @@ public final class Landscape {
 
     public WaterStatus water() {
         return water;
+    }
+
+    /** A quien llegan los servicios. Solo se calcula si alguien pregunta. */
+    public Coverage coverage() {
+        if (coverage == null) {
+            coverage = Coverage.of(network, utilities, power, water, city.stuffed(), city.isTown());
+        }
+        return coverage;
+    }
+
+    /** En cuantos escalones se ve subir lo que se llena. */
+    private static final int STAGES = 6;
+
+    /** Por que escalon va un edificio que se llena, de 0 a {@link #STAGES}. */
+    public int stage(Building building) {
+        return stage(city, building);
+    }
+
+    public static int stage(City city, Building building) {
+        return (int) Math.ceil(city.full(building) * STAGES);
+    }
+
+    /** Si con otras cifras se ve y se atiende igual. */
+    public boolean fits(City now) {
+        return now.isTown() == city.isTown() && now.stuffed().equals(city.stuffed())
+                && now.fill().keySet().stream().map(utilities::building).allMatch(building -> building == null || stage(now, building) == stage(city, building));
     }
 
     private static long region(int x, int z) {
