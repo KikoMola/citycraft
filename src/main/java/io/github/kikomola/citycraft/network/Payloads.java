@@ -1,6 +1,7 @@
 package io.github.kikomola.citycraft.network;
 
 import java.util.List;
+import java.util.Optional;
 
 import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.core.BuildingKind;
@@ -11,6 +12,7 @@ import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Utilities;
+import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -19,6 +21,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 public final class Payloads {
     private static final StreamCodec<ByteBuf, Speed> SPEED = ByteBufCodecs.fromCodec(GameCodecs.SPEED);
+    private static final StreamCodec<ByteBuf, List<Integer>> NUMBERS = ByteBufCodecs.INT.apply(ByteBufCodecs.list());
 
     private Payloads() {
     }
@@ -68,7 +71,6 @@ public final class Payloads {
     /** Servidor a cliente: los tramos que cambian con una obra. */
     public record RoadChange(RoadNetwork.Patch patch) implements CustomPacketPayload {
         public static final Type<RoadChange> TYPE = new Type<>(CityCraft.id("road_change"));
-        private static final StreamCodec<ByteBuf, List<Integer>> NUMBERS = ByteBufCodecs.INT.apply(ByteBufCodecs.list());
         public static final StreamCodec<ByteBuf, RoadChange> CODEC = StreamCodec.composite(
                 NUMBERS, change -> change.patch.removed(),
                 NUMBERS, change -> change.patch.roads(),
@@ -110,13 +112,50 @@ public final class Payloads {
         }
     }
 
-    /** Servidor a cliente: los edificios y el tendido, enteros. Son pocos y cambian poco. */
-    public record UtilityChange(Utilities utilities) implements CustomPacketPayload {
+    /**
+     * Servidor a cliente: los edificios, los cables y las tuberias que cambian.
+     *
+     * @param ordered si es una obra de quien gobierna, y no algo que ha crecido o se ha caido solo
+     */
+    public record UtilityChange(Utilities.Patch patch, boolean ordered) implements CustomPacketPayload {
         public static final Type<UtilityChange> TYPE = new Type<>(CityCraft.id("utility_change"));
-        public static final StreamCodec<ByteBuf, UtilityChange> CODEC = ByteBufCodecs.fromCodec(GameCodecs.UTILITIES).map(UtilityChange::new, UtilityChange::utilities);
+        public static final StreamCodec<ByteBuf, UtilityChange> CODEC = StreamCodec.composite(
+                NUMBERS, change -> change.patch.removed(),
+                NUMBERS, change -> change.patch.buildings(),
+                ByteBufCodecs.BOOL, change -> change.patch.lines(),
+                NUMBERS, change -> change.patch.spans(),
+                NUMBERS, change -> change.patch.pipes(),
+                ByteBufCodecs.BOOL, UtilityChange::ordered,
+                (removed, buildings, lines, spans, pipes, ordered) -> new UtilityChange(new Utilities.Patch(removed, buildings, lines, spans, pipes), ordered));
 
         @Override
         public Type<UtilityChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Servidor a cliente: las celdas que cambian de zona. */
+    public record ZoneChange(List<Integer> patch) implements CustomPacketPayload {
+        public static final Type<ZoneChange> TYPE = new Type<>(CityCraft.id("zone_change"));
+        public static final StreamCodec<ByteBuf, ZoneChange> CODEC = NUMBERS.map(ZoneChange::new, ZoneChange::patch);
+
+        @Override
+        public Type<ZoneChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: reservar las celdas de un rectangulo, o liberarlas si no se dice la zona. */
+    public record Paint(Optional<Zone> zone, int from, int to) implements CustomPacketPayload {
+        public static final Type<Paint> TYPE = new Type<>(CityCraft.id("paint"));
+        public static final StreamCodec<ByteBuf, Paint> CODEC = StreamCodec.composite(
+                ByteBufCodecs.optional(ByteBufCodecs.fromCodec(GameCodecs.ZONE)), Paint::zone,
+                ByteBufCodecs.INT, Paint::from,
+                ByteBufCodecs.INT, Paint::to,
+                Paint::new);
+
+        @Override
+        public Type<Paint> type() {
             return TYPE;
         }
     }

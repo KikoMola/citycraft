@@ -167,7 +167,7 @@ public final class ClientEvents {
             city.marks().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             city.scenery().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            if (city.tool() == Tool.POWER || city.tool() == Tool.WATER) {
+            if (city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.ZONES) {
                 city.scenery().drawLayer(city.tool(), eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.

@@ -14,17 +14,18 @@ class CityTest {
         for (Speed speed : Speed.values()) {
             if (speed != Speed.PAUSED) {
                 City city = City.found(TERRAIN);
+                Simulation simulation = new Simulation(TERRAIN);
                 for (int tick = 0; tick < steps / speed.stepsPerTick; tick++) {
-                    city = city.advance(speed.stepsPerTick);
+                    city = simulation.advance(city, speed.stepsPerTick);
                 }
-                assertEquals(City.found(TERRAIN).advance(steps), city, speed.id());
+                assertEquals(new Simulation(TERRAIN).advance(City.found(TERRAIN), steps), city, speed.id());
             }
         }
     }
 
     @Test
     void pauseStopsTime() {
-        assertEquals(City.found(TERRAIN), City.found(TERRAIN).advance(Speed.PAUSED.stepsPerTick));
+        assertEquals(City.found(TERRAIN), new Simulation(TERRAIN).advance(City.found(TERRAIN), Speed.PAUSED.stepsPerTick));
     }
 
     @Test

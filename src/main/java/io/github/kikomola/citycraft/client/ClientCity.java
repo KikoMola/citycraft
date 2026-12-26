@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.Demand;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Span;
@@ -37,8 +38,10 @@ public final class ClientCity {
     private final CityWorks works;
     private final UtilityTool utilityTool;
     private final RoadTool roadTool;
+    private final ZoneTool zoneTool;
     private City city;
     private Landscape landscape;
+    private Demand demand;
     private Speed speed;
     /** A que velocidad se vuelve al quitar la pausa. */
     private Speed pace = Speed.NORMAL;
@@ -64,6 +67,8 @@ public final class ClientCity {
         works = new CityWorks(this);
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
+        zoneTool = new ZoneTool(this);
+        demand = Demand.of(city);
         // Los chunks que ya hubieran llegado estan sin vestir.
         city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
         city.utilities().buildings().forEach(building -> works.rebuild(Landscape.regions(building)));
@@ -80,15 +85,26 @@ public final class ClientCity {
             clear();
             current = new ClientCity(welcome);
         } else if (message instanceof Payloads.Pulse pulse && current != null) {
-            current.city = new City(pulse.step(), pulse.money(), pulse.population(), current.city.roads(), current.city.utilities());
+            current.city = new City(pulse.step(), pulse.money(), pulse.population(), current.city.roads(), current.city.utilities(),
+                    current.city.zones(), current.city.life());
+            current.demand = Demand.of(current.city);
             current.speed = pulse.speed();
         } else if (message instanceof Payloads.RoadChange change && current != null) {
-            current.change(current.city.roads().apply(change.patch()), current.city.utilities(), !change.patch().removed().isEmpty());
+            current.change(current.city.roads().apply(change.patch()), current.city.utilities());
+            current.sound(!change.patch().removed().isEmpty());
         } else if (message instanceof Payloads.UtilityChange change && current != null) {
             Utilities before = current.city.utilities();
-            Utilities now = change.utilities();
-            current.change(current.city.roads(), now, now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
-                    || now.pipes().size() < before.pipes().size());
+            Utilities now = before.apply(change.patch());
+            current.change(current.city.roads(), now);
+            if (change.ordered()) {
+                current.sound(now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
+                        || now.pipes().size() < before.pipes().size());
+            }
+        } else if (message instanceof Payloads.ZoneChange change && current != null) {
+            City now = current.city;
+            current.city = new City(now.step(), now.money(), now.population(), now.roads(), now.utilities(), now.zones().apply(change.patch()), now.life());
+            current.scenery.refreshZones(change.patch().stream().map(packed -> packed >>> 3).toList());
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.GRASS_PLACE, 0.9F, 0.7F));
         }
     }
 
@@ -102,9 +118,10 @@ public final class ClientCity {
     }
 
     /** Cambia lo construido y pone al dia todo lo que se dibuja alrededor. */
-    private void change(RoadNetwork roads, Utilities utilities, boolean demolished) {
+    private void change(RoadNetwork roads, Utilities utilities) {
         Landscape before = landscape;
-        city = new City(city.step(), city.money(), city.population(), roads, utilities);
+        city = new City(city.step(), city.money(), city.population(), roads, utilities, city.zones(), city.life());
+        demand = Demand.of(city);
         landscape = new Landscape(terrain, city);
         camera.setLandscape(landscape);
         Set<Long> regions = new HashSet<>();
@@ -129,6 +146,9 @@ public final class ClientCity {
         farLand.rebuild(regions);
         marks.rebuild(regions);
         scenery.rebuild(regions);
+    }
+
+    private void sound(boolean demolished) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
                 demolished ? SoundEvents.DEEPSLATE_TILES_BREAK : SoundEvents.DEEPSLATE_TILES_PLACE, 0.8F, 0.6F));
     }
@@ -180,6 +200,15 @@ public final class ClientCity {
         return works;
     }
 
+    public ZoneTool zoneTool() {
+        return zoneTool;
+    }
+
+    /** Lo que pide la ciudad de cada zona. */
+    public Demand demand() {
+        return demand;
+    }
+
     public RoadTool roadTool() {
         return roadTool;
     }
@@ -212,6 +241,7 @@ public final class ClientCity {
     public void toggleTool(Tool wanted) {
         roadTool.cancel();
         utilityTool.cancel();
+        zoneTool.cancel();
         tool = tool == wanted ? null : wanted;
         showHelp &= tool == null; // se pisaria con el panel de la herramienta
     }
@@ -219,6 +249,7 @@ public final class ClientCity {
     public void dropTool() {
         roadTool.cancel();
         utilityTool.cancel();
+        zoneTool.cancel();
         tool = null;
     }
 

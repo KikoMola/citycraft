@@ -41,9 +41,9 @@ Decisiones que conviene tomar pronto, porque lo condicionan todo. Elige una con 
 
 Lo que ha decidido el dueño, en el orden en que se hace. Cada punto va en su rama y con su PR.
 
-1. **Viento y torre de agua.** Los aerogeneradores dependen del viento de cada zona, no de la altura, con su vista. La
+1. **Viento y torre de agua.** Hecho. Los aerogeneradores dependen del viento de cada zona, no de la altura, con su vista. La
    torre de agua sirve para empezar sin bomba.
-2. **Zonas y edificios que crecen.** Residencial y comercial de baja y de alta densidad, e industria. **Un solo edificio
+2. **Zonas y edificios que crecen.** Hecho. Residencial y comercial de baja y de alta densidad, e industria. **Un solo edificio
    por zona**: las variantes y los niveles, cuando el juego funcione. Crecen con calle, luz, agua y demanda, y se
    abandonan si algo falta mucho tiempo. Tres barras de demanda, que se irán equilibrando.
 3. **Presupuesto.** Impuesto por zona, gasto mensual y préstamo. Quedarse en negativo tiene que tener castigo, para que
@@ -83,7 +83,7 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
 - **`core/PowerStatus`** calcula a dónde llega la corriente. No se guarda: sale de lo construido, igual en los dos lados.
 - **Consumen las farolas**, y desde la fase 4 también las bombas, los desagües y las fuentes. Las centrales no tienen gasto mensual, porque aún
   no hay ingresos: hay que ponérselo cuando llegue el presupuesto.
-- Los edificios y el tendido se mandan enteros con cada cambio; las carreteras, solo lo que cambia.
+- Las carreteras, los edificios y las zonas se mandan solo con lo que cambia.
 
 ## Decidido en la fase 4
 
@@ -95,6 +95,21 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
   `BuildingKind`, con su consumo de luz (`load`).
 - **`client/UtilityTool`** lleva las herramientas de luz y de agua, y `client/UtilityScenery`, sus capas.
 - Lo que va en la orilla se engancha solo al hueco más cercano (`BuildingDraft.near`).
+
+## Decidido en las zonas
+
+- **`core/Zones`** guarda la zona de cada celda. Se puede marcar hasta 4 celdas desde una calle recta; en las diagonales
+  aún no crece nada. Una obra encima no borra la zona: vuelve a verse si se quita.
+- **`core/Simulation`** hace pasar el tiempo: una vez al día mueve a los vecinos, abandona lo que lleva mucho sin algo y
+  levanta edificios nuevos. Es determinista: la misma ciudad da siempre la misma, vaya a la velocidad que vaya.
+- **`core/Demand`** sale de los edificios y de la población, así que no se guarda ni se manda. Sus números están arriba
+  del archivo: son los que hay que tocar para equilibrarla.
+- **`core/Life`** lleva los vecinos de cada edificio y los días que está sin algo, con los plazos del abandono.
+- **Los edificios que crecen** son `BuildingKind` con `zone`, y miran a su calle (`Building.facing`). Se pintan en
+  `world/ZonePainter`, siempre con la calle delante, y él los gira. Para añadir variantes: ahí, en `BuildingKind.of` y en
+  `client/FarLand`, que es como se ven de lejos.
+- **Un poste ocupa su celda** y puede partir un solar: conviene llevar el tendido por el fondo de la manzana.
+- Las mallas lejanas y las capas se rehacen por turnos (`client/TiledMesh`), para que una ciudad que crece no dé tirones.
 
 ## Lo que vale del otro mod
 

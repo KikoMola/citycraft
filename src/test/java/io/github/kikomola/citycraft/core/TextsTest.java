@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -73,7 +74,13 @@ class TextsTest {
             keys.add("problem." + problem.id());
         }
         for (BuildingKind kind : BuildingKind.values()) {
-            keys.addAll(List.of("build." + kind.id(), "build." + kind.id() + ".desc"));
+            keys.add("build." + kind.id());
+            if (kind.zone == null) {
+                keys.add("build." + kind.id() + ".desc");
+            }
+        }
+        for (Zone zone : Zone.values()) {
+            keys.addAll(List.of("zone." + zone.id(), "zone." + zone.id() + ".desc", "demand." + zone.group.name().toLowerCase(Locale.ROOT)));
         }
         for (int month = 1; month <= Calendar.MONTHS_PER_YEAR; month++) {
             keys.add("month." + month);

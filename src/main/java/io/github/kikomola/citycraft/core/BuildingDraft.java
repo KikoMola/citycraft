@@ -76,8 +76,8 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
 
     /** Si alguna de las celdas de alrededor es de agua. */
     private static boolean onShore(Terrain terrain, Building building) {
-        for (int x = building.x() - 1; x <= building.x() + building.kind().width; x++) {
-            for (int z = building.z() - 1; z <= building.z() + building.kind().depth; z++) {
+        for (int x = building.x() - 1; x <= building.x() + building.width(); x++) {
+            for (int z = building.z() - 1; z <= building.z() + building.depth(); z++) {
                 if (terrain.isWater((int) Grid.center(x), (int) Grid.center(z))) {
                     return true;
                 }

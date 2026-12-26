@@ -2,28 +2,35 @@ package io.github.kikomola.citycraft.core;
 
 import java.util.Locale;
 
-/** Los edificios que se colocan a mano. */
+import javax.annotation.Nullable;
+
+/** Los edificios: unos se colocan a mano y otros crecen solos en las zonas. */
 public enum BuildingKind {
     /** Produce segun el viento que haga donde esta. */
-    WIND(1, 1, 3_000, Site.ANYWHERE, 0, 0),
-    COAL(4, 3, 15_000, Site.STREET, 0, 0),
-    PUMP(2, 2, 4_000, Site.SHORE, 60, 300),
+    WIND(1, 1, 3_000, Site.ANYWHERE, 0, 0, 0),
+    COAL(4, 3, 15_000, Site.STREET, 0, 0, 0),
+    PUMP(2, 2, 4_000, Site.SHORE, 60, 300, 0),
     /** Saca menos que una bomba, pero vale en cualquier sitio: para empezar. */
-    TOWER(1, 1, 1_500, Site.ANYWHERE, 15, 80),
-    DRAIN(2, 2, 3_500, Site.SHORE, 40, 300),
-    /** Una plaza con su fuente: lo primero que gasta agua. */
-    FOUNTAIN(2, 2, 1_500, Site.STREET, 10, 0);
+    TOWER(1, 1, 1_500, Site.ANYWHERE, 15, 80, 0),
+    DRAIN(2, 2, 3_500, Site.SHORE, 40, 300, 0),
+    /** Una plaza con su fuente. */
+    FOUNTAIN(2, 2, 1_500, Site.STREET, 10, 0, 20),
+    HOUSE(1, 2, Zone.RES_LOW, 10, 3, 5),
+    APARTMENTS(2, 2, Zone.RES_HIGH, 60, 20, 40),
+    SHOP(1, 2, Zone.COM_LOW, 15, 3, 6),
+    STORE(2, 2, Zone.COM_HIGH, 80, 18, 30),
+    FACTORY(3, 2, Zone.INDUSTRY, 60, 20, 20);
 
     /** Donde se puede poner. */
     public enum Site {
-        ANYWHERE, STREET, SHORE
+        ANYWHERE, STREET, SHORE, ZONE
     }
 
     /** Kilovatios de un aerogenerador donde menos y donde mas sopla. */
     public static final int CALM = 60;
     public static final int GALE = 360;
 
-    /** Lo que mide, en celdas. */
+    /** Lo que mide, en celdas: de ancho, a lo largo de la calle, y de fondo. */
     public final int width;
     public final int depth;
     public final int cost;
@@ -32,18 +39,47 @@ public enum BuildingKind {
     public final int load;
     /** Metros cubicos al dia que saca, o que traga un desague. */
     public final int flow;
+    /** Metros cubicos al dia que gasta. */
+    public final int water;
+    /** La zona en la que crece, o {@code null} si se coloca a mano. */
+    @Nullable
+    public final Zone zone;
+    /** Vecinos o empleos que caben. */
+    public final int room;
 
-    BuildingKind(int width, int depth, int cost, Site site, int load, int flow) {
+    BuildingKind(int width, int depth, int cost, Site site, int load, int flow, int water) {
+        this(width, depth, cost, site, load, flow, water, null, 0);
+    }
+
+    BuildingKind(int width, int depth, Zone zone, int load, int water, int room) {
+        this(width, depth, 0, Site.ZONE, load, 0, water, zone, room);
+    }
+
+    BuildingKind(int width, int depth, int cost, Site site, int load, int flow, int water, @Nullable Zone zone, int room) {
         this.width = width;
         this.depth = depth;
         this.cost = cost;
         this.site = site;
         this.load = load;
         this.flow = flow;
+        this.water = water;
+        this.zone = zone;
+        this.room = room;
     }
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** El edificio que crece en una zona. Por ahora, uno por zona. */
+    public static BuildingKind of(Zone zone) {
+        return switch (zone) {
+            case RES_LOW -> HOUSE;
+            case RES_HIGH -> APARTMENTS;
+            case COM_LOW -> SHOP;
+            case COM_HIGH -> STORE;
+            case INDUSTRY -> FACTORY;
+        };
     }
 
     /** Si da electricidad. */

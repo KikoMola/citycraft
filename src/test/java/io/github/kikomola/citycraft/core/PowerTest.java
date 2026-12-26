@@ -164,6 +164,7 @@ class PowerTest {
                 assertNull(city.utilities().at(node));
                 assertFalse(terrain.isWater((int) Grid.center(Road.nodeX(node)), (int) Grid.center(Road.nodeZ(node))));
             }
+            assertEquals(city.utilities(), Utilities.EMPTY.apply(Utilities.EMPTY.patchTo(city.utilities())));
             assertEquals(city.utilities(), new Utilities(city.utilities().buildings(), city.utilities().spans(), city.utilities().pipes()));
         }
     }

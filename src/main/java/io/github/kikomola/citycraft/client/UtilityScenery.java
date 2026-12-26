@@ -19,6 +19,7 @@ import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.world.WorksPainter;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -43,6 +44,7 @@ final class UtilityScenery implements AutoCloseable {
     private static final int SERVED = 0xA0FFC928;
     private static final int DARK = 0xB0E2452F;
     private static final int WET = 0xA03FA9F5;
+    private static final int FREE = 0x48FFFFFF;
     private static final int PIPE = 0xFF2C7FD0;
     /** Medio ancho de una tuberia en la capa, y en cuantos trozos se parte para seguir el terreno. */
     private static final double PIPE_WIDTH = 0.7;
@@ -50,7 +52,7 @@ final class UtilityScenery implements AutoCloseable {
 
     private final ClientCity city;
     private final TiledMesh wires;
-    /** La capa de cada herramienta. Se rehacen al ir a verlas, no con cada obra. */
+    /** La capa de cada herramienta. Se rehacen solo mientras se ven. */
     private final Map<Tool, TiledMesh> layers = new EnumMap<>(Tool.class);
 
     UtilityScenery(ClientCity city) {
@@ -63,7 +65,20 @@ final class UtilityScenery implements AutoCloseable {
 
     void rebuild(Collection<Long> regions) {
         wires.rebuild(regions);
-        closeLayers();
+        refresh();
+    }
+
+    /** Pone al dia las capas. */
+    void refresh() {
+        layers.values().forEach(TiledMesh::rebuildAll);
+    }
+
+    /** Solo la capa de zonas, y solo donde ha cambiado alguna celda. */
+    void refreshZones(Collection<Integer> cells) {
+        TiledMesh layer = layers.get(Tool.ZONES);
+        if (layer != null) {
+            layer.rebuild(cells.stream().map(cell -> Landscape.regions(cell)).flatMap(Collection::stream).toList());
+        }
     }
 
     private void closeLayers() {
@@ -185,12 +200,18 @@ final class UtilityScenery implements AutoCloseable {
 
     // --- Capa ---
 
-    /** @param tool la electricidad o el agua */
+    /** @param tool la electricidad, el agua o las zonas */
     void drawLayer(Tool tool, Vec3 eye, Matrix4f modelView, Matrix4f projection) {
         if (city.utilityTool().showsWind() && wind == null) {
             wind = new TiledMesh(this::wind);
         }
-        TiledMesh layer = city.utilityTool().showsWind() ? wind : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> cells(out, tile, key)));
+        TiledMesh layer = city.utilityTool().showsWind() ? wind : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> {
+            if (key == Tool.ZONES) {
+                zones(out, tile);
+            } else {
+                cells(out, tile, key);
+            }
+        }));
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
@@ -232,6 +253,34 @@ final class UtilityScenery implements AutoCloseable {
         }
     }
 
+    /** Las celdas reservadas, con su color, y las que se pueden reservar. */
+    private void zones(BufferBuilder out, int tile) {
+        Set<Integer> available = city.zoneTool().available();
+        for (int dx = 0; dx < TiledMesh.SIDE / Grid.CELL && tile != TiledMesh.OUTER; dx++) {
+            for (int dz = 0; dz < TiledMesh.SIDE / Grid.CELL; dz++) {
+                int x = TiledMesh.tileX(tile) / Grid.CELL + dx;
+                int z = TiledMesh.tileZ(tile) / Grid.CELL + dz;
+                int cell = Road.node(x, z);
+                Zone zone = city.city().zones().at(cell);
+                if (available.contains(cell)) {
+                    cell(out, city.landscape(), x, z, zone == null ? FREE : 0xA0000000 | color(zone));
+                } else if (zone != null && !city.city().utilities().isFree(cell)) {
+                    cell(out, city.landscape(), x, z, 0xC0000000 | color(zone));
+                }
+            }
+        }
+    }
+
+    static int color(Zone zone) {
+        return switch (zone) {
+            case RES_LOW -> 0x7ED957;
+            case RES_HIGH -> 0x2E9E3F;
+            case COM_LOW -> 0x63C5F2;
+            case COM_HIGH -> 0x2767D6;
+            case INDUSTRY -> 0xF2C230;
+        };
+    }
+
     /** De nada, donde no sopla, a blanco azulado donde mas. */
     private void wind(BufferBuilder out, int tile) {
         if (tile == TiledMesh.OUTER) {
@@ -250,11 +299,11 @@ final class UtilityScenery implements AutoCloseable {
 
     /** Si un edificio necesita la corriente, o tiene que ver con el agua. */
     private static boolean consumes(Building building, Tool tool) {
-        return tool == Tool.POWER ? building.kind().load > 0 : !building.kind().isPlant();
+        return !building.abandoned() && (tool == Tool.POWER ? building.kind().load > 0 : !building.kind().isPlant());
     }
 
     private static boolean served(Landscape landscape, Building building, int cell, Set<Integer> served, Tool tool) {
-        if (building != null && tool == Tool.WATER && building.kind() != BuildingKind.FOUNTAIN) {
+        if (building != null && tool == Tool.WATER && building.kind().flow > 0) {
             return landscape.power().served().contains(building.key()); // una bomba o un desague: si estan en marcha
         }
         return served.contains(building == null ? cell : building.key());
