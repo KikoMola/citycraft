@@ -94,6 +94,8 @@ public class CityScreen extends Screen {
     private static final int VIEWS_WIDTH = 152;
     private static final int SUN_WIDTH = 176;
     private static final int SUN_HEIGHT = 164;
+    private static final int SOUND_WIDTH = 150;
+    private static final int SOUND_HEIGHT = 36;
     private static final int BUDGET_WIDTH = 210;
     private static final int BUDGET_HEIGHT = 194;
     private static final int BUDGET_Y = 26;
@@ -149,6 +151,8 @@ public class CityScreen extends Screen {
     private UiButton budget;
     private UiButton eye;
     private UiButton sun;
+    private UiButton sound;
+    private UiSlider volume;
     /** Lo del menu del sol. Los que mueven el sol a mano solo valen si esta quieto. */
     private final List<AbstractWidget> sunMenu = new ArrayList<>();
     private final List<UiSlider> sunSliders = new ArrayList<>();
@@ -250,7 +254,10 @@ public class CityScreen extends Screen {
         }
         sun = addRenderableWidget(topButton(right - 84, "citycraft.sun", (g, fx, fy, w, h, color) -> Ui.icon(g, Ui.SUN, fx + 4, fy + 4, 0xFFFFD35A), city::toggleSun));
         sunButtons();
-        addRenderableWidget(topButton(right - 105, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
+        sound = addRenderableWidget(topButton(right - 105, "citycraft.sound", UiButton.glyph(Ui.SOUND), city::toggleSound));
+        volume = addRenderableWidget(new UiSlider(width - 4 - SOUND_WIDTH + 8, BUDGET_Y + 8, SOUND_WIDTH - 16, Component.translatable("citycraft.sound.volume"), 0, 1, SunOptions.VOLUME::get,
+                SunOptions.VOLUME::set, SunOptions::save, value -> value < 0.01 ? Component.translatable("citycraft.sound.off") : Component.translatable("citycraft.sound.percent", Math.round(value * 100))));
+        addRenderableWidget(topButton(right - 126, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
     }
 
     private void sunButtons() {
@@ -701,6 +708,8 @@ public class CityScreen extends Screen {
         budget.setSelected(city.showBudget());
         eye.setSelected(city.view() != null);
         sun.setSelected(city.showSun());
+        sound.setSelected(city.showSound());
+        volume.visible = city.showSound();
         sunMenu.forEach(widget -> widget.visible = city.showSun());
         sunSliders.forEach(slider -> slider.active = !SunOptions.MOVES.get());
         sunStill.setSelected(!SunOptions.MOVES.get());
@@ -841,6 +850,9 @@ public class CityScreen extends Screen {
         }
         if (city.showSun()) {
             sunPanel(g, city);
+        }
+        if (city.showSound()) {
+            Ui.panel(g, width - 4 - SOUND_WIDTH, BUDGET_Y, SOUND_WIDTH, SOUND_HEIGHT);
         }
         gifts.clear();
         if (city.showGoals()) {
@@ -1270,7 +1282,7 @@ public class CityScreen extends Screen {
         int y = 4;
         for (Component text : texts) {
             int w = font.width(text) + 16;
-            if (x > 4 && x + w > width - 8 - 7 * 21) {
+            if (x > 4 && x + w > width - 8 - 8 * 21) {
                 x = 4; // que no se meta debajo de los botones
                 y += 20;
             }
@@ -1871,6 +1883,7 @@ public class CityScreen extends Screen {
         overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
         overPanel |= city != null && city.showSun() && mouseX >= width - 4 - SUN_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SUN_HEIGHT;
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
+        overPanel |= city != null && city.showSound() && mouseX >= width - 4 - SOUND_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SOUND_HEIGHT;
         overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + GOALS_HEIGHT;
         return mouseY >= height - BAR || overPanel || overParty(mouseX, mouseY) || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }

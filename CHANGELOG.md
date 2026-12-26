@@ -88,5 +88,7 @@
 - Semáforos en los cruces de las avenidas. Salen solos, y pasa por ellos algo menos de tráfico que por una rotonda.
 - Los avisos de arriba ya no se meten debajo de los botones.
 - Demoler una carretera ya no puede cerrar el juego.
+- Sonido: el tráfico, los pájaros del campo y los parques, el río, las obras, los incendios y sus sirenas, según lo que se
+  tenga cerca y lo alta que esté la cámara. El volumen se cambia con el botón del altavoz.
 - Al cambiar el tamaño de la ventana, los botones de las líneas y de los impuestos siguen funcionando.
 - Logo del mod.

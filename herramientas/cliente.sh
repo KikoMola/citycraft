@@ -1,12 +1,13 @@
 # Abre el juego sin monitor, lo maneja y saca capturas. Uso: . herramientas/cliente.sh; abre; pon; cl 960 485; fo menu; cierra
 # Una vez por contenedor: apt-get update; apt-get install -y -qq xvfb xdotool mesa-utils libgl1-mesa-dri libglx-mesa0 imagemagick x11-utils
 # Y otra vez por contenedor, con red: ./gradlew prepareClientRun, que baja los recursos del juego (800 MB, un par de minutos)
+# Para grabar lo que suena: VOLUMEN=1.0 ALSOFT_DRIVERS=wave ALSOFT_CONF=archivo, con "[wave]" y "file = salida.wav" dentro
 R=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel); T=${T:-/tmp/cliente}; mkdir -p $T; PANT=:${PANT_N:-8}
 espera(){ for i in $(seq ${3:-50}); do grep -qE "$2" $1 2>/dev/null && return 0; sleep 1; done; echo "no aparece: $2"; return 1; }
 abre(){ # idioma (es_es, en_us). Tarda alrededor de minuto y medio: lanzarlo en su propia llamada
   mkdir -p $R/run; O=$R/run/options.txt; touch $O
   sed -i -E '/^(override|lang:|tutorialStep|pauseOnLostFocus|soundCategory_master|guiScale|maxFps|onboardAccessibility)/d' $O
-  printf 'overrideWidth:1920\noverrideHeight:1080\nlang:%s\ntutorialStep:none\npauseOnLostFocus:false\nsoundCategory_master:0.0\nguiScale:0\nmaxFps:60\nonboardAccessibility:false\n' ${1:-es_es} >> $O
+  printf 'overrideWidth:1920\noverrideHeight:1080\nlang:%s\ntutorialStep:none\npauseOnLostFocus:false\nsoundCategory_master:%s\nguiScale:0\nmaxFps:60\nonboardAccessibility:false\n' ${1:-es_es} ${VOLUMEN:-0.0} >> $O
   Xvfb $PANT -screen 0 1920x1080x24 +extension GLX > $T/xvfb.log 2>&1 & echo $! > $T/xvfb.pid; sleep 1; : > $T/cliente.log
   ( cd $R; DISPLAY=$PANT LIBGL_ALWAYS_SOFTWARE=1 setsid ./gradlew runClient --offline > $T/cliente.log 2>&1 & echo $! > $T/cliente.pid )
   espera $T/cliente.log 'Sound engine started|BUILD FAILED|OpenAL|Created: .*gui.png' 110; }

@@ -17,6 +17,8 @@ public final class SunOptions {
     public static final ModConfigSpec.BooleanValue SHADOWS = BUILDER.define("shadows", true);
     /** Las ventanas, las farolas y los faros encendidos cuando se hace de noche. */
     public static final ModConfigSpec.BooleanValue LIGHTS = BUILDER.define("night_lights", true);
+    /** El volumen de lo que suena en la ciudad. No tiene que ver con el sol, pero va en el mismo archivo. */
+    public static final ModConfigSpec.DoubleValue VOLUME = BUILDER.defineInRange("city_volume", 0.7, 0, 1);
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private SunOptions() {

@@ -436,5 +436,9 @@
   "citycraft.road.roundabout_fountain.desc": "Grande, de dos carriles",
   "citycraft.road.roundabout_trees": "Rotonda con arboleda",
   "citycraft.road.roundabout_trees.desc": "Grande, de dos carriles",
-  "citycraft.roundabouts": "Rotondas"
+  "citycraft.roundabouts": "Rotondas",
+  "citycraft.sound": "Sonido",
+  "citycraft.sound.volume": "La ciudad",
+  "citycraft.sound.off": "En silencio",
+  "citycraft.sound.percent": "%s %%"
 }

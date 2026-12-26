@@ -54,6 +54,7 @@ public final class ClientCity {
     private final BusTool busTool;
     private final TramTool tramTool;
     private final SunLight sun;
+    private final Soundscape sounds;
     private City city;
     private Landscape landscape;
     private Demand demand;
@@ -68,6 +69,7 @@ public final class ClientCity {
     private boolean showBudget;
     private boolean showSun;
     private boolean showGoals;
+    private boolean showSound;
     /** Lo que se acaba de alcanzar, y hasta cuando se celebra. */
     @Nullable
     private Milestone reached;
@@ -103,6 +105,7 @@ public final class ClientCity {
         busTool = new BusTool(this);
         tramTool = new TramTool(this);
         sun = new SunLight(this);
+        sounds = new Soundscape(this);
         count();
         // Los chunks que ya hubieran llegado estan sin vestir.
         city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
@@ -132,6 +135,9 @@ public final class ClientCity {
             Utilities before = current.city.utilities();
             Utilities now = before.apply(change.patch());
             current.change(current.city.roads(), now);
+            if (!change.ordered()) {
+                current.sounds.built(now.buildings().stream().filter(building -> building.kind().zone != null && before.building(building.key()) == null).toList());
+            }
             if (change.ordered()) {
                 current.sound(now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
                         || now.pipes().size() < before.pipes().size());
@@ -410,6 +416,7 @@ public final class ClientCity {
         showBudget = false;
         showSun = false;
         showGoals = false;
+        showSound = false;
     }
 
     @Nullable
@@ -461,6 +468,7 @@ public final class ClientCity {
         showHelp = false;
         showSun = false;
         showGoals = false;
+        showSound = false;
     }
 
     /** Si estan abiertos los objetivos. */
@@ -470,6 +478,23 @@ public final class ClientCity {
 
     public void toggleGoals() {
         showGoals = !showGoals;
+        showSound = false;
+        showBudget = false;
+        showSun = false;
+        showHelp = false;
+    }
+
+    Soundscape sounds() {
+        return sounds;
+    }
+
+    public boolean showSound() {
+        return showSound;
+    }
+
+    public void toggleSound() {
+        showSound = !showSound;
+        showGoals = false;
         showBudget = false;
         showSun = false;
         showHelp = false;
@@ -485,5 +510,6 @@ public final class ClientCity {
         showBudget = false;
         showHelp = false;
         showGoals = false;
+        showSound = false;
     }
 }
