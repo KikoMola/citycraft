@@ -23,11 +23,41 @@ final class ZonePainter extends Lot {
     static void paint(Canvas canvas, Building building) {
         ZonePainter painter = new ZonePainter(canvas, building);
         switch (building.kind()) {
-            case HOUSE -> painter.house();
-            case APARTMENTS -> painter.apartments();
-            case SHOP -> painter.shop();
-            case STORE -> painter.store();
-            case FACTORY -> painter.factory();
+            case HOUSE -> {
+                switch (building.design()) {
+                    case 0 -> painter.house();
+                    case 1 -> painter.villa();
+                    default -> painter.bungalow();
+                }
+            }
+            case APARTMENTS -> {
+                switch (building.design()) {
+                    case 0 -> painter.apartments();
+                    case 1 -> painter.terraces();
+                    default -> painter.slab();
+                }
+            }
+            case SHOP -> {
+                switch (building.design()) {
+                    case 0 -> painter.shop();
+                    case 1 -> painter.cafe();
+                    default -> painter.market();
+                }
+            }
+            case STORE -> {
+                switch (building.design()) {
+                    case 0 -> painter.store();
+                    case 1 -> painter.setback();
+                    default -> painter.cylinder();
+                }
+            }
+            case FACTORY -> {
+                switch (building.design()) {
+                    case 0 -> painter.factory();
+                    case 1 -> painter.silos();
+                    default -> painter.warehouse();
+                }
+            }
             default -> throw new IllegalArgumentException(building.kind().id());
         }
     }
@@ -223,5 +253,253 @@ final class ZonePainter extends Lot {
         box(21, 0, 3, 22, 1, 8, Blocks.ORANGE_CONCRETE);
         box(18, 2, 4, 19, 3, 9, Blocks.GREEN_CONCRETE);
         box(21, 0, 10, 22, 0, 13, Blocks.BARREL);
+    }
+
+    // --- Las otras formas ---
+
+    /** El jardin de atras: setos, un arbol y, en el nivel mas alto, piscina. */
+    private void garden(int from) {
+        for (int v = from; v < 16; v++) {
+            leaf(0, 0, v, Blocks.AZALEA_LEAVES);
+            leaf(7, 0, v, Blocks.AZALEA_LEAVES);
+        }
+        low(1, 15, 6, 15);
+        boolean left = look % 2 == 0;
+        tree(left ? 2 : 5, 13, 3);
+        if (grade > 2) {
+            int pool = left ? 4 : 1;
+            box(pool, -1, 11, pool + 2, -1, 14, Blocks.SMOOTH_QUARTZ);
+            box(pool + 1, -1, 12, pool + 1, -1, 13, Blocks.LIGHT_BLUE_CONCRETE);
+            box(pool, 0, 11, pool + 2, 0, 14, Blocks.AIR);
+        }
+    }
+
+    /** Una casa moderna: dos cubos, el de arriba volado sobre la entrada, y terraza. */
+    private void villa() {
+        box(0, -1, 0, 7, -1, 15, Blocks.GRASS_BLOCK);
+        box(3, -1, 0, 5, -1, 3, Blocks.SMOOTH_STONE);
+        Block wall = look < 2 ? Blocks.WHITE_CONCRETE : Blocks.LIGHT_GRAY_CONCRETE;
+        Block wood = look % 2 == 0 ? Blocks.STRIPPED_SPRUCE_WOOD : Blocks.STRIPPED_OAK_WOOD;
+        walls(1, 0, 4, 6, 3, 9, wall, 4, 4);
+        box(4, 0, 4, 4, 1, 4, Blocks.DARK_OAK_PLANKS);
+        walls(0, 4, 2, 5, 6 + (grade > 1 ? 1 : 0), 8, wood, 4, 3);
+        int top = grade > 1 ? 8 : 7;
+        box(0, top, 2, 5, top, 8, Blocks.GRAY_CONCRETE);
+        box(6, 4, 4, 6, 4, 9, Blocks.SMOOTH_STONE);
+        box(1, 4, 9, 6, 4, 9, Blocks.SMOOTH_STONE);
+        box(6, 5, 4, 6, 5, 9, Blocks.LIGHT_BLUE_STAINED_GLASS);
+        if (grade > 1) {
+            box(1, top + 1, 4, 3, top + 1, 6, Blocks.BLUE_STAINED_GLASS);
+            leaf(1, 0, 1, Blocks.FLOWERING_AZALEA_LEAVES);
+            leaf(6, 0, 1, Blocks.FLOWERING_AZALEA_LEAVES);
+        }
+        garden(10);
+    }
+
+    /** Una casa baja y larga, con porche y tejado a cuatro aguas. */
+    private void bungalow() {
+        box(0, -1, 0, 7, -1, 15, Blocks.GRASS_BLOCK);
+        box(3, -1, 0, 4, -1, 2, Blocks.STONE_BRICKS);
+        Block wall = WALLS[(look + 1) % 4];
+        int height = grade > 1 ? 6 : 3;
+        walls(1, 0, 3, 6, height, 10, wall, 3 + (grade > 1 ? 1 : 0), 2);
+        box(3, 0, 3, 3, 1, 3, Blocks.DARK_OAK_PLANKS);
+        for (int step = 0; step < 4; step++) {
+            box(step, height + 1 + step, 2 + step, 7 - step, height + 1 + step, 11 - step, ROOFS[(look + 2) % 4]);
+        }
+        box(1, 3, 1, 6, 3, 2, Blocks.SPRUCE_PLANKS);
+        box(1, 0, 1, 1, 2, 1, Blocks.STRIPPED_SPRUCE_WOOD);
+        box(6, 0, 1, 6, 2, 1, Blocks.STRIPPED_SPRUCE_WOOD);
+        if (grade > 1) {
+            leaf(2, 0, 1, Blocks.FLOWERING_AZALEA_LEAVES);
+            leaf(5, 0, 1, Blocks.FLOWERING_AZALEA_LEAVES);
+        }
+        garden(12);
+    }
+
+    /** Un bloque que se retranquea hacia arriba, con terrazas verdes. */
+    private void terraces() {
+        box(0, -1, 0, 15, -1, 15, Blocks.GRASS_BLOCK);
+        box(6, -1, 0, 9, -1, 2, Blocks.SMOOTH_STONE);
+        Block wall = grade == 3 ? Blocks.QUARTZ_BLOCK : look % 2 == 0 ? Blocks.SMOOTH_SANDSTONE : Blocks.LIGHT_GRAY_TERRACOTTA;
+        int third = 4 * (grade + 1);
+        for (int part = 0; part < 3; part++) {
+            int y = part * third;
+            int in = part * 2;
+            walls(1 + in, y, 2 + in, 14 - in, y + third - 1, 13 - in, wall, 4, 2);
+            box(1 + in, y + third, 2 + in, 14 - in, y + third, 13 - in, part == 2 ? Blocks.GRAY_CONCRETE : Blocks.SMOOTH_STONE);
+            for (int u = 1 + in; u <= 14 - in && part < 2; u++) {
+                leaf(u, y + third + 1, 2 + in, Blocks.AZALEA_LEAVES);
+                leaf(u, y + third + 1, 13 - in, u % 3 == 0 ? Blocks.FLOWERING_AZALEA_LEAVES : Blocks.AZALEA_LEAVES);
+            }
+        }
+        box(6, 0, 2, 9, 2, 2, Blocks.LIGHT_GRAY_STAINED_GLASS);
+        box(5, 3, 1, 10, 3, 1, Blocks.SMOOTH_STONE);
+        box(7, 3 * third + 1, 7, 9, 3 * third + 2, 9, Blocks.LIGHT_GRAY_CONCRETE);
+        low(0, 0, 4, 0);
+        low(11, 0, 15, 0);
+    }
+
+    /** Un bloque estrecho con franjas de color y los balcones en las esquinas. */
+    private void slab() {
+        box(0, -1, 0, 15, -1, 15, Blocks.GRASS_BLOCK);
+        box(3, -1, 0, 12, -1, 3, Blocks.SMOOTH_STONE);
+        Block[] stripes = {Blocks.LIGHT_BLUE_TERRACOTTA, Blocks.YELLOW_TERRACOTTA, Blocks.GREEN_TERRACOTTA, Blocks.RED_TERRACOTTA};
+        Block wall = grade == 3 ? Blocks.SMOOTH_QUARTZ : Blocks.WHITE_TERRACOTTA;
+        int top = 12 * (grade + 1);
+        walls(2, 0, 4, 13, top - 1, 11, wall, 4, 3);
+        for (int y = 3; y < top; y += 4) {
+            box(2, y, 4, 13, y, 4, stripes[look]);
+            box(2, y, 11, 13, y, 11, stripes[look]);
+            for (int u : new int[] {1, 12}) {
+                box(u, y, 2, u + 2, y, 4, Blocks.SMOOTH_STONE);
+                box(u, y + 1, 2, u + 2, y + 1, 2, Blocks.LIGHT_GRAY_STAINED_GLASS);
+            }
+        }
+        box(1, top - 1, 2, 3, top + 1, 4, Blocks.AIR);
+        box(12, top - 1, 2, 14, top + 1, 4, Blocks.AIR);
+        walls(2, top - 4, 4, 13, top - 1, 11, wall, 4, 3);
+        box(2, top, 4, 13, top, 11, Blocks.SMOOTH_STONE);
+        rim(2, top + 1, 4, 13, 11, stripes[look]);
+        box(6, 0, 4, 9, 2, 4, Blocks.LIGHT_GRAY_STAINED_GLASS);
+        box(5, top + 1, 6, 7, top + 3, 9, Blocks.LIGHT_GRAY_CONCRETE);
+        tree(2, 14, 4);
+        tree(8, 14, 3);
+        tree(13, 14, 4);
+    }
+
+    /** Un cafe con terraza delante. */
+    private void cafe() {
+        box(0, -1, 0, 7, -1, 15, Blocks.POLISHED_ANDESITE);
+        Block wall = look % 2 == 0 ? Blocks.WHITE_TERRACOTTA : Blocks.SMOOTH_SANDSTONE;
+        int height = 3 + 4 * grade;
+        walls(0, 0, 4, 7, height, 12, wall, 4, 2);
+        box(1, 0, 4, 6, 2, 4, Blocks.GLASS);
+        box(3, 0, 4, 4, 1, 4, Blocks.DARK_OAK_PLANKS);
+        for (int u = 0; u < 8; u++) {
+            box(u, 3, 3, u, 3, 4, u % 2 == 0 ? AWNINGS[look] : Blocks.WHITE_WOOL);
+        }
+        for (int step = 0; step < 4; step++) {
+            box(step, height + 1 + step, 4, 7 - step, height + 1 + step, 12, ROOFS[(look + 1) % 4]);
+        }
+        // Mesas con sombrilla
+        for (int u : new int[] {1, 6}) {
+            box(u, 0, 1, u, 1, 1, Blocks.OAK_FENCE);
+            box(u - 1, 2, 0, u + 1, 2, 2, AWNINGS[(look + 1) % 4]);
+        }
+        box(1, 0, 14, 2, 1, 14, Blocks.BARREL);
+    }
+
+    /** Un mercado con lucernario y puestos de fruta. */
+    private void market() {
+        box(0, -1, 0, 7, -1, 15, Blocks.SMOOTH_STONE);
+        Block wall = look % 2 == 0 ? Blocks.LIGHT_GRAY_TERRACOTTA : Blocks.BRICKS;
+        int height = 1 + 4 * grade;
+        walls(0, 0, 2, 7, height, 12, wall, 4, 6);
+        box(1, 0, 2, 6, 2, 2, Blocks.GLASS);
+        box(3, 0, 2, 4, 1, 2, Blocks.AIR);
+        box(3, 0, 3, 4, 1, 3, Blocks.DARK_OAK_PLANKS);
+        box(0, 3, 1, 7, 4, 2, AWNINGS[look]);
+        box(0, height + 1, 2, 7, height + 1, 12, Blocks.GRAY_CONCRETE);
+        box(2, height + 1, 4, 5, height + 2, 10, Blocks.LIGHT_BLUE_STAINED_GLASS);
+        rim(0, height + 2, 2, 7, 12, Blocks.SMOOTH_STONE_SLAB);
+        set(0, 0, 0, Blocks.MELON);
+        set(1, 0, 0, Blocks.HAY_BLOCK);
+        set(6, 0, 0, Blocks.PUMPKIN);
+        set(7, 0, 0, Blocks.BARREL);
+        box(5, 0, 13, 6, 1, 14, Blocks.BARREL);
+    }
+
+    /** Una torre que se estrecha en tres tramos. */
+    private void setback() {
+        box(0, -1, 0, 15, -1, 15, Blocks.POLISHED_ANDESITE);
+        walls(0, 0, 1, 15, 6, 14, Blocks.SMOOTH_STONE, 4, 5);
+        box(1, 0, 1, 14, 2, 1, Blocks.GLASS);
+        box(0, 3, 0, 15, 3, 1, look % 2 == 0 ? Blocks.ORANGE_CONCRETE : Blocks.LIME_CONCRETE);
+        box(0, 7, 1, 15, 7, 14, Blocks.SMOOTH_STONE);
+        Block frame = grade == 3 ? Blocks.QUARTZ_BLOCK : look < 2 ? Blocks.BRICKS : Blocks.LIGHT_GRAY_CONCRETE;
+        int part = 4 * (grade + 1);
+        for (int i = 0; i < 3; i++) {
+            int y = 8 + i * part;
+            walls(2 + i, y, 3 + i, 13 - i, y + part - 1, 12 - i, frame, 4, 1);
+            box(2 + i, y + part, 3 + i, 13 - i, y + part, 12 - i, Blocks.SMOOTH_STONE);
+        }
+        int top = 8 + 3 * part;
+        box(6, top + 1, 6, 9, top + 3, 9, frame);
+        box(7, top + 4, 7, 8, top + 9, 8, Blocks.IRON_BLOCK);
+    }
+
+    /** Una torre redonda de cristal. */
+    private void cylinder() {
+        box(0, -1, 0, 15, -1, 15, Blocks.POLISHED_ANDESITE);
+        walls(1, 0, 1, 14, 4, 14, Blocks.QUARTZ_BLOCK, 5, 4);
+        box(2, 0, 1, 13, 2, 1, Blocks.GLASS);
+        box(1, 5, 1, 14, 5, 14, Blocks.GRASS_BLOCK);
+        Block glass = grade == 3 ? Blocks.LIGHT_BLUE_STAINED_GLASS : look % 2 == 0 ? Blocks.GREEN_STAINED_GLASS : Blocks.BLUE_STAINED_GLASS;
+        int top = 21 + 12 * grade;
+        for (int y = 5; y <= top; y++) {
+            boolean slab = y % 4 == 1 || y == top;
+            for (int u = 2; u <= 13; u++) {
+                for (int v = 2; v <= 13; v++) {
+                    double away = Math.hypot(u - 7.5, v - 7.5);
+                    if (away <= 5.9 && (away > 4.9 || slab)) {
+                        set(u, y, v, slab ? Blocks.WHITE_CONCRETE : glass);
+                    } else if (away <= 4.9 && away > 3.9) {
+                        set(u, y, v, Blocks.LIGHT_BLUE_TERRACOTTA);
+                    }
+                }
+            }
+        }
+        for (int u : new int[] {2, 13}) {
+            for (int v : new int[] {2, 13}) {
+                leaf(u, 6, v, Blocks.AZALEA_LEAVES);
+            }
+        }
+        box(6, top + 1, 6, 9, top + 2, 9, Blocks.LIGHT_GRAY_CONCRETE);
+    }
+
+    /** Una planta con silos y tuberias. En el nivel mas alto, los silos son blancos y el humo desaparece. */
+    private void silos() {
+        box(0, -1, 0, 23, -1, 15, Blocks.GRAY_CONCRETE);
+        box(0, -1, 0, 23, -1, 0, Blocks.YELLOW_CONCRETE);
+        Block tank = grade == 3 ? Blocks.WHITE_CONCRETE : grade == 2 ? Blocks.LIGHT_BLUE_CONCRETE : Blocks.LIGHT_GRAY_CONCRETE;
+        walls(1, 0, 3, 10, 6, 13, look % 2 == 0 ? Blocks.BROWN_TERRACOTTA : Blocks.CYAN_TERRACOTTA, 4, 3);
+        box(1, 7, 3, 10, 7, 13, Blocks.LIGHT_GRAY_CONCRETE);
+        box(3, 0, 3, 7, 3, 3, Blocks.IRON_BLOCK);
+        for (double u : new double[] {14, 20}) {
+            for (double v : new double[] {5, 11}) {
+                round(u, 0, v, 2.6, 10, tank);
+                round(u, 6, v, 2.6, 6, Blocks.WHITE_CONCRETE);
+                round(u, 11, v, 1.6, 11, Blocks.IRON_BLOCK);
+            }
+        }
+        box(11, 5, 8, 22, 5, 8, Blocks.WAXED_COPPER_BLOCK);
+        box(17, 0, 8, 17, 12, 8, Blocks.WAXED_COPPER_BLOCK);
+        if (grade == 3) {
+            box(2, 8, 5, 9, 8, 11, Blocks.BLUE_STAINED_GLASS);
+        }
+    }
+
+    /** Un almacen largo con muelles de carga y contenedores apilados. */
+    private void warehouse() {
+        box(0, -1, 0, 23, -1, 15, Blocks.GRAY_CONCRETE);
+        Block[] colors = {Blocks.BLUE_TERRACOTTA, Blocks.RED_TERRACOTTA, Blocks.GREEN_TERRACOTTA, Blocks.ORANGE_TERRACOTTA};
+        Block wall = grade == 3 ? Blocks.WHITE_CONCRETE : Blocks.LIGHT_GRAY_CONCRETE;
+        walls(1, 0, 5, 22, 8, 14, wall, 9, 21);
+        box(1, 6, 5, 22, 7, 5, colors[look]);
+        box(1, 9, 5, 22, 9, 14, Blocks.LIGHT_GRAY_TERRACOTTA);
+        for (int gate = 2; gate <= 18; gate += 4) {
+            box(gate, 0, 5, gate + 2, 3, 5, Blocks.IRON_BLOCK);
+            box(gate, 4, 4, gate + 2, 4, 4, Blocks.YELLOW_CONCRETE);
+        }
+        for (int u = 3; u <= 20; u += 4) {
+            box(u, 10, 7, u + 1, 10, 12, grade > 1 ? Blocks.BLUE_STAINED_GLASS : Blocks.LIGHT_BLUE_STAINED_GLASS);
+        }
+        box(1, 0, 1, 4, 1, 2, Blocks.BLUE_CONCRETE);
+        box(1, 2, 1, 4, 3, 2, Blocks.ORANGE_CONCRETE);
+        box(19, 0, 1, 22, 1, 2, Blocks.GREEN_CONCRETE);
+        if (grade == 3) {
+            tree(11, 2, 3);
+        }
     }
 }

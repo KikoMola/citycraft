@@ -80,7 +80,7 @@ pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para 
 Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 
 1. **Niveles de edificios.** Hecho. Tres por zona, que suben con el valor del suelo y los estudios.
-2. **Más variedad.** Dos o tres edificios distintos por zona y nivel.
+2. **Más variedad.** Hecho. Dos o tres edificios distintos por zona y nivel.
 3. **Incendios y bomberos.** Parque pequeño y central; sin ellos, el fuego puede pasar al edificio de al lado. Pocos
    incendios, y nunca en pueblos de menos de 200 vecinos.
 4. **Parques y ocio.** Parque infantil, parque grande y campo de deportes.
@@ -236,6 +236,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
   la luz, el agua y la contaminación se piden al edificio (`building.room()`…) y no a su clase, que son los del nivel 1.
 - Las tiendas y las fábricas suben si hay gente para sus empleos, aunque la demanda esté a cero: tiran de la ciudad.
 - Nada sube si no sobran luz y agua: mejorar no puede dejar a nadie sin servicio.
+- **La forma** de cada edificio (`Building.design`) sale de su posición y no se guarda. Están en `world/ZonePainter`.
 - **La luz de las torres** (`CityWorks.dress`): el servidor solo manda la del terreno virgen. Por encima hay que rellenarla
   de cielo, o lo alto sale negro.
 

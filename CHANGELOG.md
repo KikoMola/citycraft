@@ -69,4 +69,5 @@
 - Tres niveles de edificios. Las casas y las tiendas suben con el valor del suelo y los estudios, y las fábricas, con los
   estudios. En cada nivel cabe más gente, y las fábricas ensucian menos. Hace falta que sobren luz y agua. Al dejar el
   ratón sobre un edificio se ve su nivel y lo que le falta para el siguiente.
+- Tres edificios distintos en cada zona, y cada uno cambia con el nivel.
 - Logo del mod.
