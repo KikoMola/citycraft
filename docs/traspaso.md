@@ -137,6 +137,54 @@ publicada la 0.1.0.
 - Las zonas se guardan en cuatro bits, con los números en negativo para distinguirlos de los de la 0.1.
 - El mundo mide 208 de alto en vez de 160: un rascacielos en una colina se salía.
 
+## Séptimo bloque: la 0.3
+
+El encargo: industria especializada, más allá de lo habitual en el género. **La rama `version/0.3.0` no se fusiona hasta
+que el dueño haga su primera partida larga y lo diga.** Lo que pidió:
+
+- Primero se saca la materia prima y se decide qué parte se exporta; con el resto se fabrican bienes, y se elige cuáles.
+- La especialidad se da con la herramienta de barrios sobre zona de industria normal. Los yacimientos no se agotan.
+- Que se use siempre que se pueda el producto local. Habrá industrias que necesiten cosas de varias ramas, y tocará
+  importar lo de las que aún no estén abiertas.
+- Nada de ventajas para la ciudad (abaratar obras): en su lugar, tiendas que venden según la demanda y producción
+  ajustada a mano.
+- Almacenes genéricos de tres tamaños y al menos uno por producto. Unos 99 edificios. Cada rama ensucia distinto.
+- Fuera de esta versión: trenes de mercancías y puertos.
+
+| Rama | Desde | Saca | Fabrica | Le hace falta de otras |
+| --- | --- | --- | --- | --- |
+| Forestal | Pueblo | Troncos (bosque) | Tablones, leña | |
+| Agrícola | Pueblo | Cosecha (tierra fértil) | Harina, tela | |
+| Pesquera | Pueblo | Pescado (caladero) | Congelados, harina de pescado | |
+| Minera | Villa | Mineral | Carbón, cobre | |
+| Cantera y cemento | Villa | Piedra | Hormigón, vidrio | |
+| Alimentaria | Villa | | Pan, conservas, platos preparados | Harina, pescado, latas, cosecha, congelados, plástico |
+| Papel y muebles | Villa | | Papel, muebles | Troncos, tablones, tela |
+| Petrolera | Ciudad | Crudo | Gasolina, diésel | |
+| Metalúrgica | Ciudad | | Acero, latas | Mineral, carbón |
+| Química | Gran ciudad | | Plástico, fertilizante | Crudo, harina de pescado |
+| Maquinaria | Gran ciudad | | Maquinaria, vehículos | Acero, cobre, plástico, vidrio |
+
+### Decidido en la industria
+
+- `Trade` no guarda nada: sale de la ciudad, como `Accounts`. Lo único que se guarda es `Industry`: el plan y lo que hay
+  en los almacenes, en centésimas de unidad.
+- `Good` va en orden de fabricación, así que basta recorrerlo una vez. Un empleo ocupado saca o fabrica una unidad al día.
+- El reparto de lo hecho es siempre el mismo: fábricas de casa, tiendas, y lo que sobra se guarda o se exporta. Importar
+  cuesta un 25 % más que el precio de fuera, y vender en una tienda deja un 50 % más.
+- El plan de una materia prima es el tanto por ciento que se exporta; el de lo demás, el empeño que se le pone frente a
+  lo otro que hace su rama. Se cambia de diez en diez.
+- El precio de fuera sube y baja un 18 %, cada cosa a su ritmo. Los almacenes guardan por debajo de 100 y sueltan por
+  encima de 105. El sitio propio de una mercancía se llena antes que el de todo.
+- Los yacimientos salen de la semilla y no tocan el terreno: las partidas de antes también los tienen. De cada uno hay
+  cuatro manchas, y la primera cae cerca del principio. Se pesca desde la orilla.
+- Al dar una especialidad, las fábricas que ya había se van convirtiendo poco a poco; al quitarla, vuelven.
+- Los edificios de cada rama son `BuildingKind` de la zona de industria, y se dibujan en `Woods`, `Fields`, `Harbours`,
+  `Pits`, `Oils` y `Metals`; los almacenes y las tiendas, en `Depots`. Las piezas comunes están en `Yard`.
+- `Utilities.buildings()` va siempre en el mismo orden: antes cambiaba de una ejecución a otra, y había una prueba que
+  fallaba de vez en cuando.
+- Mientras se da una especialidad, los barrios se pintan solo por el borde, para ver los yacimientos que hay debajo.
+
 ## Decidido en los objetivos
 
 - **`core/Milestone`** sale del máximo de vecinos que ha tenido la ciudad (`Budget.peak`), así que no se guarda y no se

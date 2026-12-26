@@ -613,7 +613,7 @@
   "citycraft.build.warehouse_large": "Logistics centre",
   "citycraft.build.warehouse_large.desc": "Stores anything, and lots of it.",
   "citycraft.build.grocery": "Grocery store",
-  "citycraft.build.grocery.desc": "Sells crops, bread, frozen fish, canned food and ready meals.",
+  "citycraft.build.grocery.desc": "Sells everything to eat, from crops to frozen fish.",
   "citycraft.build.builders_yard": "Builders' yard",
   "citycraft.build.builders_yard.desc": "Sells planks, firewood, concrete and glass.",
   "citycraft.build.home_store": "Home store",
@@ -654,7 +654,7 @@
   "citycraft.branch.paper": "Paper and furniture",
   "citycraft.resource.forest": "Forest",
   "citycraft.resource.fertile": "Fertile land",
-  "citycraft.resource.shoals": "Fishing ground",
+  "citycraft.resource.shoals": "Shoals",
   "citycraft.resource.ore": "Ore",
   "citycraft.resource.stone": "Stone",
   "citycraft.resource.oil": "Oil",
@@ -711,5 +711,6 @@
   "citycraft.building.stock": "%1$s: %2$s",
   "citycraft.building.sells": "Sells %1$s: %2$s a day",
   "citycraft.milestones.depots": "Stores for: %s",
-  "citycraft.milestones.branch": "Industry: %s"
+  "citycraft.milestones.branch": "Industry: %s",
+  "citycraft.industry.no_deposit": "Nothing is extracted: it needs industry on %s (Z)"
 }

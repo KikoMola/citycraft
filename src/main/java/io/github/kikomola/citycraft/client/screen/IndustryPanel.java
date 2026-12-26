@@ -265,10 +265,12 @@ final class IndustryPanel {
             state = Component.translatable(chosen.raw() == null ? "citycraft.industry.none" : "citycraft.industry.none_raw");
         } else if (chosen.raw() == null) {
             state = Component.translatable("citycraft.industry.plants", amount(trade.plants(chosen)));
+        } else if (trade.digging(chosen) == 0) {
+            state = Component.translatable("citycraft.industry.no_deposit", Component.translatable("citycraft.resource." + chosen.resource.id()));
         } else {
             state = Component.translatable("citycraft.industry.works", amount(trade.digging(chosen)), amount(trade.plants(chosen)));
         }
-        g.drawString(Ui.font(), Ui.fit(state, width - 16), x + 8, y + 17, idle ? PART : Ui.MUTED, false);
+        g.drawString(Ui.font(), Ui.fit(state, width - 16), x + 8, y + 17, idle || chosen.raw() != null && trade.digging(chosen) == 0 ? PART : Ui.MUTED, false);
 
         for (int i = 0; i < COLUMNS.length; i++) {
             Component column = Component.translatable("citycraft.industry." + NAMES[i]);

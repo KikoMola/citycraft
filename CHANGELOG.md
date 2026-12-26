@@ -1,9 +1,36 @@
 # Registro de cambios
 
+## 0.3.0
+
+- Industria especializada, con once ramas: forestal, agrícola, pesquera, minera, cantera y cemento, petrolera,
+  metalúrgica, química, maquinaria, alimentaria, y papel y muebles. Se marca zona de industria, y en la tercera pestaña
+  de Zonas se le da la especialidad al barrio.
+- Recursos en el terreno: bosque, tierra fértil, caladeros, mineral, piedra y petróleo. Salen de la semilla y no se
+  agotan. Se ven antes de fundar la ciudad, al dar una especialidad y en la vista nueva de Recursos.
+- Sobre un yacimiento crecen edificios que sacan la materia prima, y luego las fábricas que la transforman. Fuera de él,
+  solo fábricas, que la importan.
+- 29 mercancías que dependen unas de otras: de los troncos salen tablones, leña y papel; del crudo, gasolina, diésel y
+  plástico; los muebles piden tablones y tela; los vehículos, acero, vidrio y plástico.
+- Siempre se gasta primero lo de casa. Lo que falta se importa, más caro, y lo que sobra se guarda o se exporta.
+- Herramienta de Industria (I), con la producción de cada rama: cuánto se exporta sin tocar y a qué se dedican las
+  fábricas se decide a mano, y se ve lo que se hace, se gasta, se vende y se guarda, y a cuánto está fuera.
+- Almacenes: tres tamaños para guardar de todo y uno propio para cada una de las 29 mercancías. Guardan cuando fuera se
+  paga poco y venden cuando sube el precio.
+- Seis tiendas que venden lo que se fabrica según lo que piden los vecinos: supermercado, almacén de construcción, tienda
+  del hogar, gasolinera, centro de jardinería y concesionario.
+- 117 edificios de industria nuevos, tres niveles por rama, y otros 38 entre almacenes y tiendas.
+- Cada rama ensucia lo suyo: una granja casi nada, y una acería o una refinería más que cualquier fábrica.
+- Los camiones de una industria especializada van a los almacenes y a las tiendas, y no todos a la autopista.
+- Hasta doce barrios, en lugar de ocho, y las mercancías tienen su línea en el presupuesto.
+- Al colocar un edificio de servicios vuelve a verse el solar que va a ocupar y las calles a las que llega.
+- El presupuesto y los objetivos ya no tapan la barra de herramientas en pantallas pequeñas.
+- Las partidas de la 0.2 se abren igual, y sus mapas también tienen yacimientos.
+
 ## 0.2.0
 
 - 160 edificios nuevos: cinco por nivel en cada densidad de vivienda, de comercio, de ocio y de cultura, y cinco por
-  nivel en la industria y en las oficinas. En la vivienda, el comercio y la industria se suman a los que ya había, y una casa que sube de nivel ya no es la misma con más adornos.
+  nivel en la industria y en las oficinas. En la vivienda, el comercio y la industria se suman a los que ya había, y una
+  casa que sube de nivel ya no es la misma con más adornos.
 - Zonas de ocio, de baja y de alta densidad: bares, recreativos, cines, casinos, hoteles. Pagan un 35 % más de impuestos
   que una tienda, pero hacen ruido y bajan el valor del suelo de lo que tienen pegado.
 - Zonas de cultura, de baja y de alta densidad: librerías, galerías, teatros, museos. Pagan un 30 % menos y mejoran el

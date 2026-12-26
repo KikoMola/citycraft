@@ -112,13 +112,13 @@ public class CityScreen extends Screen {
     private static final int TAX_ROW = 13;
     private static final int BUDGET_Y = 26;
     private static final int GOALS_WIDTH = 210;
-    private static final int GOALS_HEIGHT = 178;
-    private static final int GOAL = 11;
+    private static final int GOALS_HEIGHT = 161;
+    private static final int GOAL = 10;
     private static final int PARTY_WIDTH = 230;
     private static final int PARTY_Y = 30;
-    private static final int PRIZE = 20;
+    private static final int PRIZE = 18;
     /** Los dibujos que caben en una fila. */
-    private static final int GIFTS = 8;
+    private static final int GIFTS = 10;
     /** De lo que aun hay tiempo de arreglar. */
     private static final int SOON = 0xFFF2C230;
     private static final int GUIDE_WIDTH = 190;
@@ -1407,7 +1407,7 @@ public class CityScreen extends Screen {
     /** De que color va cada recurso. */
     private void resources(GuiGraphics g, int y) {
         for (Resource resource : Resource.values()) {
-            int left = 12 + resource.ordinal() % 2 * 74;
+            int left = 12 + resource.ordinal() % 2 * 64;
             int top = y + resource.ordinal() / 2 * 11;
             g.fill(left, top, left + 7, top + 7, 0xFF000000 | resource.color);
             g.drawString(font, Component.translatable("citycraft.resource." + resource.id()), left + 11, top, Ui.TEXT, false);
@@ -1791,7 +1791,7 @@ public class CityScreen extends Screen {
         for (Milestone milestone : Milestone.values()) {
             boolean done = milestone.compareTo(now) <= 0;
             if (milestone == now) {
-                g.fill(x + 4, y - 2, right + 4, y + GOAL - 2, Ui.RAISED);
+                g.fill(x + 4, y - 1, right + 4, y + GOAL - 1, Ui.RAISED);
             }
             g.fill(x + 9, y + 1, x + 14, y + 6, done ? Ui.MONEY : Ui.LINE);
             g.drawString(font, name(milestone), x + 20, y, done ? Ui.TEXT : Ui.MUTED, false);
@@ -1809,12 +1809,12 @@ public class CityScreen extends Screen {
         g.fill(x + 8, y, right, y + 3, Ui.DARK);
         g.fill(x + 8, y, x + 8 + (right - x - 8) * Math.min(people, next.population) / next.population, y + 3, Ui.ACCENT);
         g.drawString(font, Component.translatable("citycraft.milestones.progress", Ui.number(people), Ui.number(next.population)), x + 8, y + 7, Ui.MUTED, false);
-        y += 22;
+        y += 19;
         Ui.heading(g, Component.translatable("citycraft.milestones.next", name(next)), x + 8, y);
         prize(g, next, right, y);
         gifts(g, next, x + 8, y + 12);
         if (next.population == Budget.GROWN) {
-            g.drawString(font, Component.translatable("citycraft.milestones.risk"), x + 8, y + 34 + moreGifts(next), Ui.BAD, false);
+            g.drawString(font, Component.translatable("citycraft.milestones.risk"), x + 8, y + 33 + moreGifts(next), Ui.BAD, false);
         }
     }
 
@@ -1849,7 +1849,7 @@ public class CityScreen extends Screen {
     private static int moreGifts(Milestone milestone) {
         long depots = milestone.buildings().stream().filter(kind -> kind.only != null).count();
         long all = milestone.buildings().size() - depots + (depots > 0 ? 1 : 0) + Arrays.stream(Branch.values()).filter(branch -> branch.from == milestone).count() + milestone.loans().size();
-        return (int) Math.max(0, all - 1) / GIFTS * (PRIZE + 2);
+        return (int) Math.max(0, all - 1) / GIFTS * (PRIZE + 1);
     }
 
     /** Los dibujos de lo que se puede construir desde un objetivo. */
@@ -1877,10 +1877,10 @@ public class CityScreen extends Screen {
 
     /** @param index que hueco le toca, contando por filas */
     private void gift(GuiGraphics g, int x, int y, int index, Component what, BiConsumer<Integer, Integer> icon) {
-        int left = x + index % GIFTS * (PRIZE + 2);
-        int top = y + index / GIFTS * (PRIZE + 2);
+        int left = x + index % GIFTS * (PRIZE + 1);
+        int top = y + index / GIFTS * (PRIZE + 1);
         Ui.box(g, left, top, PRIZE, PRIZE, Ui.RAISED, Ui.LINE);
-        icon.accept(left + 2, top + 2);
+        icon.accept(left + 1, top + 1);
         gifts.put(new int[] {left, top}, what);
     }
 

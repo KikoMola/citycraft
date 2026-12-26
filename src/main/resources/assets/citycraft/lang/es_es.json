@@ -613,7 +613,7 @@
   "citycraft.build.warehouse_large": "Centro logístico",
   "citycraft.build.warehouse_large.desc": "Guarda de todo, y mucho.",
   "citycraft.build.grocery": "Supermercado",
-  "citycraft.build.grocery.desc": "Vende cosecha, pan, congelados, conservas y platos preparados.",
+  "citycraft.build.grocery.desc": "Vende todo lo que se come, de la cosecha al congelado.",
   "citycraft.build.builders_yard": "Almacén de construcción",
   "citycraft.build.builders_yard.desc": "Vende tablones, leña, hormigón y vidrio.",
   "citycraft.build.home_store": "Tienda del hogar",
@@ -711,5 +711,6 @@
   "citycraft.building.stock": "%1$s: %2$s",
   "citycraft.building.sells": "Vende %1$s: %2$s al día",
   "citycraft.milestones.depots": "Almacenes de: %s",
-  "citycraft.milestones.branch": "Industria: %s"
+  "citycraft.milestones.branch": "Industria: %s",
+  "citycraft.industry.no_deposit": "Nadie saca nada: hace falta industria sobre %s (Z)"
 }
