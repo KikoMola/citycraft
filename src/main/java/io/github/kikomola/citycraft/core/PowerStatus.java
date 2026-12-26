@@ -9,18 +9,19 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * A donde llega la corriente. No se guarda: se calcula con lo construido.
  *
- * @param covered  celdas a las que alcanza alguna red con central
- * @param served   celdas de calle con corriente
- * @param live     postes unidos a una central
- * @param supply   kilovatios que dan las centrales
- * @param demand   kilovatios que piden las calles, lleguen o no
+ * @param covered celdas a las que alcanza alguna red con central
+ * @param served  celdas de calle y edificios, por su clave, con corriente
+ * @param places  cuantas calles y edificios la piden
+ * @param supply  kilovatios que dan las centrales
+ * @param demand  kilovatios que se piden, lleguen o no
  */
-public record PowerStatus(Set<Integer> covered, Set<Integer> served, Set<Integer> live, int supply, int demand) {
+public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places, int supply, int demand) {
     /** Hasta donde da luz un poste, y una central desde su borde, en celdas. */
     public static final int REACH = 4;
     /** Kilovatios de las farolas de una celda de calle. */
@@ -29,45 +30,51 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, Set<Integer
     private record Consumer(int cell, int hops, double distance) {
     }
 
+    /** Cuantos sitios que piden corriente no la tienen. */
+    public int dark() {
+        return places - served.size();
+    }
+
     static PowerStatus of(RoadNetwork network, Utilities utilities) {
-        Set<Integer> consumers = new HashSet<>();
+        Map<Integer, Integer> needs = new HashMap<>();
         for (Road road : network.roads()) {
             if (road.type().buildable) {
-                consumers.add(road.start());
-                consumers.add(road.end());
+                needs.put(road.start(), STREET);
+                needs.put(road.end(), STREET);
+            }
+        }
+        for (Building building : utilities.buildings()) {
+            if (building.kind().load > 0) {
+                needs.put(building.key(), building.kind().load);
             }
         }
         Set<Integer> covered = new HashSet<>();
         Set<Integer> served = new HashSet<>();
-        Set<Integer> live = new HashSet<>();
         int supply = 0;
         for (Map<Integer, Integer> grid : grids(utilities)) {
-            int left = 0;
-            for (int node : grid.keySet()) {
-                Building building = utilities.building(node);
-                left += building == null ? 0 : building.power();
-                if (building == null) {
-                    live.add(node);
-                }
-            }
+            int left = grid.keySet().stream().map(utilities::building).filter(Objects::nonNull).mapToInt(Building::power).sum();
             supply += left;
             Map<Integer, Consumer> reached = new HashMap<>();
             grid.forEach((node, hops) -> {
                 for (int cell : around(utilities, node)) {
                     covered.add(cell);
-                    if (consumers.contains(cell)) {
-                        reached.merge(cell, new Consumer(cell, hops, Span.length(cell, node)), (one, other) -> ORDER.compare(one, other) <= 0 ? one : other);
+                    // A un edificio le basta con que llegue a una de sus celdas.
+                    Building building = utilities.at(cell);
+                    int place = building == null ? cell : building.key();
+                    if (needs.containsKey(place)) {
+                        reached.merge(place, new Consumer(place, hops, Span.length(cell, node)), (one, other) -> ORDER.compare(one, other) <= 0 ? one : other);
                     }
                 }
             });
             // Si no hay para todos, se quedan sin luz los que estan mas lejos de la central.
             for (Consumer consumer : reached.values().stream().sorted(ORDER).toList()) {
-                if (left >= STREET && served.add(consumer.cell)) {
-                    left -= STREET;
+                int need = needs.get(consumer.cell);
+                if (left >= need && served.add(consumer.cell)) {
+                    left -= need;
                 }
             }
         }
-        return new PowerStatus(covered, served, live, supply, consumers.size() * STREET);
+        return new PowerStatus(covered, served, needs.size(), supply, needs.values().stream().mapToInt(Integer::intValue).sum());
     }
 
     private static final Comparator<Consumer> ORDER = Comparator.comparingInt(Consumer::hops).thenComparingDouble(Consumer::distance)

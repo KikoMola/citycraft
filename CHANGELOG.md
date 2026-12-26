@@ -8,8 +8,7 @@
 - Dos mapas: la llanura, casi lisa, con un río y una laguna; y la bahía, con colinas, un río que las parte y costa.
 - Cámara desde arriba: se desplaza, se acerca hacia el ratón, gira y se inclina. Lo que queda más allá de la distancia
   de renderizado se ve igualmente, en una versión sencilla.
-- HUD con las herramientas, la fecha, la población, el dinero y pausa con tres velocidades. La de agua aún no
-  construye nada.
+- HUD con las herramientas, la fecha, la población, el dinero y pausa con tres velocidades.
 - La ciudad se guarda con el mundo, y al volver se empieza en pausa y mirando al mismo sitio.
 - Autopista de tres carriles por sentido ya construida al fundar la ciudad: viene de fuera del mapa y acaba cerca de
   donde se empieza. Las carreteras se enganchan a su final.
@@ -24,4 +23,7 @@
   calle. El tendido lleva la corriente lejos y salta calles y ríos.
 - Farolas en las calles, que se encienden donde llega la corriente. Si no hay para todas, se apagan las más lejanas.
 - Una capa enseña hasta dónde llega la red, qué calles tienen luz y cuáles no.
+- Agua: bombas y desagües, que van en la orilla y gastan electricidad, y tuberías para unirlos a las calles, que ya
+  llevan la suya debajo. Sin desagüe el agua no corre, y si no hay para todos se quedan secos los más lejanos.
+- Plaza con fuente, que se llena cuando le llega agua.
 - Logo del mod.

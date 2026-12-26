@@ -1,6 +1,8 @@
 package io.github.kikomola.citycraft.client;
 
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
@@ -10,37 +12,42 @@ import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.LineDraft;
+import io.github.kikomola.citycraft.core.PipeDraft;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.network.Payloads;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Lo que se tiene entre manos con la electricidad: una central por colocar o un tendido a medias. */
-public final class PowerTool {
+/** Lo que se tiene entre manos con la electricidad: con el agua: un edificio por colocar, o un tendido o una tuberia a medias. */
+public final class UtilityTool {
     private static final int NONE = -1;
 
     /** Lo que se puede construir. */
     public enum Mode {
-        WIND(BuildingKind.WIND), COAL(BuildingKind.COAL), LINE(null);
+        WIND(Tool.POWER, BuildingKind.WIND), COAL(Tool.POWER, BuildingKind.COAL), LINE(Tool.POWER, null),
+        PUMP(Tool.WATER, BuildingKind.PUMP), DRAIN(Tool.WATER, BuildingKind.DRAIN), FOUNTAIN(Tool.WATER, BuildingKind.FOUNTAIN), PIPE(Tool.WATER, null);
 
+        public final Tool tool;
         @Nullable
         public final BuildingKind building;
 
-        Mode(@Nullable BuildingKind building) {
+        Mode(Tool tool, @Nullable BuildingKind building) {
+            this.tool = tool;
             this.building = building;
         }
 
         public String key() {
-            return "citycraft.power." + name().toLowerCase(Locale.ROOT);
+            return "citycraft.build." + name().toLowerCase(Locale.ROOT);
         }
 
         public int cost() {
-            return building == null ? LineDraft.PYLON_COST + LineDraft.SPAN_COST : building.cost;
+            return building != null ? building.cost : this == PIPE ? PipeDraft.COST : LineDraft.PYLON_COST + LineDraft.SPAN_COST;
         }
     }
 
     private final ClientCity city;
-    private Mode mode = Mode.WIND;
+    /** Lo ultimo elegido en cada herramienta. */
+    private final Map<Tool, Mode> modes = new EnumMap<>(Map.of(Tool.POWER, Mode.WIND, Tool.WATER, Mode.PUMP));
     @Nullable
     private Vec3 point;
     private int hover = NONE;
@@ -54,17 +61,17 @@ public final class PowerTool {
     private City draftCity;
     private long draftKey;
 
-    PowerTool(ClientCity city) {
+    UtilityTool(ClientCity city) {
         this.city = city;
     }
 
     public Mode mode() {
-        return mode;
+        return modes.getOrDefault(city.tool(), Mode.WIND);
     }
 
     public void setMode(Mode mode) {
         cancel();
-        this.mode = mode;
+        modes.put(mode.tool, mode);
     }
 
     public void hover(@Nullable Vec3 point) {
@@ -76,26 +83,34 @@ public final class PowerTool {
         return hover;
     }
 
-    /** La central que se colocaria ahora, con el raton en su centro. */
+    /** El edificio que se colocaria ahora, con el raton en su centro. */
     @Nullable
     public BuildingDraft building() {
+        Mode mode = mode();
         if (mode.building == null || point == null) {
             return null;
         }
         int x = (int) Math.round(point.x / Grid.CELL - mode.building.width / 2.0);
         int z = (int) Math.round(point.z / Grid.CELL - mode.building.depth / 2.0);
-        return (BuildingDraft) cached(Road.node(x, z), () -> BuildingDraft.of(city.terrain(), city.city(), mode.building, x, z));
+        return (BuildingDraft) cached(Road.node(x, z), () -> BuildingDraft.near(city.terrain(), city.city(), mode.building, x, z));
     }
 
     /** El tendido que se construiria ahora. */
     @Nullable
     public LineDraft line() {
-        return mode.building != null || anchor == NONE || hover == NONE ? null
+        return mode() != Mode.LINE || anchor == NONE || hover == NONE ? null
                 : (LineDraft) cached((long) anchor << 32 | hover, () -> LineDraft.of(city.terrain(), city.city(), anchor, hover));
     }
 
+    /** La tuberia que se enterraria ahora. */
+    @Nullable
+    public PipeDraft pipe() {
+        return mode() != Mode.PIPE || anchor == NONE || hover == NONE ? null
+                : (PipeDraft) cached((long) anchor << 32 | hover, () -> PipeDraft.of(city.city(), anchor, hover));
+    }
+
     private Object cached(long key, Supplier<Object> compute) {
-        long whole = key * 4 + mode.ordinal();
+        long whole = key * 8 + mode().ordinal();
         City now = city.city();
         if (draft == null || whole != draftKey || draftCity.money() != now.money() || draftCity.roads() != now.roads() || draftCity.utilities() != now.utilities()) {
             draft = compute.get();
@@ -106,7 +121,7 @@ public final class PowerTool {
     }
 
     public void press() {
-        if (mode == Mode.LINE && anchor == NONE) {
+        if (mode().building == null && anchor == NONE) {
             anchor = hover;
             clicking = false;
         }
@@ -124,15 +139,15 @@ public final class PowerTool {
             cancel();
         } else if (anchor == hover) {
             clicking = true;
-        } else if (line().isValid()) {
-            PacketDistributor.sendToServer(new Payloads.Wire(anchor, hover));
+        } else if (mode() == Mode.LINE ? line().isValid() : pipe().isValid()) {
+            PacketDistributor.sendToServer(mode() == Mode.LINE ? new Payloads.Wire(anchor, hover) : new Payloads.Pipe(anchor, hover));
             anchor = clicking ? hover : NONE;
         } else if (!clicking) {
             cancel();
         }
     }
 
-    /** Deja el tendido a medias. @return si lo habia */
+    /** Deja lo que este a medias. @return si lo habia */
     public boolean cancel() {
         boolean drawing = anchor != NONE;
         anchor = NONE;

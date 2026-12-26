@@ -10,7 +10,7 @@ import java.util.List;
  * @param money      dinero en caja
  * @param population vecinos
  * @param roads      las carreteras
- * @param utilities  las centrales y el tendido
+ * @param utilities  los edificios, el tendido y las tuberias
  */
 public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities) {
     public static final long STARTING_MONEY = 70_000;
@@ -67,14 +67,20 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     /** Tiende un cable entre dos celdas. Devuelve la misma ciudad si no se puede. */
     public City wire(Terrain terrain, int from, int to) {
         LineDraft draft = LineDraft.of(terrain, this, from, to);
-        return draft.isValid() ? new City(step, money - draft.cost(), population, roads, utilities.with(draft.spans())) : this;
+        return draft.isValid() ? new City(step, money - draft.cost(), population, roads, utilities.withWires(draft.spans())) : this;
     }
 
-    /** Quita el edificio o el poste de una celda, con sus cables. Devuelve la misma ciudad si no hay ninguno. */
+    /** Entierra una tuberia entre dos celdas. Devuelve la misma ciudad si no se puede. */
+    public City pipe(int from, int to) {
+        PipeDraft draft = PipeDraft.of(this, from, to);
+        return draft.isValid() ? new City(step, money - draft.cost(), population, roads, utilities.withPipes(draft.pipes())) : this;
+    }
+
+    /** Quita el edificio o el poste de una celda, con sus cables, o si no las tuberias. Devuelve la misma ciudad si no hay nada. */
     public City clear(int cell) {
         Building building = utilities.at(cell);
         if (building == null && !utilities.pylons().contains(cell)) {
-            return this;
+            return utilities.hasPipe(cell) ? new City(step, money + clearRefund(cell), population, roads, utilities.withoutPipes(cell)) : this;
         }
         return new City(step, money + clearRefund(cell), population, roads, utilities.without(building == null ? cell : building.key()));
     }
@@ -82,6 +88,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     /** Lo que se recupera al quitar lo que hay en una celda. */
     public long clearRefund(int cell) {
         Building building = utilities.at(cell);
-        return building != null ? building.refund() : utilities.pylons().contains(cell) ? LineDraft.PYLON_COST / 2 : 0;
+        return building != null ? building.refund() : utilities.pylons().contains(cell) ? LineDraft.PYLON_COST / 2
+                : utilities.pipes().stream().filter(pipe -> pipe.touches(cell)).count() * PipeDraft.COST / 2;
     }
 }

@@ -64,9 +64,20 @@ Decisiones que conviene tomar pronto, porque lo condicionan todo. Elige una con 
 - **El tendido** (`core/Utilities`) guarda solo los cables: donde acaba uno hay un poste. Un cable mide 5 celdas como
   mucho, y un poste o una central dan luz a 4 celdas a la redonda.
 - **`core/PowerStatus`** calcula a dónde llega la corriente. No se guarda: sale de lo construido, igual en los dos lados.
-- **Lo único que consume son las farolas**, hasta que haya edificios. Las centrales no tienen gasto mensual, porque aún
+- **Consumen las farolas**, y desde la fase 4 también las bombas, los desagües y las fuentes. Las centrales no tienen gasto mensual, porque aún
   no hay ingresos: hay que ponérselo cuando llegue el presupuesto.
 - Los edificios y el tendido se mandan enteros con cada cambio; las carreteras, solo lo que cambia.
+
+## Decidido en la fase 4
+
+- **Las calles llevan tubería debajo.** Las tuberías sueltas solo unen con ellas las bombas, los desagües y otros barrios,
+  y pasan por debajo de todo.
+- **`core/WaterStatus`** se calcula después de la electricidad: una bomba o un desagüe sin luz no cuentan. Lo que corre
+  por una red es lo menor entre lo que sacan sus bombas y lo que tragan sus desagües.
+- **La fuente** es el primer edificio que gasta agua, para que se vea si llega. Los que vengan después van a
+  `BuildingKind`, con su consumo de luz (`load`).
+- **`client/UtilityTool`** lleva las herramientas de luz y de agua, y `client/UtilityScenery`, sus capas.
+- Lo que va en la orilla se engancha solo al hueco más cercano (`BuildingDraft.near`).
 
 ## Lo que vale del otro mod
 

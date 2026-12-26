@@ -66,6 +66,9 @@ public final class RoadTool {
         int cell = point == null ? NONE : Road.node(Grid.cell(point.x), Grid.cell(point.z));
         obstacle = point == null || city.city().utilities().isFree(cell) ? NONE : cell;
         target = point == null || obstacle != NONE ? null : city.city().roads().roadAt(point.x, point.z);
+        if (point != null && obstacle == NONE && target == null && city.city().utilities().hasPipe(cell)) {
+            obstacle = cell;
+        }
     }
 
     int hover() {
@@ -78,7 +81,7 @@ public final class RoadTool {
         return target;
     }
 
-    /** La celda bajo el raton si hay en ella un edificio o un poste que demoler, o -1. */
+    /** La celda bajo el raton si hay en ella algo que demoler y no es una carretera, o -1. */
     public int obstacle() {
         return obstacle;
     }

@@ -51,13 +51,14 @@ public final class GameCodecs {
             Codec.INT.fieldOf("z").forGetter(Building::z),
             Codec.INT.fieldOf("level").forGetter(Building::level)
     ).apply(i, Building::new));
-    /** Cada cable son dos numeros seguidos. */
+    /** Cada cable o tramo de tuberia son dos numeros seguidos. */
     private static final Codec<Collection<Span>> SPANS = NUMBERS.xmap(
             numbers -> IntStream.range(0, numbers.size() / 2).mapToObj(i -> Span.between(numbers.get(2 * i), numbers.get(2 * i + 1))).toList(),
             spans -> spans.stream().flatMap(span -> Stream.of(span.from(), span.to())).toList());
     public static final Codec<Utilities> UTILITIES = RecordCodecBuilder.create(i -> i.group(
             BUILDING.listOf().fieldOf("buildings").forGetter(utilities -> List.copyOf(utilities.buildings())),
-            SPANS.fieldOf("spans").forGetter(Utilities::spans)
+            SPANS.fieldOf("spans").forGetter(Utilities::spans),
+            SPANS.optionalFieldOf("pipes", List.of()).forGetter(Utilities::pipes)
     ).apply(i, Utilities::new));
 
     public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
