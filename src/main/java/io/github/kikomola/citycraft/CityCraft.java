@@ -38,7 +38,7 @@ public class CityCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("17");
+        var registrar = event.registrar("18");
         registrar.playToClient(Payloads.Welcome.TYPE, Payloads.Welcome.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.Pulse.TYPE, Payloads.Pulse.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.RoadChange.TYPE, Payloads.RoadChange.CODEC, (message, context) -> clientReceiver.accept(message));
@@ -47,6 +47,7 @@ public class CityCraft {
         registrar.playToClient(Payloads.LineChange.TYPE, Payloads.LineChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.SlowChange.TYPE, Payloads.SlowChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.StationChange.TYPE, Payloads.StationChange.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToClient(Payloads.IndustryChange.TYPE, Payloads.IndustryChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.DistrictChange.TYPE, Payloads.DistrictChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToServer(Payloads.PaintDistrict.TYPE, Payloads.PaintDistrict.CODEC, GameEvents::handlePaintDistrict);
         registrar.playToServer(Payloads.SetDistrict.TYPE, Payloads.SetDistrict.CODEC, GameEvents::handleDistrict);
@@ -60,6 +61,7 @@ public class CityCraft {
         registrar.playToServer(Payloads.Place.TYPE, Payloads.Place.CODEC, GameEvents::handlePlace);
         registrar.playToServer(Payloads.Wire.TYPE, Payloads.Wire.CODEC, GameEvents::handleWire);
         registrar.playToServer(Payloads.Pipe.TYPE, Payloads.Pipe.CODEC, GameEvents::handlePipe);
+        registrar.playToServer(Payloads.SetPlan.TYPE, Payloads.SetPlan.CODEC, GameEvents::handlePlan);
         registrar.playToServer(Payloads.Clear.TYPE, Payloads.Clear.CODEC, GameEvents::handleClear);
         registrar.playToServer(Payloads.PlaceRoundabout.TYPE, Payloads.PlaceRoundabout.CODEC, GameEvents::handleRoundabout);
         registrar.playToServer(Payloads.Build.TYPE, Payloads.Build.CODEC, GameEvents::handleBuild);

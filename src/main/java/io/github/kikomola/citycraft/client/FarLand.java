@@ -173,9 +173,7 @@ final class FarLand implements AutoCloseable {
                 box(out, x, y, z, 16, 16, y + 0.1F, 0xB9BABA);
                 box(out, x + 4, y, z + 4, 8, 8, y + 1, 0x57859A);
             }
-            case HOUSE, APARTMENTS, SHOP, STORE, FACTORY, VENUE, LEISURE_CENTRE, GALLERY, CULTURE_CENTRE, OFFICE,
-                    SQUARE, ROSE_GARDEN, DOG_PARK, POND, ZEN_GARDEN, BOTANIC, BASKETBALL, TENNIS, SKATE_PARK, CLIMBING, SWIMMING_POOL, GYMNASIUM, STADIUM,
-                    STATUE, OBELISK, CLOCK_TOWER, OLD_MILL, LIGHTHOUSE, ARCH, CASTLE, COLOSSUS -> grown(out, building);
+            default -> grown(out, building);
             case LANDFILL -> {
                 float full = 0.45F + 0.55F * landscape.stage(building) / 6;
                 part(out, building, 0, 0, 32, 32, 0, 0.1F, 0x6B5038);

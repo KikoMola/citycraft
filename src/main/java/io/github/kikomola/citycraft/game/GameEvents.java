@@ -150,6 +150,10 @@ public final class GameEvents {
         change(context, game -> game.removeDistrict(message.id()));
     }
 
+    public static void handlePlan(Payloads.SetPlan message, IPayloadContext context) {
+        change(context, game -> game.plan(message.good(), message.amount()));
+    }
+
     public static void handleClear(Payloads.Clear message, IPayloadContext context) {
         change(context, game -> game.clear(message.cell()));
     }
@@ -184,6 +188,9 @@ public final class GameEvents {
         }
         if (before.lines() != now.lines()) {
             PacketDistributor.sendToAllPlayers(new Payloads.LineChange(now.lines()));
+        }
+        if (!before.industry().equals(now.industry())) {
+            PacketDistributor.sendToAllPlayers(new Payloads.IndustryChange(now.industry()));
         }
         if (before.studies() != now.studies() || !before.fires().equals(now.fires()) || !before.fill().equals(now.fill())) {
             PacketDistributor.sendToAllPlayers(new Payloads.SlowChange(now.fill(), now.studies(), now.fires()));

@@ -22,6 +22,7 @@ import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.core.Trade;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.network.Payloads;
@@ -60,6 +61,7 @@ public final class ClientCity {
     private Landscape landscape;
     private Demand demand;
     private Accounts accounts;
+    private Trade trade;
     private Land land;
     private Speed speed;
     /** A que velocidad se vuelve al quitar la pausa. */
@@ -152,6 +154,9 @@ public final class ClientCity {
         } else if (message instanceof Payloads.SlowChange change && current != null) {
             current.city = current.city.withFill(change.fill()).withStudies(change.studies()).withFires(change.fires());
             current.look();
+        } else if (message instanceof Payloads.IndustryChange change && current != null) {
+            current.city = current.city.with(change.industry());
+            current.count();
         } else if (message instanceof Payloads.StationChange change && current != null) {
             boolean less = change.stations().size() < current.city.stations().size();
             current.city = current.city.withStations(change.stations());
@@ -250,6 +255,7 @@ public final class ClientCity {
             land = Land.of(city, coverage);
         }
         accounts = Accounts.of(city, land);
+        trade = Trade.of(city, coverage);
         people.refresh();
     }
 
@@ -373,6 +379,11 @@ public final class ClientCity {
 
     public Accounts accounts() {
         return accounts;
+    }
+
+    /** Lo que se mueve de cada mercancia. */
+    public Trade trade() {
+        return trade;
     }
 
     /** Lo que pide la ciudad de cada zona. */

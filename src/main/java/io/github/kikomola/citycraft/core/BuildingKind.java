@@ -270,7 +270,8 @@ public enum BuildingKind {
         return switch (this) {
             case HOUSE, APARTMENTS, SHOP, STORE, FACTORY -> 8;
             case VENUE, LEISURE_CENTRE, GALLERY, CULTURE_CENTRE, OFFICE -> 5;
-            default -> 1;
+            // De lo que saca algo del terreno hay dos clases de edificio; de lo que solo transforma, una
+            default -> branch == null ? 1 : branch.resource == null ? 3 : 2;
         };
     }
 

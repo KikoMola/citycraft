@@ -8,6 +8,7 @@ import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.District;
+import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -171,6 +172,10 @@ public final class CityGame extends SavedData {
 
     boolean removeStation(int node) {
         return change(city.removeStation(node));
+    }
+
+    boolean plan(Good good, int amount) {
+        return change(city.plan(good, amount));
     }
 
     boolean clear(int cell) {
