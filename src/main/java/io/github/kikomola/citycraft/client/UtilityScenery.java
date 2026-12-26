@@ -66,6 +66,8 @@ final class UtilityScenery implements AutoCloseable {
     /** El viento de todo el mapa. No cambia nunca. */
     private TiledMesh wind;
     private TiledMesh districts;
+    /** Solo el borde de los barrios, para que se vea lo que hay debajo. */
+    private TiledMesh borders;
 
     void rebuild(Collection<Long> regions) {
         wires.rebuild(regions);
@@ -89,12 +91,19 @@ final class UtilityScenery implements AutoCloseable {
         if (districts != null) {
             districts.rebuild(cells.stream().map(cell -> Landscape.regions(cell)).flatMap(Collection::stream).toList());
         }
+        if (borders != null) {
+            borders.rebuildAll();
+        }
     }
 
     private void closeLayers() {
         if (districts != null) {
             districts.close();
             districts = null;
+        }
+        if (borders != null) {
+            borders.close();
+            borders = null;
         }
         layers.values().forEach(TiledMesh::close);
         layers.clear();
@@ -301,7 +310,11 @@ final class UtilityScenery implements AutoCloseable {
         if (showsDistricts && districts == null) {
             districts = new TiledMesh(this::districts);
         }
-        TiledMesh layer = city.utilityTool().showsWind() ? wind : showsDistricts ? districts : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> {
+        boolean onlyBorders = city.districtTool().isSpecialising();
+        if (onlyBorders && borders == null) {
+            borders = new TiledMesh(this::borders);
+        }
+        TiledMesh layer = city.utilityTool().showsWind() ? wind : onlyBorders ? borders : showsDistricts ? districts : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> {
             if (key == Tool.ZONES) {
                 zones(out, tile);
             } else {
@@ -358,6 +371,36 @@ final class UtilityScenery implements AutoCloseable {
                 int id = city.city().districts().at(Road.node(x, z));
                 if (id != Districts.NONE) {
                     cell(out, city.landscape(), x, z, 0x90000000 | DistrictTool.color(id));
+                }
+            }
+        }
+    }
+
+    private void borders(BufferBuilder out, int tile) {
+        for (int dx = 0; dx < TiledMesh.SIDE / Grid.CELL && tile != TiledMesh.OUTER; dx++) {
+            for (int dz = 0; dz < TiledMesh.SIDE / Grid.CELL; dz++) {
+                int x = TiledMesh.tileX(tile) / Grid.CELL + dx;
+                int z = TiledMesh.tileZ(tile) / Grid.CELL + dz;
+                int id = city.city().districts().at(Road.node(x, z));
+                if (id != Districts.NONE) {
+                    frame(out, city.landscape(), x, z, 0xE0000000 | DistrictTool.color(id), id);
+                }
+            }
+        }
+    }
+
+    /** Los lados de una celda que dan a otro barrio. */
+    private void frame(BufferBuilder out, Landscape landscape, int cellX, int cellZ, int color, int id) {
+        Districts all = city.city().districts();
+        boolean west = all.at(Road.node(cellX - 1, cellZ)) != id;
+        boolean east = all.at(Road.node(cellX + 1, cellZ)) != id;
+        boolean north = all.at(Road.node(cellX, cellZ - 1)) != id;
+        boolean south = all.at(Road.node(cellX, cellZ + 1)) != id;
+        int last = Grid.CELL - 2;
+        for (int i = 0; i < Grid.CELL; i += 2) {
+            for (int j = 0; j < Grid.CELL; j += 2) {
+                if (i == 0 && west || i == last && east || j == 0 && north || j == last && south) {
+                    patch(out, landscape, cellX * Grid.CELL + i, cellZ * Grid.CELL + j, 0.25, color);
                 }
             }
         }
@@ -442,12 +485,15 @@ final class UtilityScenery implements AutoCloseable {
     static void cell(VertexConsumer out, Landscape landscape, int cellX, int cellZ, int color) {
         for (int i = 0; i < Grid.CELL; i += 2) {
             for (int j = 0; j < Grid.CELL; j += 2) {
-                double x = cellX * Grid.CELL + i;
-                double z = cellZ * Grid.CELL + j;
-                double y = 0.15 + Math.max(landscape.standY(x, z), landscape.standY(x + 1, z + 1));
-                quad(out, new Vec3(x, y, z), new Vec3(x, y, z + 2), new Vec3(x + 2, y, z + 2), new Vec3(x + 2, y, z), color);
+                patch(out, landscape, cellX * Grid.CELL + i, cellZ * Grid.CELL + j, 0.15, color);
             }
         }
+    }
+
+    /** Un cuadrado de dos bloques pegado a lo que haya. */
+    private static void patch(VertexConsumer out, Landscape landscape, double x, double z, double lift, int color) {
+        double y = lift + Math.max(landscape.standY(x, z), landscape.standY(x + 1, z + 1));
+        quad(out, new Vec3(x, y, z), new Vec3(x, y, z + 2), new Vec3(x + 2, y, z + 2), new Vec3(x + 2, y, z), color);
     }
 
     @Override

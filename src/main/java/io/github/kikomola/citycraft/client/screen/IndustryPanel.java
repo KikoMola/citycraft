@@ -95,7 +95,7 @@ final class IndustryPanel {
             };
             BRANCHES.put(branch, new ItemStack(item));
         }
-        KINDS.put(BuildingKind.WAREHOUSE_SMALL, new ItemStack(Items.CHEST));
+        KINDS.put(BuildingKind.WAREHOUSE_SMALL, new ItemStack(Items.CHEST_MINECART));
         KINDS.put(BuildingKind.WAREHOUSE, new ItemStack(Items.BARREL));
         KINDS.put(BuildingKind.WAREHOUSE_LARGE, new ItemStack(Items.SHULKER_BOX));
         KINDS.put(BuildingKind.GROCERY, new ItemStack(Items.APPLE));

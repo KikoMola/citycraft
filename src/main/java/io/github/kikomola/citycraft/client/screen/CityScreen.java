@@ -102,13 +102,14 @@ public class CityScreen extends Screen {
     private static final int VIEWS_Y = 26;
     private static final int VIEWS_PER_ROW = 6;
     private static final int VIEWS_WIDTH = 152;
+    private static final int LEGEND_HEIGHT = 56;
     private static final int SUN_WIDTH = 176;
     private static final int SUN_HEIGHT = 164;
     private static final int SOUND_WIDTH = 150;
     private static final int SOUND_HEIGHT = 36;
     private static final int BUDGET_WIDTH = 210;
-    private static final int BUDGET_HEIGHT = 194;
-    private static final int TAX_ROW = 14;
+    private static final int BUDGET_HEIGHT = 188;
+    private static final int TAX_ROW = 13;
     private static final int BUDGET_Y = 26;
     private static final int GOALS_WIDTH = 210;
     private static final int GOALS_HEIGHT = 178;
@@ -409,13 +410,13 @@ public class CityScreen extends Screen {
             }
         }
         for (Loan loan : Loan.values()) {
-            UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 172, 62, 16, Component.literal(Ui.number(loan.amount)), false,
+            UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 167, 62, 16, Component.literal(Ui.number(loan.amount)), false,
                     () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.of(loan))));
             Component terms = Component.translatable("citycraft.budget.terms", Ui.number(loan.payment), loan.days);
             button.setTooltip(Tooltip.create(loan.from == Milestone.HAMLET ? terms : locked(terms, loan.from)));
             loans.put(loan, addRenderableWidget(button));
         }
-        repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 172, BUDGET_WIDTH - 16, 16, Component.empty(), false,
+        repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 167, BUDGET_WIDTH - 16, 16, Component.empty(), false,
                 () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.empty()))));
         menu = addRenderableWidget(new UiButton(width / 2 - 60, height / 2 + 14, 120, 20, Component.translatable("citycraft.broke.menu"), true, this::openMenu));
     }
@@ -816,7 +817,7 @@ public class CityScreen extends Screen {
         budget.setSelected(city.showBudget());
         eye.setSelected(city.view() != null);
         sun.setSelected(city.showSun());
-        closeGuide.visible = city.firstStep() != null && city.view() == null && !city.showHelp() && !city.utilityTool().isPlanning();
+        closeGuide.visible = city.firstStep() != null && city.view() == null && !city.showsDeposits() && !city.showHelp() && !city.utilityTool().isPlanning();
         openGuide.visible = city.showHelp() && !SunOptions.GUIDE.get() && !city.city().budget().reached(Milestone.VILLAGE);
         sound.setSelected(city.showSound());
         volume.visible = city.showSound();
@@ -827,7 +828,7 @@ public class CityScreen extends Screen {
         shadows.setSelected(SunOptions.SHADOWS.get());
         nightLights.setSelected(SunOptions.LIGHTS.get());
         views.forEach((view, button) -> {
-            button.visible = city.view() != null && !smallViews;
+            button.visible = showsViews(city) && !smallViews && !city.showsDeposits();
             button.setSelected(view == city.view());
         });
         boolean broke = city.city().budget().broke();
@@ -966,7 +967,11 @@ public class CityScreen extends Screen {
         if (closeGuide.visible) {
             guide(g, city, city.firstStep());
         }
-        if (showsViews(city)) {
+        if (barrio.isSpecialising()) {
+            Ui.panel(g, 4, VIEWS_Y, VIEWS_WIDTH, LEGEND_HEIGHT);
+            Ui.heading(g, Component.translatable("citycraft.view.resources"), 12, VIEWS_Y + 7);
+            resources(g, VIEWS_Y + 20);
+        } else if (showsViews(city)) {
             viewPanel(g, city, city.view());
         }
         if (city.showBudget()) {
@@ -1325,7 +1330,7 @@ public class CityScreen extends Screen {
             g.drawString(font, tax, x + 113 - font.width(tax) / 2, row, now.tax(group) > 12 ? Ui.BAD : Ui.TEXT, false);
             amount(g, accounts.tax(group), right, row);
         }
-        int row = BUDGET_Y + 80;
+        int row = BUDGET_Y + 75;
         long[] costs = {accounts.power(), accounts.water(), accounts.services(), accounts.roads(), accounts.transport(), accounts.loan() + accounts.interest(), -accounts.trade()};
         String[] names = {"power", "water", "services", "roads", "transport", "debt", "trade"};
         for (int i = 0; i < costs.length; i++) {
@@ -1337,7 +1342,7 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable("citycraft.budget.total"), x + 8, row + 6, Ui.TEXT, false);
         amount(g, accounts.balance(), right, row + 6);
         g.drawString(font, now.loan() == null ? Component.translatable("citycraft.budget.borrow")
-                : Component.translatable("citycraft.budget.days", Math.ceilDiv(now.loanTurns(), Calendar.TURNS_PER_DAY)), x + 8, BUDGET_Y + 161, Ui.MUTED, false);
+                : Component.translatable("citycraft.budget.days", Math.ceilDiv(now.loanTurns(), Calendar.TURNS_PER_DAY)), x + 8, BUDGET_Y + 156, Ui.MUTED, false);
     }
 
     private void amount(GuiGraphics g, long amount, int right, int y) {
@@ -1380,12 +1385,7 @@ public class CityScreen extends Screen {
             g.drawString(font, figures.get(i), 12, y + 11 + i * 10, Ui.MUTED, false);
         }
         if (view == View.RESOURCES) {
-            for (Resource resource : Resource.values()) {
-                int left = 12 + resource.ordinal() % 2 * 70;
-                int top = y + 13 + resource.ordinal() / 2 * 11;
-                g.fill(left, top, left + 7, top + 7, 0xFF000000 | resource.color);
-                g.drawString(font, Component.translatable("citycraft.resource." + resource.id()), left + 11, top, Ui.TEXT, false);
-            }
+            resources(g, y + 13);
             return;
         }
         int bar = y + 34;
@@ -1402,6 +1402,16 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable(legend + ".low"), 12, bar + 6, Ui.MUTED, false);
         Component high = Component.translatable(legend + ".high");
         g.drawString(font, high, VIEWS_WIDTH - 4 - font.width(high), bar + 6, Ui.MUTED, false);
+    }
+
+    /** De que color va cada recurso. */
+    private void resources(GuiGraphics g, int y) {
+        for (Resource resource : Resource.values()) {
+            int left = 12 + resource.ordinal() % 2 * 74;
+            int top = y + resource.ordinal() / 2 * 11;
+            g.fill(left, top, left + 7, top + 7, 0xFF000000 | resource.color);
+            g.drawString(font, Component.translatable("citycraft.resource." + resource.id()), left + 11, top, Ui.TEXT, false);
+        }
     }
 
     private static void viewIcon(GuiGraphics g, View view, int x, int y) {

@@ -188,6 +188,9 @@ public final class ClientEvents {
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             // Antes que las vistas y las herramientas, que se tienen que leer igual de noche.
             city.sun().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            if (city.showsDeposits()) {
+                city.heat(View.RESOURCES, null).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            }
             if (city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.ZONES) {
                 city.scenery().drawLayer(city.tool(), eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
@@ -204,9 +207,6 @@ public final class ClientEvents {
                 city.scenery().drawLayer(view.tool, eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             } else if (view != null && !busy) {
                 city.heat(view, only).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
-            }
-            if (city.showsDeposits()) {
-                city.heat(View.RESOURCES, null).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
