@@ -71,7 +71,6 @@
   "citycraft.road.straight": "Straight line",
   "citycraft.road.corner": "Right angle",
   "citycraft.problem.outside": "Outside the map",
-  "citycraft.problem.highway": "Join a highway with a ramp, or cross it with an overpass",
   "citycraft.problem.crossing": "Diagonals would cross between two cells",
   "citycraft.problem.too_close": "Too close to another road",
   "citycraft.problem.steep": "Too steep",

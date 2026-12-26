@@ -10,8 +10,8 @@
   de renderizado se ve igualmente, en una versión sencilla.
 - HUD con las herramientas, la fecha, la población, el dinero y pausa con tres velocidades.
 - La ciudad se guarda con el mundo, y al volver se empieza en pausa y mirando al mismo sitio.
-- Autopista de tres carriles por sentido ya construida al fundar la ciudad: viene de fuera del mapa y acaba cerca de
-  donde se empieza. Se puede alargar, y las carreteras se enganchan a su final.
+- Autopista de tres carriles por sentido ya construida al fundar la ciudad, con un primer enlace: una calle que le pasa
+  por encima y cuatro rampas. Se puede alargar, y cualquier carretera se le une en cualquier punto.
 - Rampas para entrar y salir de la autopista a mitad de camino. Se trazan en diagonal, y ellas solas saben en qué sentido
   se circula.
 - Pasos elevados: con la opción puesta, una carretera pasa por encima de las que encuentra en lugar de cruzarse.

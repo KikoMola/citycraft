@@ -1,9 +1,12 @@
 package io.github.kikomola.citycraft.client;
 
+import java.util.List;
+
 import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Terrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -38,11 +41,21 @@ public final class CityCamera {
     private double targetYaw = yaw;
     private double targetPitch = pitch;
 
+    /** Desde donde se ve entero el primer enlace. */
+    private static final double FIRST_DISTANCE = 190;
+
     CityCamera(Landscape landscape) {
         this.landscape = landscape;
         int start = landscape.terrain().start();
         targetX = x = Grid.center(Grid.cellX(start));
         targetZ = z = Grid.center(Grid.cellZ(start));
+        List<Road> over = landscape.network().roads().stream().filter(Road::isOver).toList();
+        if (!over.isEmpty()) {
+            // El primer enlace, un poco a la izquierda para que no lo tapen los controles.
+            targetDistance = distance = Math.min(FIRST_DISTANCE, maxDistance());
+            targetX = x = clamp(over.stream().mapToDouble(road -> road.worldX(0.5)).average().orElseThrow() + distance * 0.35);
+            targetZ = z = clamp(over.stream().mapToDouble(road -> road.worldZ(0.5)).average().orElseThrow());
+        }
         y = groundLevel(x, z);
     }
 

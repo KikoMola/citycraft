@@ -122,10 +122,10 @@ public final class Traffic {
         if (from.key() == to.key()) {
             return network.at(node).size() == 1; // solo se da la vuelta donde se acaba la calle
         }
-        if (!network.isHighway(node)) {
-            return true;
+        if (!network.isHighway(node) || network.isJunction(node)) {
+            return true; // donde se le une una calle hay un cruce, y se gira como en cualquier otro
         }
-        // En una autopista no se cruza la mediana: por una rampa se sale y se entra en el sentido de la marcha.
+        // Si solo hay rampas no se cruza la mediana: por ellas se sale y se entra en el sentido de la marcha.
         int dx = (from.endX() - from.x()) * (to.endX() - to.x()) + (from.endZ() - from.z()) * (to.endZ() - to.z());
         return (fromForward == toForward ? dx : -dx) > 0;
     }
