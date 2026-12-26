@@ -20,6 +20,7 @@ import io.github.kikomola.citycraft.client.BusTool;
 import io.github.kikomola.citycraft.client.CityCamera;
 import io.github.kikomola.citycraft.client.ClientCity;
 import io.github.kikomola.citycraft.client.RoadTool;
+import io.github.kikomola.citycraft.client.SunOptions;
 import io.github.kikomola.citycraft.client.Tool;
 import io.github.kikomola.citycraft.client.TramTool;
 import io.github.kikomola.citycraft.client.UtilityTool;
@@ -46,6 +47,7 @@ import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Simulation;
 import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Sun;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Trams;
 import io.github.kikomola.citycraft.core.WaterStatus;
@@ -54,6 +56,7 @@ import io.github.kikomola.citycraft.network.Payloads;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -80,6 +83,8 @@ public class CityScreen extends Screen {
     private static final int VIEWS_Y = 26;
     private static final int VIEWS_PER_ROW = 6;
     private static final int VIEWS_WIDTH = 152;
+    private static final int SUN_WIDTH = 176;
+    private static final int SUN_HEIGHT = 164;
     private static final int BUDGET_WIDTH = 210;
     private static final int BUDGET_HEIGHT = 194;
     private static final int BUDGET_Y = 26;
@@ -114,6 +119,14 @@ public class CityScreen extends Screen {
     private UiButton repay;
     private UiButton budget;
     private UiButton eye;
+    private UiButton sun;
+    /** Lo del menu del sol. Los que mueven el sol a mano solo valen si esta quieto. */
+    private final List<AbstractWidget> sunMenu = new ArrayList<>();
+    private final List<UiSlider> sunSliders = new ArrayList<>();
+    private UiButton sunStill;
+    private UiButton sunMoves;
+    private UiButton shadows;
+    private UiButton nightLights;
     private final Map<View, UiButton> views = new EnumMap<>(View.class);
     private UiButton menu;
     /** Donde empieza el dinero en la barra de abajo. */
@@ -133,6 +146,8 @@ public class CityScreen extends Screen {
     /** Donde han quedado las barras de demanda. */
     private int metersX;
     private long lastFrame = Util.getMillis();
+    /** Si se han quitado los paneles. */
+    private boolean hidden;
     /** Si el raton esta arrastrando el mapa: no cuenta como clic en el HUD. */
     private boolean dragging;
     /** Si el boton derecho se ha movido desde que se pulso: entonces no suelta la herramienta. */
@@ -189,7 +204,58 @@ public class CityScreen extends Screen {
             views.put(view, addRenderableWidget(button));
             column++;
         }
-        addRenderableWidget(topButton(right - 84, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
+        sun = addRenderableWidget(topButton(right - 84, "citycraft.sun", (g, fx, fy, w, h, color) -> Ui.icon(g, Ui.SUN, fx + 4, fy + 4, 0xFFFFD35A), city::toggleSun));
+        sunButtons();
+        addRenderableWidget(topButton(right - 105, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
+    }
+
+    private void sunButtons() {
+        sunMenu.clear();
+        sunSliders.clear();
+        int x = width - 4 - SUN_WIDTH + 8;
+        int y = BUDGET_Y + 20;
+        int inner = SUN_WIDTH - 16;
+        sunStill = sunButton(x, y, inner / 2 - 2, "still", () -> {
+            if (!SunOptions.MOVES.get()) {
+                return;
+            }
+            // Se queda donde estuviera, para poder pararlo en un buen momento.
+            SunOptions.DIRECTION.set((Sun.azimuth(ClientCity.current().sun().hour()) + 360) % 360);
+            SunOptions.ELEVATION.set(Math.clamp(Sun.height(ClientCity.current().sun().hour()), SunOptions.LOWEST, 90));
+            SunOptions.MOVES.set(false);
+        });
+        sunMoves = sunButton(x + inner / 2 + 2, y, inner / 2 - 2, "moves", () -> SunOptions.MOVES.set(true));
+        slider(new UiSlider(x, y + 22, inner, Component.translatable("citycraft.sun.direction"), 0, 360, SunOptions.DIRECTION::get, SunOptions.DIRECTION::set, SunOptions::save,
+                value -> Component.translatable("citycraft.sun.degrees", Math.round(value))));
+        slider(new UiSlider(x, y + 46, inner, Component.translatable("citycraft.sun.height"), SunOptions.LOWEST, 90, SunOptions.ELEVATION::get, SunOptions.ELEVATION::set, SunOptions::save,
+                value -> value < -3 ? Component.translatable("citycraft.sun.night") : Component.translatable("citycraft.sun.degrees", Math.round(value))));
+        shadows = sunButton(x, y + 72, inner, "shadows", () -> SunOptions.SHADOWS.set(!SunOptions.SHADOWS.get()));
+        nightLights = sunButton(x, y + 91, inner, "lights", () -> SunOptions.LIGHTS.set(!SunOptions.LIGHTS.get()));
+        sunButton(x, y + 116, inner, "reset", SunOptions::reset);
+    }
+
+    private void slider(UiSlider slider) {
+        sunSliders.add(addRenderableWidget(slider));
+        sunMenu.add(slider);
+    }
+
+    private UiButton sunButton(int x, int y, int wide, String key, Runnable action) {
+        UiButton button = addRenderableWidget(new UiButton(x, y, wide, 16, Component.translatable("citycraft.sun." + key), false, () -> {
+            action.run();
+            SunOptions.save();
+        }));
+        button.setTooltip(Tooltip.create(Component.translatable("citycraft.sun." + key + ".desc")));
+        sunMenu.add(button);
+        return button;
+    }
+
+    private void sunPanel(GuiGraphics g, ClientCity city) {
+        int x = width - 4 - SUN_WIDTH;
+        Ui.panel(g, x, BUDGET_Y, SUN_WIDTH, SUN_HEIGHT);
+        Ui.heading(g, Component.translatable("citycraft.sun"), x + 8, BUDGET_Y + 7);
+        int minutes = (int) (city.sun().hour() * 60);
+        String time = "%02d:%02d".formatted(minutes / 60, minutes % 60 / 10 * 10);
+        g.drawString(font, time, x + SUN_WIDTH - 8 - font.width(time), BUDGET_Y + 7, Ui.MUTED, false);
     }
 
     private void busButtons(BusTool tool) {
@@ -420,11 +486,27 @@ public class CityScreen extends Screen {
             return;
         }
         moveWithKeys(city);
+        if (hidden) {
+            // Solo la ciudad, para las fotos.
+            city.busTool().hover(null);
+            city.tramTool().hover(null);
+            city.zoneTool().hover(null);
+            city.utilityTool().hover(null);
+            city.roadTool().hover(null);
+            return;
+        }
         speeds.forEach((speed, button) -> button.setSelected(speed == city.speed()));
         tools.forEach((tool, button) -> button.setSelected(tool == city.tool()));
         help.setSelected(city.showHelp());
         budget.setSelected(city.showBudget());
         eye.setSelected(city.view() != null);
+        sun.setSelected(city.showSun());
+        sunMenu.forEach(widget -> widget.visible = city.showSun());
+        sunSliders.forEach(slider -> slider.active = !SunOptions.MOVES.get());
+        sunStill.setSelected(!SunOptions.MOVES.get());
+        sunMoves.setSelected(SunOptions.MOVES.get());
+        shadows.setSelected(SunOptions.SHADOWS.get());
+        nightLights.setSelected(SunOptions.LIGHTS.get());
         views.forEach((view, button) -> {
             button.visible = city.view() != null;
             button.setSelected(view == city.view());
@@ -435,6 +517,9 @@ public class CityScreen extends Screen {
         }
         if (broke && city.showBudget()) {
             city.toggleBudget();
+        }
+        if (broke && city.showSun()) {
+            city.toggleSun();
         }
         budget.visible = !broke;
         tools.values().forEach(button -> button.visible = !broke);
@@ -516,6 +601,9 @@ public class CityScreen extends Screen {
         }
         if (city.showBudget()) {
             budgetPanel(g, city);
+        }
+        if (city.showSun()) {
+            sunPanel(g, city);
         }
         if (broke) {
             lost(g, city.city().budget());
@@ -1241,7 +1329,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "services", "bus", "bulldoze", "budget", "views", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "services", "bus", "bulldoze", "budget", "views", "sun", "hide", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         int keys = 0;
@@ -1329,6 +1417,8 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_C -> city.roadTool().setCorner(!city.roadTool().corner());
             case GLFW.GLFW_KEY_T -> city.toggleViews();
             case GLFW.GLFW_KEY_M -> city.toggleBudget();
+            case GLFW.GLFW_KEY_L -> city.toggleSun();
+            case GLFW.GLFW_KEY_F1 -> hidden = !hidden;
             case GLFW.GLFW_KEY_H -> city.toggleHelp();
             case GLFW.GLFW_KEY_N -> city.camera().faceNorth();
             default -> {
@@ -1351,12 +1441,18 @@ public class CityScreen extends Screen {
                 && mouseY >= roadPanelY() || city != null && (isUtility(city.tool()) || city.tool() == Tool.ZONES || city.tool() == Tool.TRANSPORT) && mouseX >= utilityPanelX()
                 && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY() - (city.tool() == Tool.SERVICES || city.tool() == Tool.TRANSPORT ? TAB : 0);
         overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
+        overPanel |= city != null && city.showSun() && mouseX >= width - 4 - SUN_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SUN_HEIGHT;
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
         return mouseY >= height - BAR || overPanel || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (hidden) {
+            dragging = true;
+            moved = button != GLFW.GLFW_MOUSE_BUTTON_LEFT;
+            return true;
+        }
         if (super.mouseClicked(mouseX, mouseY, button)) {
             setFocused(null); // que Espacio no repulse el boton
             return true;

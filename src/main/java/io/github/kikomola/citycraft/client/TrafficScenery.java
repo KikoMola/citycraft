@@ -526,6 +526,29 @@ final class TrafficScenery implements AutoCloseable {
         return false;
     }
 
+    /** Los faros y las luces de los tranvias, cuando ya se ha hecho de noche sobre lo demas. */
+    void drawLights(Vec3 eye, float night) {
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        List<Car> all = new ArrayList<>(cars);
+        all.addAll(buses);
+        for (Car car : all) {
+            if (!isFar(car) && isSeen(car, eye)) {
+                Vehicle.lights(out, car.position().subtract(eye), car.heading(), car.slope(), car.kind.length / 2, night, true);
+            }
+        }
+        for (List<Trams.Module> tram : trams) {
+            for (int part = 0; part < tram.size(); part += tram.size() - 1) {
+                Trams.Module module = tram.get(part);
+                if (isSeen(module.x(), module.z(), eye)) {
+                    Vec3 way = new Vec3(module.dx(), 0, module.dz()).scale(part == 0 ? 1 : -1);
+                    Vehicle.lights(out, new Vec3(module.x(), module.y() + 1.05, module.z()).subtract(eye), way, 0, 3.1, night, part == 0);
+                }
+            }
+        }
+        buffers.endBatch(RenderType.debugQuads());
+    }
+
     /** Las marquesinas, en la acera donde se para el autobus. */
     private void shelters(VertexConsumer out, Vec3 eye) {
         RoadNetwork network = city.city().roads();

@@ -1,6 +1,9 @@
 package io.github.kikomola.citycraft.client;
 
+import java.io.IOException;
+
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 
 import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.client.screen.CityScreen;
@@ -13,6 +16,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -22,17 +26,21 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 
 /** Engancha la ciudad al bucle del cliente. */
 @EventBusSubscriber(modid = CityCraft.MOD_ID, value = Dist.CLIENT)
 public final class ClientEvents {
+    /** Lo que elige cada jugador, para que se guarde en su equipo. */
+    public static final ModConfigSpec OPTIONS = SunOptions.SPEC;
     private static long lastFrame;
 
     private ClientEvents() {
@@ -41,6 +49,13 @@ public final class ClientEvents {
     public static void register(IEventBus modEventBus) {
         CityCraft.clientReceiver = ClientCity::receive;
         modEventBus.addListener((RegisterDimensionSpecialEffectsEvent event) -> event.register(CityCraft.id("city"), new CityEffects()));
+        modEventBus.addListener((RegisterShadersEvent event) -> {
+            try {
+                event.registerShader(new ShaderInstance(event.getResourceProvider(), CityCraft.id("sun"), DefaultVertexFormat.POSITION), loaded -> SunLight.shader = loaded);
+            } catch (IOException e) {
+                CityCraft.LOGGER.error("Sin sombras: no se puede cargar su sombreador", e);
+            }
+        });
     }
 
     /** Sin nubes ni cielo, que taparian la ciudad vista desde arriba. */
@@ -170,6 +185,8 @@ public final class ClientEvents {
             city.scenery().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             city.people().draw(eye, event.getPartialTick().getGameTimeDeltaPartialTick(false));
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            // Antes que las vistas y las herramientas, que se tienen que leer igual de noche.
+            city.sun().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             if (city.tool() == Tool.POWER || city.tool() == Tool.WATER || city.tool() == Tool.ZONES) {
                 city.scenery().drawLayer(city.tool(), eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
@@ -190,6 +207,9 @@ public final class ClientEvents {
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
             RenderSystem.applyModelViewMatrix();
+            if (city.sun().lights()) {
+                city.people().drawLights(eye, city.sun().night());
+            }
             CityRenderer.border(city, eye);
             CityRenderer.tool(city, eye);
             RenderSystem.getModelViewStack().popMatrix();

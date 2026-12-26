@@ -357,6 +357,7 @@ final class FarLand implements AutoCloseable {
         RenderSystem.disableBlend();
         RenderSystem.setShaderColor(1, 1, 1, 1);
         mesh.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
+        city.sun().keepFar();
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
         towers.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> isBeyond(tile, eye));
         RenderSystem.enableCull();

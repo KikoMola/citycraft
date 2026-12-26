@@ -48,6 +48,7 @@ public final class ClientCity {
     private final ZoneTool zoneTool;
     private final BusTool busTool;
     private final TramTool tramTool;
+    private final SunLight sun;
     private City city;
     private Landscape landscape;
     private Demand demand;
@@ -60,6 +61,7 @@ public final class ClientCity {
     private Tool tool;
     private boolean showHelp;
     private boolean showBudget;
+    private boolean showSun;
     /** La vista que se ensena, o {@code null}, y la que se ensenara al volver a abrirlas. */
     @Nullable
     private View view;
@@ -89,6 +91,7 @@ public final class ClientCity {
         zoneTool = new ZoneTool(this);
         busTool = new BusTool(this);
         tramTool = new TramTool(this);
+        sun = new SunLight(this);
         count();
         // Los chunks que ya hubieran llegado estan sin vestir.
         city.roads().roads().forEach(road -> works.rebuild(Landscape.regions(road)));
@@ -149,6 +152,7 @@ public final class ClientCity {
             current.scenery.close();
             current.people.close();
             current.closeHeat();
+            current.sun.close();
             current = null;
         }
     }
@@ -179,6 +183,7 @@ public final class ClientCity {
             }
         }
         works.rebuild(regions);
+        sun.rebuild(regions);
         farLand.rebuild(regions);
         marks.rebuild(regions);
         scenery.rebuild(regions);
@@ -198,6 +203,7 @@ public final class ClientCity {
             Building building = city.utilities().building(key);
             if (building != null && before.stage(building) != landscape.stage(building)) {
                 works.rebuild(Landscape.regions(building));
+                sun.rebuild(Landscape.regions(building));
                 farLand.rebuild(Landscape.regions(building));
             }
         }
@@ -279,6 +285,11 @@ public final class ClientCity {
         return works;
     }
 
+    /** El sol y las luces. */
+    public SunLight sun() {
+        return sun;
+    }
+
     public TramTool tramTool() {
         return tramTool;
     }
@@ -353,6 +364,7 @@ public final class ClientCity {
     public void toggleHelp() {
         showHelp = !showHelp;
         showBudget = false;
+        showSun = false;
     }
 
     @Nullable
@@ -401,6 +413,18 @@ public final class ClientCity {
 
     public void toggleBudget() {
         showBudget = !showBudget;
+        showHelp = false;
+        showSun = false;
+    }
+
+    /** Si esta abierto el menu del sol. */
+    public boolean showSun() {
+        return showSun;
+    }
+
+    public void toggleSun() {
+        showSun = !showSun;
+        showBudget = false;
         showHelp = false;
     }
 }

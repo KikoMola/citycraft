@@ -75,4 +75,8 @@
 - Parque infantil, parque con estanque y campo de deportes (300 vecinos), que suben el valor de los barrios.
 - Un día dura 30 segundos a velocidad normal, y las cuentas van por días. La ciudad crece y gana al mismo ritmo que antes.
   En las partidas ya empezadas cambia la fecha.
+- Luz y sombras de verdad: cada edificio da la suya según dónde esté el sol. Por defecto está fijo. Un menú (tecla L) deja
+  moverlo a mano, hasta hacerlo de noche, o que siga la hora de la ciudad.
+- De noche se encienden ventanas, farolas y faros. Las sombras y las luces se pueden quitar.
+- F1 quita los paneles, para hacer fotos.
 - Logo del mod.

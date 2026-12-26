@@ -84,7 +84,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 3. **Incendios y bomberos.** Hecho. Parque pequeño y central; sin ellos, el fuego puede pasar al edificio de al lado. Pocos
    incendios, y nunca en pueblos de menos de 200 vecinos.
 4. **Parques y ocio.** Hecho. Parque infantil, parque grande y campo de deportes.
-5. **Noche, sol y sombras**, con lo que pidió el dueño:
+5. **Noche, sol y sombras.** Hecho, con lo que pidió el dueño:
    - Un día dura **30 segundos a velocidad x1** (antes, 2). El dinero y el crecimiento no pueden ir 15 veces más lentos:
      hay que separar su ritmo del calendario.
    - El sol está **fijo por defecto**. Un menú deja moverlo, para hacer tomas de cine, y otra opción hace que siga la
@@ -243,6 +243,17 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
   fachadas: las partículas sueltas no se ven de lejos.
 - **La luz de las torres** (`CityWorks.dress`): el servidor solo manda la del terreno virgen. Por encima hay que rellenarla
   de cielo, o lo alto sale negro.
+
+## Decidido en el sol y las sombras
+
+- **No se tocan los sombreadores de Minecraft.** `client/SunLight` da un repaso con la escena ya hecha
+  (`shaders/core/sun.fsh`): saca de la profundidad dónde está cada píxel y multiplica su color. Lo que se dibuja después
+  (vistas, herramientas, ventanas encendidas) no se oscurece.
+- **Las sombras** salen de un mapa con la altura de cada columna (`world/CitySurvey`), no de dibujar la escena desde el
+  sol. `core/Sun.shade` lo barre una vez por cada posición del sol, en otro hilo. Con el sol quieto no cuesta nada.
+- Lo que se mueve recibe sombra, pero no la da.
+- **El sol tiene su reloj**: a velocidad x1 sigue la hora de la ciudad, y a más velocidad no corre más.
+- Las opciones son de cada jugador (`client/SunOptions`, en `config/citycraft-client.toml`), no de la partida.
 
 ## Lo que vale del otro mod
 
