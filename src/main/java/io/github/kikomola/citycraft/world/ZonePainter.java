@@ -24,6 +24,8 @@ final class ZonePainter extends Plan {
             switch (building.kind()) {
                 case HOUSE -> Homes.paint(canvas, building, form);
                 case APARTMENTS -> Flats.paint(canvas, building, form);
+                case SHOP -> Shops.paint(canvas, building, form);
+                case STORE -> Stores.paint(canvas, building, form);
                 default -> throw new IllegalArgumentException(building.kind().id());
             }
             return;
