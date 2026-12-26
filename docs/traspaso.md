@@ -46,7 +46,7 @@ Lo que ha decidido el dueño, en el orden en que se hace. Cada punto va en su ra
 2. **Zonas y edificios que crecen.** Hecho. Residencial y comercial de baja y de alta densidad, e industria. **Un solo edificio
    por zona**: las variantes y los niveles, cuando el juego funcione. Crecen con calle, luz, agua y demanda, y se
    abandonan si algo falta mucho tiempo. Tres barras de demanda, que se irán equilibrando.
-3. **Presupuesto.** Impuesto por zona, gasto mensual y préstamo. Quedarse en negativo tiene que tener castigo, para que
+3. **Presupuesto.** Hecho. Impuesto por zona, gasto mensual y préstamo. Quedarse en negativo tiene que tener castigo, para que
    la gente gestione bien: perder la partida, pero solo cuando la ciudad haya avanzado.
 4. **Carreteras.** Con y sin aparcamiento a los lados, con carril bus, y rampas y pasos elevados para la autopista.
 5. **Tráfico y autobús.** El autobús va siempre por el carril bus si lo hay. Vecinos: cifras y algún aldeano paseando,
@@ -81,8 +81,8 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
 - **El tendido** (`core/Utilities`) guarda solo los cables: donde acaba uno hay un poste. Un cable mide 5 celdas como
   mucho, y un poste o una central dan luz a 4 celdas a la redonda.
 - **`core/PowerStatus`** calcula a dónde llega la corriente. No se guarda: sale de lo construido, igual en los dos lados.
-- **Consumen las farolas**, y desde la fase 4 también las bombas, los desagües y las fuentes. Las centrales no tienen gasto mensual, porque aún
-  no hay ingresos: hay que ponérselo cuando llegue el presupuesto.
+- **Consumen las farolas**, y desde la fase 4 también las bombas, los desagües y las fuentes. El gasto mensual de
+  cada uno es `BuildingKind.upkeep`.
 - Las carreteras, los edificios y las zonas se mandan solo con lo que cambia.
 
 ## Decidido en la fase 4
@@ -110,6 +110,16 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
   `client/FarLand`, que es como se ven de lejos.
 - **Un poste ocupa su celda** y puede partir un solar: conviene llevar el tendido por el fondo de la manzana.
 - Las mallas lejanas y las capas se rehacen por turnos (`client/TiledMesh`), para que una ciudad que crece no dé tirones.
+
+## Decidido en el presupuesto
+
+- **`core/Accounts`** dice lo que entra y sale al mes con la ciudad como está. No se guarda. Se cobra a diario, un
+  treintavo, sin perder el resto. Un empleo sin nadie que lo ocupe no paga impuestos.
+- **`core/Budget`** guarda lo que sí hay que recordar: impuestos, préstamo, días en números rojos, los vecinos que ha
+  llegado a tener y si ha quebrado. Viaja en cada `Pulse`.
+- **Perder**: seis meses seguidos debiendo, pero solo si la ciudad ha llegado a 500 vecinos (`Budget.GROWN`). Quebrada, se
+  queda parada y el servidor no acepta órdenes.
+- **Equilibrio**: un barrio con carbón pierde dinero hasta unos 250 vecinos, y con 600 deja unos 3.700 al mes.
 
 ## Lo que vale del otro mod
 

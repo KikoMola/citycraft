@@ -305,6 +305,10 @@ public class CityScreen extends Screen {
         if (broke && city.tool() != null) {
             city.dropTool();
         }
+        if (broke && city.showBudget()) {
+            city.toggleBudget();
+        }
+        budget.visible = !broke;
         tools.values().forEach(button -> button.visible = !broke);
         menu.visible = broke;
         boolean owes = city.city().budget().loan() != null;
@@ -335,7 +339,7 @@ public class CityScreen extends Screen {
         });
         boolean free = !overHud(mouseX, mouseY);
         city.zoneTool().hover(free && city.tool() == Tool.ZONES ? pick(city) : null);
-        inspect(free && city.tool() == null ? pick(city) : null, city);
+        inspect(free && city.tool() == null && !broke ? pick(city) : null, city);
         utility.hover(free && isUtility(city.tool()) ? pick(city) : null);
         road.hover(free && (city.tool() == Tool.ROADS || city.tool() == Tool.BULLDOZE) ? pick(city) : null);
         if (wrecking && city.tool() == Tool.BULLDOZE) {

@@ -33,4 +33,8 @@
   tiendas y las fábricas, si hay vecinos.
 - Un edificio sin luz o sin agua se vacía, se abandona y acaba por venirse abajo. Al pasar el ratón por encima se ve qué
   es y qué le falta.
+- Presupuesto: un impuesto para la vivienda, otro para el comercio y otro para la industria, el mantenimiento de lo que
+  se construye y tres préstamos. Los impuestos altos frenan la demanda, y los muy altos echan a los vecinos.
+- Números rojos: se pagan intereses y nadie quiere mudarse. Una ciudad que haya llegado a 500 vecinos quiebra si pasa
+  seis meses seguidos debiendo dinero, y se acaba la partida. A un pueblo no se le deja deber más de 10.000.
 - Logo del mod.
