@@ -879,6 +879,7 @@ public class CityScreen extends Screen {
             case BURIAL -> Ui.icon(g, Ui.TOMB, x + 3, y + 3, 0xFFC9D3DE);
             case EDUCATION -> Ui.icon(g, Ui.CAP, x + 1, y + 3, 0xFFF2C94C);
             case FIRE -> Ui.icon(g, Ui.HELMET, x + 3, y + 4, 0xFFFF6A4D);
+            case LEISURE -> Ui.icon(g, Ui.TREE, x + 3, y + 3, 0xFF7ED957);
         }
     }
 
@@ -889,6 +890,7 @@ public class CityScreen extends Screen {
             case HEALTH -> Ui.icon(g, Ui.MEDICAL, centerX - 5, centerY - 5, 0xFF5FD0E0);
             case EDUCATION -> Ui.icon(g, Ui.CAP, centerX - 7, centerY - 5, 0xFFF2C94C);
             case FIRE -> Ui.icon(g, Ui.HELMET, centerX - 5, centerY - 4, 0xFFFF6A4D);
+            case LEISURE -> Ui.icon(g, Ui.TREE, centerX - 5, centerY - 5, 0xFF7ED957);
         }
     }
 
@@ -1010,6 +1012,9 @@ public class CityScreen extends Screen {
             case UNIVERSITY -> Ui.icon(g, Ui.CAP, x + 1, y + 3, 0xFFF2C94C);
             case FIRE_STATION -> Ui.icon(g, Ui.HYDRANT, x + 4, y + 2, 0xFFFF6A4D);
             case FIRE_HEADQUARTERS -> Ui.icon(g, Ui.ENGINES, x + 2, y + 3, 0xFFFF6A4D);
+            case PLAYGROUND -> Ui.icon(g, Ui.SWING, x + 3, y + 4, 0xFF7ED957);
+            case PARK -> Ui.icon(g, Ui.TREE, x + 3, y + 3, 0xFF7ED957);
+            case SPORTS -> Ui.icon(g, Ui.BALL, x + 3, y + 3, 0xFF7ED957);
         }
     }
 

@@ -287,6 +287,19 @@ final class FarLand implements AutoCloseable {
                 part(out, building, 1, 5, 22, 11, 0, 9, 0xB03A2C);
                 part(out, building, 17, 10, 5, 5, 9, 24, 0xD8D0C4);
             }
+            case PLAYGROUND -> part(out, building, 0, 0, 16, 16, 0, 0.1F, 0xC9B27A);
+            case PARK -> {
+                part(out, building, 0, 0, 32, 32, 0, 0.1F, 0x6C9A48);
+                part(out, building, 11, 12, 10, 9, 0, 0.3F, 0x4F8FBF);
+                for (int[] tree : new int[][] {{3, 3}, {25, 3}, {3, 25}, {25, 25}}) {
+                    part(out, building, tree[0], tree[1], 4, 4, 2, 6, 0x2C4A1C);
+                }
+            }
+            case SPORTS -> {
+                part(out, building, 0, 0, 32, 24, 0, 0.1F, 0xA8543C);
+                part(out, building, 5, 7, 22, 13, 0, 0.2F, 0x4F8A3A);
+                part(out, building, 5, 1, 22, 4, 0, 4, 0xB4B6B2);
+            }
             case INCINERATOR -> {
                 part(out, building, 0, 0, 24, 24, 0, 0.1F, 0x4A4E52);
                 part(out, building, 2, 3, 11, 7, 0, 8, 0x7D7D73);

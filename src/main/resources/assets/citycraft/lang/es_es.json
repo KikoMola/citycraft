@@ -353,5 +353,16 @@
   "citycraft.building.no_fire": "Sin bomberos cerca",
   "citycraft.building.fire": "¡Está ardiendo!",
   "citycraft.warning.fire": "Edificios ardiendo: %s (clic para verlos)",
-  "citycraft.view.fire": "Bomberos"
+  "citycraft.view.fire": "Bomberos",
+  "citycraft.services.leisure": "Parques y ocio",
+  "citycraft.services.leisure.missing": "Sin parque: %s",
+  "citycraft.services.leisure.all": "Todos tienen uno",
+  "citycraft.build.playground": "Parque infantil",
+  "citycraft.build.playground.desc": "Toboganes y columpios para una manzana.",
+  "citycraft.build.park": "Parque",
+  "citycraft.build.park.desc": "Árboles y un estanque. Lo que más anima un barrio.",
+  "citycraft.build.sports": "Campo de deportes",
+  "citycraft.build.sports.desc": "Pista, campo y grada para media ciudad.",
+  "citycraft.building.no_leisure": "Sin parque cerca",
+  "citycraft.view.leisure": "Parques y ocio"
 }
