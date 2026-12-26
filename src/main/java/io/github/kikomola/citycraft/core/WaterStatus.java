@@ -25,8 +25,9 @@ import javax.annotation.Nullable;
  * @param demand  lo que se pide, llegue o no
  * @param stopped bombas y desagues sin electricidad
  * @param apart   bombas y desagues que funcionan, pero que no estan unidos a nadie que saque o que trague
+ * @param spare   lo que sobra en la red de cada sitio que la pide, o menos de cero si no llega para todos
  */
-public record WaterStatus(Set<Integer> served, int places, int supply, int drained, int demand, int stopped, int apart) {
+public record WaterStatus(Set<Integer> served, int places, int supply, int drained, int demand, int stopped, int apart, Map<Integer, Integer> spare) {
     /** Metros cubicos al dia que gasta una celda de calle. */
     public static final int STREET = 2;
 
@@ -76,6 +77,7 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
             stopped += building.kind().flow > 0 && !works ? 1 : 0;
         }
         Set<Integer> served = new HashSet<>();
+        Map<Integer, Integer> spare = new HashMap<>();
         Set<Integer> seen = new HashSet<>();
         Set<Integer> joined = new HashSet<>();
         for (Building pump : pumps) {
@@ -90,6 +92,8 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
             if (left > 0) {
                 joined.addAll(grid);
             }
+            int over = left - grid.stream().mapToInt(node -> needs.getOrDefault(node, 0)).sum();
+            grid.stream().filter(needs::containsKey).forEach(node -> spare.put(node, over));
             for (int node : walk(sources, links).keySet()) {
                 int need = needs.getOrDefault(node, 0);
                 if (need > 0 && need <= left) {
@@ -100,7 +104,12 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
         }
         return new WaterStatus(served, needs.size(), flow(pumps, null), flow(drains, null),
                 needs.values().stream().mapToInt(Integer::intValue).sum(), stopped,
-                (int) Stream.concat(pumps.stream(), drains.stream()).filter(building -> !joined.contains(building.key())).count());
+                (int) Stream.concat(pumps.stream(), drains.stream()).filter(building -> !joined.contains(building.key())).count(), spare);
+    }
+
+    /** Lo que sobra donde esta un sitio que ya la pide. */
+    public int spare(int place) {
+        return spare.getOrDefault(place, 0);
     }
 
     /** Lo que mueven los que estan en una red, o todos. */

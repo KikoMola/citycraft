@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.Accounts;
 import io.github.kikomola.citycraft.core.Building;
+import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.CitySetup;
@@ -22,6 +23,7 @@ import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Stall;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.core.Trade;
 import io.github.kikomola.citycraft.core.Traffic;
@@ -50,6 +52,7 @@ public final class ClientCity {
     private final UtilityScenery scenery;
     private final TrafficScenery people;
     private final BlockLand blocks;
+    private final Sites sites;
     private final UtilityTool utilityTool;
     private final RoadTool roadTool;
     private final ZoneTool zoneTool;
@@ -89,6 +92,11 @@ public final class ClientCity {
     private Hitch hitch;
     @Nullable
     private City hitchCity;
+    @Nullable
+    private Stall stall;
+    @Nullable
+    private Utilities stallFor;
+    private long stallTurn = -1;
     /** La vista que se ensena, o {@code null}, y la que se ensenara al volver a abrirlas. */
     @Nullable
     private View view;
@@ -111,6 +119,7 @@ public final class ClientCity {
         marks = new RoadMarks(this);
         scenery = new UtilityScenery(this);
         people = new TrafficScenery(this);
+        sites = new Sites(this);
         blocks = new BlockLand(this);
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
@@ -222,6 +231,7 @@ public final class ClientCity {
                 regions.addAll(Landscape.regions(building));
             }
         }
+        sites.change(before.utilities(), utilities);
         blocks.rebuild(regions);
         sun.rebuild(regions);
         farLand.rebuild(regions);
@@ -293,6 +303,18 @@ public final class ClientCity {
         // Los primeros pasos ya dicen lo que falta por poner, pero no lo que esta puesto y no funciona.
         boolean told = firstStep() != null && !showHelp && view == null && hitch != Hitch.STOPPED && hitch != Hitch.APART && hitch != Hitch.NO_WATER;
         return told ? null : hitch;
+    }
+
+    /** Lo que piden y no puede crecer aunque haya zona, o {@code null}. Se mira una vez por turno, que cuesta. */
+    @Nullable
+    public Stall stall() {
+        long now = city.step() / Calendar.STEPS_PER_TURN;
+        if (stallTurn != now || stallFor != city.utilities()) {
+            stallTurn = now;
+            stallFor = city.utilities();
+            stall = city.population() == 0 ? null : Stall.of(city, landscape, demand);
+        }
+        return firstStep() != null && !showHelp && view == null ? null : stall;
     }
 
     /** Lo que se esta celebrando, o {@code null}. */
@@ -368,6 +390,11 @@ public final class ClientCity {
 
     BlockLand blocks() {
         return blocks;
+    }
+
+    /** Lo que se esta levantando. */
+    public Sites sites() {
+        return sites;
     }
 
     /** El sol y las luces. */

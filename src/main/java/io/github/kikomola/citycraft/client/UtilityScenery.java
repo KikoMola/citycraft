@@ -174,7 +174,7 @@ final class UtilityScenery implements AutoCloseable {
         double seconds = Util.getMillis() % 3_600_000L / 1000.0;
         city.city().fires().keySet().stream().map(city.city().utilities()::building).filter(Objects::nonNull).forEach(building -> flames(out, building, eye, seconds));
         for (Building building : city.city().utilities().buildings()) {
-            if (building.kind() == BuildingKind.WIND) {
+            if (building.kind() == BuildingKind.WIND && !city.sites().isRising(building.key())) {
                 Vec3 hub = new Vec3(building.centerX(), building.level() + 1 + WorksPainter.HUB, building.centerZ() + 2.4).subtract(eye);
                 double wind = city.terrain().wind(building.centerX(), building.centerZ());
                 for (int blade = 0; blade < 3; blade++) {
@@ -182,6 +182,7 @@ final class UtilityScenery implements AutoCloseable {
                 }
             }
         }
+        city.sites().draw(out, eye);
         buffers.endBatch(RenderType.debugQuads());
     }
 
@@ -203,6 +204,9 @@ final class UtilityScenery implements AutoCloseable {
     void tick(ClientLevel level) {
         city.city().fires().keySet().stream().map(city.city().utilities()::building).filter(Objects::nonNull).forEach(building -> burn(level, building));
         for (Building building : city.city().utilities().buildings()) {
+            if (city.sites().isRising(building.key())) {
+                continue;
+            }
             if (building.kind() == BuildingKind.COAL && level.random.nextInt(4) == 0) {
                 int x = building.x() * Grid.CELL;
                 int y = building.level() + 1;
@@ -346,7 +350,7 @@ final class UtilityScenery implements AutoCloseable {
                 int cell = Road.node(x, z);
                 Building building = landscape.utilities().at(cell);
                 boolean consumes = building != null ? consumes(building, tool) : landscape.network().at(cell).stream().anyMatch(road -> road.type().street);
-                int color = !consumes ? tool == Tool.POWER && power.covered().contains(cell) ? COVERED : 0
+                int color = !consumes ? tool != Tool.POWER ? 0 : power.idle().contains(cell) ? DARK : power.covered().contains(cell) ? COVERED : 0
                         : !served(landscape, building, cell, served, tool) ? DARK : tool == Tool.POWER ? SERVED : WET;
                 if (color != 0) {
                     cell(out, landscape, x, z, color);

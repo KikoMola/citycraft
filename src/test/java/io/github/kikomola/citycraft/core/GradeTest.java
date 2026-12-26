@@ -83,8 +83,8 @@ class GradeTest {
         }
         assertTrue(above(city, 1) > 0, "ninguno sube");
         Landscape landscape = new Landscape(PLAINS, city);
-        assertTrue(Simulation.sparePower(city.utilities(), landscape.power()) >= 0);
-        assertTrue(Simulation.spareWater(city.utilities(), landscape.water()) >= 0);
+        assertTrue(city.life().keySet().stream().allMatch(key -> landscape.power().spare(key) >= 0));
+        assertTrue(city.life().keySet().stream().allMatch(key -> landscape.water().spare(key) >= 0));
         assertTrue(city.utilities().buildings().stream().noneMatch(Building::abandoned));
         for (Building building : city.utilities().buildings()) {
             assertEquals(1, building.kind().zone == null ? building.grade() : 1);

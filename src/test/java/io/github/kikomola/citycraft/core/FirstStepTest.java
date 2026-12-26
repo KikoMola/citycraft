@@ -26,7 +26,10 @@ class FirstStepTest {
         City city = ZoneTest.zoned();
         assertEquals(FirstStep.LIFE, of(city));
         assertEquals(FirstStep.ZONES, of(city.paint(PLAINS, null, Road.node(0, 0), Road.node(Grid.SIZE - 1, Grid.SIZE - 1))));
-        City lived = new Simulation(PLAINS).advance(city, 4 * Calendar.STEPS_PER_TURN);
+        City lived = city;
+        for (int turn = 0; turn < 20 && lived.population() == 0; turn++) {
+            lived = new Simulation(PLAINS).advance(lived, Calendar.STEPS_PER_TURN);
+        }
         assertTrue(lived.population() > 0 && lived.population() < 100);
         assertNull(of(lived), "ya tiene tiendas");
     }

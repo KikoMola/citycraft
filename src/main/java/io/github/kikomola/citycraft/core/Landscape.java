@@ -162,6 +162,11 @@ public final class Landscape {
                 (building.z() + building.depth()) * Grid.CELL, BANK + 1);
     }
 
+    /** Solo los que pisa un edificio: para cuando cambia el, pero no el terreno de alrededor. */
+    public static Set<Long> under(Building building) {
+        return regions(building.x() * Grid.CELL, building.z() * Grid.CELL, (building.x() + building.width()) * Grid.CELL - 1, (building.z() + building.depth()) * Grid.CELL - 1, 0);
+    }
+
     /** Los que toca un poste, con los arboles que quita. */
     public static Set<Long> regions(int pylon) {
         double x = Grid.center(Road.nodeX(pylon));

@@ -39,6 +39,7 @@ import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Sun;
 import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.world.CitySurvey;
+import io.github.kikomola.citycraft.world.Rise;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -152,9 +153,10 @@ public final class SunLight implements AutoCloseable {
             List<Integer> chunks = List.copyOf(dirty);
             dirty.clear();
             Landscape landscape = city.landscape();
+            Map<Integer, Rise.Stage> rising = city.sites().stages();
             surveying = CompletableFuture.supplyAsync(() -> {
                 Map<Integer, CitySurvey> fresh = new HashMap<>();
-                chunks.forEach(chunk -> fresh.put(chunk, CitySurvey.of(landscape, chunk % CHUNKS, chunk / CHUNKS)));
+                chunks.forEach(chunk -> fresh.put(chunk, CitySurvey.of(landscape, rising, chunk % CHUNKS, chunk / CHUNKS)));
                 return fresh;
             }, Util.backgroundExecutor());
         }

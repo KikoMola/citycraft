@@ -89,8 +89,14 @@ class ServiceTest {
         City month = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + 30) * Calendar.STEPS_PER_TURN);
         assertTrue(month.population() > town.population() / 2, month.population() + " de " + town.population());
         City late = new Simulation(PLAINS).advance(town, (Service.GARBAGE.patience + Service.SPREAD + 20) * Calendar.STEPS_PER_TURN);
-        assertTrue(late.population() < month.population(), late.population() + " de " + month.population());
+        // Solo las casas de entonces: mientras tanto se han levantado otras.
+        assertTrue(living(late, town) < living(month, town), living(late, town) + " de " + living(month, town));
         assertTrue(late.utilities().buildings().stream().anyMatch(Building::abandoned));
+    }
+
+    /** Los que viven en los edificios que ya habia en otra ciudad. */
+    private static int living(City city, City before) {
+        return before.life().keySet().stream().filter(city.life()::containsKey).mapToInt(key -> Math.max(0, city.life().get(key).people())).sum();
     }
 
     @Test
@@ -158,7 +164,7 @@ class ServiceTest {
     private static Coverage police(City city) {
         Set<Integer> all = new HashSet<>();
         city.utilities().buildings().forEach(building -> all.add(building.key()));
-        return Coverage.of(city.roads(), city.utilities(), new PowerStatus(Set.of(), all, 0, 0, 0), new WaterStatus(all, 0, 0, 0, 0, 0, 0), Set.of(), city.needs());
+        return Coverage.of(city.roads(), city.utilities(), new PowerStatus(Set.of(), all, 0, 0, 0, Set.of(), Map.of()), new WaterStatus(all, 0, 0, 0, 0, 0, 0, Map.of()), Set.of(), city.needs());
     }
 
     /** A los dos lados de una calle, la fachada mira hacia ella. */

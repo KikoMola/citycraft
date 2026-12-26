@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## 0.3.1
+
+- Los edificios se levantan en vez de aparecer de golpe: una excavadora allana el solar, se echan los cimientos y la obra
+  sube planta a planta, con su estructura y sus andamios. En lo alto trabaja una grúa. Al subir de nivel se parte de lo
+  que había, y los parques se hacen de una punta a la otra. En una vivienda no entra nadie hasta que se acaba.
+- La luz pasa de un edificio a los que tiene cerca, así que una calle se enciende casa a casa. Los postes quedan para los
+  huecos.
+- Un poste que está cerca de una central, de otro poste o de un edificio con luz ya queda unido, aunque no tenga cable.
+  Los que no llevan corriente se ven en rojo, y el panel de la electricidad los cuenta.
+- Si se pide algo y no crece en la zona libre, un aviso dice por qué: no llega la luz o el agua, o no sobra.
+- Con la herramienta de zonas, al pasar el ratón por un solar vacío se ve qué le falta.
+- Solo se construye si sobran luz y agua para el edificio nuevo. Antes se la quitaba a los más lejanos, que acababan
+  abandonados.
+
 ## 0.3.0
 
 - Industria especializada, con once ramas: forestal, agrícola, pesquera, minera, cantera y cemento, petrolera,

@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.world;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.Grid;
@@ -32,9 +33,9 @@ public record CitySurvey(float[] heights, List<Window> windows, List<Lamp> lamps
     private static final int[] DX = {0, 1, 0, -1};
     private static final int[] DZ = {-1, 0, 1, 0};
 
-    public static CitySurvey of(Landscape landscape, int chunkX, int chunkZ) {
+    public static CitySurvey of(Landscape landscape, Map<Integer, Rise.Stage> rising, int chunkX, int chunkZ) {
         Canvas.InMemory canvas = new Canvas.InMemory(new ChunkPos(chunkX, chunkZ));
-        new TerrainPainter(landscape).paint(canvas);
+        new TerrainPainter(landscape, rising).paint(canvas);
         float[] heights = new float[256];
         List<Window> windows = new ArrayList<>();
         List<Lamp> lamps = new ArrayList<>();
@@ -52,7 +53,7 @@ public record CitySurvey(float[] heights, List<Window> windows, List<Lamp> lamps
                 BlockState state = canvas.read(x, at, z);
                 if (state.is(Blocks.SEA_LANTERN) || state.is(Blocks.REDSTONE_LAMP) && state.getValue(RedstoneLampBlock.LIT)) {
                     lamps.add(new Lamp(x, at, z));
-                } else if (building != null && !building.abandoned() && isWindow(state)) {
+                } else if (building != null && !building.abandoned() && !rising.containsKey(building.key()) && isWindow(state)) {
                     for (int side = 0; side < 4; side++) {
                         int nx = x + DX[side];
                         int nz = z + DZ[side];
