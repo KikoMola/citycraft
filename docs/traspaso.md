@@ -427,6 +427,8 @@ un paso fijo, poder pausarse e ir más deprisa sin cambiar de resultado, y manda
 - Minecraft solo cae al inglés si falta un idioma. Las variantes del español se copian en `build.gradle`.
 - `gradle.properties` se lee en Latin-1: los acentos van como `\u00ed`.
 - Los selectores y botones por defecto se ven genéricos. Los propios, con la flecha separada del borde, gustaron más.
+- Para jugar aquí se abre el juego con `tutorialStep:none`, y quien lo instala por primera vez no: el aviso del tutorial le
+  tapaba los botones de arriba y no se vio hasta su captura. `Hitch` nació de esa misma partida.
 - El rato de prueba en el juego encuentra lo que no ven las pruebas: textos cortados en inglés, paneles que se pisan,
   clics que caen fuera. Cada fase se mira en los dos idiomas y a 1920 por 1080.
 

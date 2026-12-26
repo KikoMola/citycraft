@@ -713,5 +713,13 @@
   "citycraft.milestones.depots": "Almacenes de: %s",
   "citycraft.milestones.branch": "Industria: %s",
   "citycraft.industry.no_deposit": "Nadie saca nada: hace falta industria sobre %s (Z)",
-  "citycraft.industry.waste": "Exportas lo que luego importas más caro: baja el %%"
+  "citycraft.industry.waste": "Exportas lo que luego importas más caro: baja el %%",
+  "citycraft.hitch.no_homes": "No viene nadie: marca vivienda junto a una calle (Z)",
+  "citycraft.hitch.no_power": "No viene nadie: las viviendas no tienen luz (P)",
+  "citycraft.hitch.no_pump": "No viene nadie: falta una bomba o una torre de agua (F)",
+  "citycraft.hitch.no_drain": "No viene nadie: falta un desagüe en la orilla (F)",
+  "citycraft.hitch.stopped": "No viene nadie: hay un edificio de agua sin luz (P)",
+  "citycraft.hitch.apart": "No viene nadie: une el desagüe a la calle con una tubería (F)",
+  "citycraft.hitch.no_water": "No viene nadie: el agua no llega a las viviendas (F)",
+  "citycraft.water.apart": "Sin unir a la red: %s. Traza una tubería hasta la calle"
 }

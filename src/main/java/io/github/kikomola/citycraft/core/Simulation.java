@@ -304,16 +304,6 @@ public final class Simulation {
     /** Con agua y luz en la calle, y un poste que alcance el solar. */
     private boolean hasServices(Zones.Plot plot) {
         Building building = plot.building();
-        if (!power.served().contains(plot.node()) || !water.served().contains(plot.node())) {
-            return false;
-        }
-        for (int x = 0; x < building.width(); x++) {
-            for (int z = 0; z < building.depth(); z++) {
-                if (power.covered().contains(Road.node(building.x() + x, building.z() + z))) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return power.reaches(building, plot.node()) && water.served().contains(plot.node());
     }
 }

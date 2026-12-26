@@ -35,6 +35,21 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
         return places - served.size();
     }
 
+    /** Si se puede construir en un solar: hay luz en su calle y un poste lo alcanza. */
+    boolean reaches(Building building, int street) {
+        if (!served.contains(street)) {
+            return false;
+        }
+        for (int x = 0; x < building.width(); x++) {
+            for (int z = 0; z < building.depth(); z++) {
+                if (covered.contains(Road.node(building.x() + x, building.z() + z))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static PowerStatus of(Terrain terrain, RoadNetwork network, Utilities utilities) {
         Map<Integer, Integer> needs = new HashMap<>();
         for (Road road : network.roads()) {

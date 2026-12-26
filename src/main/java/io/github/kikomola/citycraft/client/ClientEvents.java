@@ -12,6 +12,7 @@ import net.minecraft.Util;
 import io.github.kikomola.citycraft.core.Service;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.TutorialToast;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -32,6 +33,7 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.ToastAddEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -89,6 +91,14 @@ public final class ClientEvents {
         Minecraft mc = Minecraft.getInstance();
         if (ClientCity.current() != null && mc.player != null && mc.screen == null && mc.getOverlay() == null) {
             mc.setScreen(new CityScreen());
+        }
+    }
+
+    /** "Muevete con WASD": aqui no se anda, asi que ese aviso no se quitaria nunca, y tapa los botones de arriba. */
+    @SubscribeEvent
+    static void onToast(ToastAddEvent event) {
+        if (ClientCity.current() != null && event.getToast() instanceof TutorialToast) {
+            event.setCanceled(true);
         }
     }
 

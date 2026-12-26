@@ -46,6 +46,7 @@ import io.github.kikomola.citycraft.core.FirstStep;
 import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Hitch;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.Milestone;
@@ -1110,10 +1111,11 @@ public class CityScreen extends Screen {
             figure(g, "water.supply", water.supply(), x + 8, y + 56, 0, water.demand() > water.supply());
             figure(g, "water.drained", water.drained(), x + UTILITY_PANEL_WIDTH / 2, y + 56, 0.5F, water.demand() > water.drained());
             figure(g, "water.demand", water.demand(), right, y + 56, 1, false);
-            bad = water.dry() > 0 || water.stopped() > 0 || water.supply() == 0 || water.drained() == 0;
+            bad = water.dry() > 0 || water.stopped() > 0 || water.apart() > 0 || water.supply() == 0 || water.drained() == 0;
             state = water.stopped() > 0 ? Component.translatable("citycraft.water.stopped", water.stopped())
                     : water.supply() == 0 ? Component.translatable("citycraft.water.no_pump")
                     : water.drained() == 0 ? Component.translatable("citycraft.water.no_drain")
+                    : water.apart() > 0 ? Component.translatable("citycraft.water.apart", water.apart())
                     : bad ? Component.translatable("citycraft.water.dry", water.dry()) : Component.translatable("citycraft.water.all");
         }
         // Al lado de los botones, como va la red.
@@ -1467,6 +1469,10 @@ public class CityScreen extends Screen {
         }
         int sure = texts.size();
         city.city().filling(coverage).stream().sorted().forEach(service -> texts.add(Component.translatable("citycraft.warning." + service.id() + ".filling")));
+        Hitch hitch = city.hitch();
+        if (hitch != null) {
+            texts.add(Component.translatable("citycraft.hitch." + hitch.id()));
+        }
         int x = 4;
         int y = 4;
         for (Component text : texts) {

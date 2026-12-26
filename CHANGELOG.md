@@ -23,6 +23,11 @@
 - Los camiones de una industria especializada van a los almacenes y a las tiendas, y no todos a la autopista.
 - Hasta doce barrios, en lugar de ocho, y las mercancías tienen su línea en el presupuesto.
 - Al colocar un edificio de servicios vuelve a verse el solar que va a ocupar y las calles a las que llega.
+- Si no llega nadie a una ciudad vacía, un aviso dice por qué: falta vivienda, luz, agua o un desagüe, o están puestos
+  pero sin unir.
+- Una tubería se engancha a la calle o al edificio aunque acabe justo al lado, y el panel del agua avisa de las bombas y
+  los desagües que no están unidos a nada.
+- El aviso «Muévete con WASD» del tutorial de Minecraft ya no tapa los botones de arriba.
 - El presupuesto y los objetivos ya no tapan la barra de herramientas en pantallas pequeñas.
 - Las partidas de la 0.2 se abren igual, y sus mapas también tienen yacimientos.
 

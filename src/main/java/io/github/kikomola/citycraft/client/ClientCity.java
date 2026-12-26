@@ -14,6 +14,7 @@ import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Demand;
 import io.github.kikomola.citycraft.core.FirstStep;
+import io.github.kikomola.citycraft.core.Hitch;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.Milestone;
@@ -84,6 +85,10 @@ public final class ClientCity {
     private City stepCity;
     @Nullable
     private RoadNetwork start;
+    @Nullable
+    private Hitch hitch;
+    @Nullable
+    private City hitchCity;
     /** La vista que se ensena, o {@code null}, y la que se ensenara al volver a abrirlas. */
     @Nullable
     private View view;
@@ -279,6 +284,18 @@ public final class ClientCity {
             step = start == null ? null : FirstStep.of(city, landscape, start);
         }
         return step;
+    }
+
+    /** Lo que impide que llegue el primer vecino, si hace falta decirlo, o {@code null}. */
+    @Nullable
+    public Hitch hitch() {
+        if (hitchCity != city) {
+            hitchCity = city;
+            hitch = Hitch.of(city, landscape);
+        }
+        // Los primeros pasos ya dicen lo que falta por poner, pero no lo que esta puesto y no funciona.
+        boolean told = firstStep() != null && !showHelp && view == null && hitch != Hitch.STOPPED && hitch != Hitch.APART && hitch != Hitch.NO_WATER;
+        return told ? null : hitch;
     }
 
     /** Lo que se esta celebrando, o {@code null}. */

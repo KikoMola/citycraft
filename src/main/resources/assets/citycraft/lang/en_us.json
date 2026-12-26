@@ -713,5 +713,13 @@
   "citycraft.milestones.depots": "Stores for: %s",
   "citycraft.milestones.branch": "Industry: %s",
   "citycraft.industry.no_deposit": "Nothing is extracted: it needs industry on %s (Z)",
-  "citycraft.industry.waste": "You export what you then import dearer: lower the %%"
+  "citycraft.industry.waste": "You export what you then import dearer: lower the %%",
+  "citycraft.hitch.no_homes": "Nobody comes: zone homes beside a street (Z)",
+  "citycraft.hitch.no_power": "Nobody comes: the homes have no power (P)",
+  "citycraft.hitch.no_pump": "Nobody comes: a pump or a water tower is missing (F)",
+  "citycraft.hitch.no_drain": "Nobody comes: a drain on the shore is missing (F)",
+  "citycraft.hitch.stopped": "Nobody comes: a water building has no power (P)",
+  "citycraft.hitch.apart": "Nobody comes: pipe the drain to the street (F)",
+  "citycraft.hitch.no_water": "Nobody comes: water does not reach the homes (F)",
+  "citycraft.water.apart": "Not joined up: %s. Lay a pipe to the street"
 }

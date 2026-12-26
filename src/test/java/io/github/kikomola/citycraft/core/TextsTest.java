@@ -79,6 +79,9 @@ class TextsTest {
                 keys.add("build." + kind.id() + ".desc");
             }
         }
+        for (Hitch hitch : Hitch.values()) {
+            keys.add("hitch." + hitch.id());
+        }
         for (Good good : Good.values()) {
             keys.add("good." + good.id());
         }
