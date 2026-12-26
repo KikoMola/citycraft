@@ -722,7 +722,7 @@
   "citycraft.hitch.apart": "No viene nadie: une el desagüe a la calle con una tubería (F)",
   "citycraft.hitch.no_water": "No viene nadie: el agua no llega a las viviendas (F)",
   "citycraft.water.apart": "Sin unir a la red: %s. Traza una tubería hasta la calle",
-  "citycraft.power.idle": "Postes sin corriente: %s. Acércalos a una central o a un edificio con luz",
+  "citycraft.power.idle": "Postes sin corriente: %s. Haz que su zona toque otra que tenga",
   "citycraft.building.rising": "En obras",
   "citycraft.stall.no_power": "Piden %s, pero a la zona libre no le llega la luz (P)",
   "citycraft.stall.no_water": "Piden %s, pero a la zona libre no le llega el agua (F)",
@@ -735,5 +735,7 @@
   "citycraft.stall.short_power": "Piden %s, pero no sobra luz: pon más centrales (P)",
   "citycraft.stall.short_water": "Piden %s, pero no sobra agua o desagüe (F)",
   "citycraft.stall.at.short_power": "No sobra luz para otro edificio: hacen falta más centrales (P)",
-  "citycraft.stall.at.short_water": "No sobra agua para otro edificio: faltan bombas o desagües (F)"
+  "citycraft.stall.at.short_water": "No sobra agua para otro edificio: faltan bombas o desagües (F)",
+  "citycraft.power.joined": "Unido a la red: tiene corriente",
+  "citycraft.power.apart": "No toca ninguna zona con corriente"
 }

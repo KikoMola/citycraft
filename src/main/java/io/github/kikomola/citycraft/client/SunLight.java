@@ -119,6 +119,11 @@ public final class SunLight implements AutoCloseable {
         return SunOptions.LIGHTS.get() && sun.night() > 0.02;
     }
 
+    /** Hasta donde llega lo mas alto de una columna del mapa, o 0 si aun no se sabe. */
+    float top(int x, int z) {
+        return x < 0 || z < 0 || x >= SIDE || z >= SIDE ? 0 : heights[z * SIDE + x];
+    }
+
     void rebuild(Collection<Long> regions) {
         for (long region : regions) {
             int x = Landscape.regionX(region);
@@ -142,6 +147,7 @@ public final class SunLight implements AutoCloseable {
                     }
                 });
                 stale = true;
+                city.scenery().refresh(); // los edificios se colorean por el tejado, y ya se sabe donde queda
                 uploadGlow();
                 if (windows != null) {
                     windows.rebuild(fresh.keySet().stream().map(chunk -> (long) (chunk % CHUNKS) << 32 | chunk / CHUNKS).toList());

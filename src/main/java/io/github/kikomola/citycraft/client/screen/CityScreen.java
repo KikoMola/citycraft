@@ -1667,6 +1667,7 @@ public class CityScreen extends Screen {
             LineDraft line = city.utilityTool().line();
             amount = line.problem() == LineDraft.Problem.LINE_BLOCKED ? null : Ui.number(line.cost());
             problem = line.problem() == null ? null : Component.translatable("citycraft.problem." + line.problem().id());
+            note = Component.translatable(city.landscape().power().touches(city.utilityTool().zone()) ? "citycraft.power.joined" : "citycraft.power.apart");
         } else if (city.tool() == Tool.WATER && city.utilityTool().pipe() != null) {
             PipeDraft pipe = city.utilityTool().pipe();
             amount = Ui.number(pipe.cost());

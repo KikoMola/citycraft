@@ -105,10 +105,20 @@ class PowerTest {
         assertTrue(wired.utilities().spans().stream().noneMatch(span -> span.from() == cell(0, 1) || span.to() == cell(0, 1)));
         assertEquals(5, power(wired).served().size());
         assertTrue(power(wired).idle().isEmpty());
-        // Y dos tendidos que se quedan cerca, tambien; si no llega, se dice que postes no llevan nada.
-        City far = city.wire(PLAINS, cell(6, 1), cell(14, 1));
+        // Ni siquiera tiene que llegar a la central: basta con que las dos zonas se toquen.
+        City apart = city.wire(PLAINS, cell(8, 1), cell(14, 1));
+        assertEquals(5, power(apart).served().size());
+        assertTrue(power(city).touches(PowerStatus.around(X + 8, Z + 1, 1, 1)));
+        assertFalse(power(city).touches(PowerStatus.around(X + 12, Z + 1, 1, 1)));
+        // Si no se tocan, se dice que postes no llevan nada.
+        City far = city.wire(PLAINS, cell(12, 1), cell(14, 1));
         assertTrue(power(far).served().isEmpty());
         assertEquals(far.utilities().pylons(), power(far).idle());
+        assertTrue(power(far).loose().contains(cell(12, 1)));
+        // Y al reves: un poste entre medias las junta.
+        City joined = far.wire(PLAINS, cell(6, 1), cell(8, 1));
+        assertEquals(5, power(joined).served().size());
+        assertTrue(power(joined).loose().isEmpty());
     }
 
     /** Los edificios se pasan la corriente: una calle se enciende casa a casa, sin postes. */
@@ -123,8 +133,8 @@ class PowerTest {
         PowerStatus lit = power(new City(0, 0, 0, city.roads(), houses));
         assertTrue(lit.served().contains(cell(15, 1)));
         assertTrue(lit.served().contains(cell(16, 0)));
-        // Uno abandonado corta el paso.
-        Utilities broken = houses.replace(List.of(houses.building(cell(9, 1)).abandon()), List.of());
+        // Los abandonados cortan el paso.
+        Utilities broken = houses.replace(List.of(houses.building(cell(9, 1)).abandon(), houses.building(cell(12, 1)).abandon()), List.of());
         PowerStatus cut = power(new City(0, 0, 0, city.roads(), broken));
         assertTrue(cut.served().contains(cell(6, 1)));
         assertFalse(cut.served().contains(cell(15, 1)));

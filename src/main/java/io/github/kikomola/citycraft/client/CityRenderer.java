@@ -1,6 +1,9 @@
 package io.github.kikomola.citycraft.client;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -217,7 +220,7 @@ final class CityRenderer {
         if (site != null) {
             int color = site.problem() == null ? GOOD : BAD;
             if (city.tool() == Tool.POWER) {
-                reach(ribbon, site.building().x(), site.building().z(), site.building().kind().width, site.building().kind().depth);
+                reach(ribbon, city, PowerStatus.around(site.building().x(), site.building().z(), site.building().kind().width, site.building().kind().depth));
             }
             for (Road road : tool.reached()) {
                 ribbon.line(road.worldX(0), road.worldZ(0), road.worldX(1), road.worldZ(1), 0.5, 0xC0FFFFFF);
@@ -231,7 +234,7 @@ final class CityRenderer {
                 ribbon.line(Grid.center(Road.nodeX(from)), Grid.center(Road.nodeZ(from)), Grid.center(Road.nodeX(to)), Grid.center(Road.nodeZ(to)), 0.9, color);
             }
         } else if (tool.mode() == UtilityTool.Mode.LINE) {
-            reach(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), 1, 1);
+            reach(ribbon, city, tool.zone());
             LineDraft line = tool.line();
             if (line != null) {
                 int color = 0xE0000000 | (line.problem() == null ? GOOD : BAD);
@@ -260,11 +263,20 @@ final class CityRenderer {
         }
     }
 
-    /** Las celdas a las que daria luz algo colocado ahi. */
-    private static void reach(Ribbon ribbon, int x, int z, int width, int depth) {
-        for (int cell : PowerStatus.around(x, z, width, depth)) {
-            ribbon.cell(Road.nodeX(cell), Road.nodeZ(cell), 0x40FFE27A);
+    /** La zona de algo que se va a poner, y los edificios sin luz a los que se la daria. */
+    private static void reach(Ribbon ribbon, ClientCity city, Collection<Integer> cells) {
+        PowerStatus power = city.landscape().power();
+        Set<Building> lit = new HashSet<>();
+        for (int cell : cells) {
+            if (!power.covered().contains(cell)) {
+                ribbon.cell(Road.nodeX(cell), Road.nodeZ(cell), 0x70FFE27A);
+            }
+            Building building = city.city().utilities().at(cell);
+            if (building != null && building.load() > 0 && !building.abandoned() && !power.served().contains(building.key())) {
+                lit.add(building);
+            }
         }
+        lit.forEach(building -> ribbon.outline(building, 0xF0FFFFFF));
     }
 
     private static void draft(Ribbon ribbon, RoadDraft draft, RoadType type) {

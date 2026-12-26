@@ -17,6 +17,7 @@ import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.Districts;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Span;
@@ -47,6 +48,11 @@ final class UtilityScenery implements AutoCloseable {
     private static final int SERVED = 0xA0FFC928;
     private static final int DARK = 0xB0E2452F;
     private static final int WET = 0xA03FA9F5;
+    /** Las zonas sin central, el borde de unas y de otras, y las centrales. */
+    private static final int LOOSE = 0x38E2452F;
+    private static final int EDGE = 0xF0FFC21A;
+    private static final int LOOSE_EDGE = 0xE0E2452F;
+    private static final int PLANT = 0xD8FF8A1C;
     private static final int FREE = 0x48FFFFFF;
     private static final int PIPE = 0xFF2C7FD0;
     /** Medio ancho de una tuberia en la capa, y en cuantos trozos se parte para seguir el terreno. */
@@ -66,6 +72,8 @@ final class UtilityScenery implements AutoCloseable {
     /** El viento de todo el mapa. No cambia nunca. */
     private TiledMesh wind;
     private TiledMesh districts;
+    /** El borde de las zonas de corriente: se ve tambien sobre el mapa del viento, que es cuando se elige donde poner un molino. */
+    private TiledMesh edges;
     /** Solo el borde de los barrios, para que se vea lo que hay debajo. */
     private TiledMesh borders;
 
@@ -77,6 +85,9 @@ final class UtilityScenery implements AutoCloseable {
     /** Pone al dia las capas. */
     void refresh() {
         layers.values().forEach(TiledMesh::rebuildAll);
+        if (edges != null) {
+            edges.rebuildAll();
+        }
     }
 
     /** Solo la capa de zonas, y solo donde ha cambiado alguna celda. */
@@ -104,6 +115,10 @@ final class UtilityScenery implements AutoCloseable {
         if (borders != null) {
             borders.close();
             borders = null;
+        }
+        if (edges != null) {
+            edges.close();
+            edges = null;
         }
         layers.values().forEach(TiledMesh::close);
         layers.clear();
@@ -330,7 +345,14 @@ final class UtilityScenery implements AutoCloseable {
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        layer.draw(new Matrix4f(modelView).scale(0.998F).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection);
+        Matrix4f view = new Matrix4f(modelView).scale(0.998F).translate((float) -eye.x, (float) -eye.y, (float) -eye.z);
+        layer.draw(view, projection);
+        if (tool == Tool.POWER) {
+            if (edges == null) {
+                edges = new TiledMesh(this::edges);
+            }
+            edges.draw(view, projection);
+        }
         RenderSystem.disableBlend();
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
@@ -350,10 +372,16 @@ final class UtilityScenery implements AutoCloseable {
                 int cell = Road.node(x, z);
                 Building building = landscape.utilities().at(cell);
                 boolean consumes = building != null ? consumes(building, tool) : landscape.network().at(cell).stream().anyMatch(road -> road.type().street);
-                int color = !consumes ? tool != Tool.POWER ? 0 : power.idle().contains(cell) ? DARK : power.covered().contains(cell) ? COVERED : 0
+                boolean plant = tool == Tool.POWER && building != null && building.kind().isPlant();
+                int color = plant ? PLANT : !consumes ? tool != Tool.POWER ? 0 : power.idle().contains(cell) ? DARK : power.covered().contains(cell) ? COVERED : power.loose().contains(cell) ? LOOSE : 0
                         : !served(landscape, building, cell, served, tool) ? DARK : tool == Tool.POWER ? SERVED : WET;
-                if (color != 0) {
+                if (color == 0) {
+                    continue;
+                }
+                if (building == null) {
                     cell(out, landscape, x, z, color);
+                } else {
+                    shell(out, building, x, z, color);
                 }
             }
         }
@@ -363,6 +391,88 @@ final class UtilityScenery implements AutoCloseable {
                     pipe(out, landscape, pipe);
                 }
             }
+        }
+    }
+
+    /** El trozo de un edificio que cae en una celda, coloreado entero: el tejado y las fachadas. */
+    private void shell(BufferBuilder out, Building building, int cellX, int cellZ, int color) {
+        int side = color & 0xFF000000 | MapColors.scale(color & 0xFFFFFF, 0.8);
+        int dim = color & 0xFF000000 | MapColors.scale(color & 0xFFFFFF, 0.65);
+        for (int i = 0; i < Grid.CELL; i += 2) {
+            for (int j = 0; j < Grid.CELL; j += 2) {
+                int x = cellX * Grid.CELL + i;
+                int z = cellZ * Grid.CELL + j;
+                double top = top(building, x, z) + 0.2;
+                quad(out, new Vec3(x, top, z), new Vec3(x, top, z + 2), new Vec3(x + 2, top, z + 2), new Vec3(x + 2, top, z), color);
+                double west = top(building, x - 2, z) + 0.2;
+                double east = top(building, x + 2, z) + 0.2;
+                double north = top(building, x, z - 2) + 0.2;
+                double south = top(building, x, z + 2) + 0.2;
+                if (west < top) {
+                    quad(out, new Vec3(x - 0.05, west, z), new Vec3(x - 0.05, west, z + 2), new Vec3(x - 0.05, top, z + 2), new Vec3(x - 0.05, top, z), side);
+                }
+                if (east < top) {
+                    quad(out, new Vec3(x + 2.05, east, z), new Vec3(x + 2.05, east, z + 2), new Vec3(x + 2.05, top, z + 2), new Vec3(x + 2.05, top, z), side);
+                }
+                if (north < top) {
+                    quad(out, new Vec3(x, north, z - 0.05), new Vec3(x + 2, north, z - 0.05), new Vec3(x + 2, top, z - 0.05), new Vec3(x, top, z - 0.05), dim);
+                }
+                if (south < top) {
+                    quad(out, new Vec3(x, south, z + 2.05), new Vec3(x + 2, south, z + 2.05), new Vec3(x + 2, top, z + 2.05), new Vec3(x, top, z + 2.05), dim);
+                }
+            }
+        }
+    }
+
+    /** Lo que mide un edificio en un cuadro de dos bloques. Fuera de su solar, el suelo. */
+    private double top(Building building, int x, int z) {
+        double ground = building.level() + 1;
+        if (!building.covers(Math.floorDiv(x, Grid.CELL), Math.floorDiv(z, Grid.CELL))) {
+            return ground;
+        }
+        double top = ground;
+        for (int i = 0; i < 4; i++) {
+            top = Math.max(top, city.sun().top(x + i % 2, z + i / 2));
+        }
+        return top;
+    }
+
+    /** El borde de las zonas de corriente. */
+    private void edges(BufferBuilder out, int tile) {
+        PowerStatus power = city.landscape().power();
+        for (int dx = 0; dx < TiledMesh.SIDE / Grid.CELL && tile != TiledMesh.OUTER; dx++) {
+            for (int dz = 0; dz < TiledMesh.SIDE / Grid.CELL; dz++) {
+                int x = TiledMesh.tileX(tile) / Grid.CELL + dx;
+                int z = TiledMesh.tileZ(tile) / Grid.CELL + dz;
+                boolean live = power.covered().contains(Road.node(x, z));
+                Set<Integer> zone = live ? power.covered() : power.loose();
+                if (live || zone.contains(Road.node(x, z))) {
+                    int color = live ? EDGE : LOOSE_EDGE;
+                    edge(out, x, z, -1, 0, zone, color);
+                    edge(out, x, z, 1, 0, zone, color);
+                    edge(out, x, z, 0, -1, zone, color);
+                    edge(out, x, z, 0, 1, zone, color);
+                }
+            }
+        }
+    }
+
+    /** Un lado de una celda, si da a otra que no es de su zona. */
+    private void edge(BufferBuilder out, int cellX, int cellZ, int toX, int toZ, Set<Integer> zone, int color) {
+        if (zone.contains(Road.node(cellX + toX, cellZ + toZ))) {
+            return;
+        }
+        double x0 = (cellX + Math.max(0, toX)) * Grid.CELL;
+        double z0 = (cellZ + Math.max(0, toZ)) * Grid.CELL;
+        for (int i = 0; i < Grid.CELL; i += 2) {
+            double x = x0 + (toX == 0 ? i : 0);
+            double z = z0 + (toZ == 0 ? i : 0);
+            double alongX = toX == 0 ? 2 : 0;
+            double alongZ = toZ == 0 ? 2 : 0;
+            double y = 0.35 + Math.max(city.landscape().standY(x, z), city.landscape().standY(x + alongX, z + alongZ));
+            double wideX = toX == 0 ? 0 : 0.35;
+            double wideZ = toZ == 0 ? 0 : 0.35;
+            quad(out, new Vec3(x - wideX, y, z - wideZ), new Vec3(x + wideX, y, z + wideZ), new Vec3(x + alongX + wideX, y, z + alongZ + wideZ), new Vec3(x + alongX - wideX, y, z + alongZ - wideZ), color);
         }
     }
 
@@ -460,7 +570,7 @@ final class UtilityScenery implements AutoCloseable {
 
     /** Si un edificio necesita la corriente, o tiene que ver con el agua. */
     private static boolean consumes(Building building, Tool tool) {
-        return !building.abandoned() && (tool == Tool.POWER ? building.kind().load > 0 : !building.kind().isPlant());
+        return !building.abandoned() && (tool == Tool.POWER ? building.kind().load > 0 : building.kind().water > 0 || building.kind().flow > 0);
     }
 
     private static boolean served(Landscape landscape, Building building, int cell, Set<Integer> served, Tool tool) {

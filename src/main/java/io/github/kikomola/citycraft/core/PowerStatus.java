@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.core;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
@@ -9,16 +10,17 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
  * A donde llega la corriente. No se guarda: se calcula con lo construido.
  * <p>
- * No hace falta atinar: un poste al que llega la corriente la lleva mas alla aunque no cuelgue de el ningun cable, y un
- * edificio se la pasa a lo que tiene al lado. Asi una calle se enciende casa a casa, y el tendido queda para los huecos.
+ * Cada central, cada poste y cada edificio tiene alrededor su zona, y las zonas que se tocan son una sola red: no hace falta
+ * llevar el cable hasta nada. El tendido solo sirve para saltar de una zona a otra. Todo lo que cae dentro de una red con
+ * alguna central tiene corriente, mientras haya para todos.
  *
- * @param covered celdas a las que alcanza alguna red con central
+ * @param covered celdas de las redes con central
+ * @param loose   celdas de las zonas que no estan unidas a ninguna
  * @param served  celdas de calle y edificios, por su clave, con corriente
  * @param places  cuantas calles y edificios la piden
  * @param supply  kilovatios que dan las centrales
@@ -26,16 +28,13 @@ import java.util.Set;
  * @param idle    los postes que no estan unidos a ninguna central
  * @param spare   lo que sobra en la red de cada sitio que la pide, o menos de cero si no llega para todos
  */
-public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places, int supply, int demand, Set<Integer> idle, Map<Integer, Integer> spare) {
-    /** Hasta donde da luz un poste, y una central desde su borde, en celdas. */
+public record PowerStatus(Set<Integer> covered, Set<Integer> loose, Set<Integer> served, int places, int supply, int demand, Set<Integer> idle, Map<Integer, Integer> spare) {
+    /** Lo que mide la zona de un poste, y la de una central desde su borde, en celdas. */
     public static final int REACH = 4;
-    /** Hasta donde se la pasa un edificio a lo de al lado: lo justo para cruzar la calle y saltarse un solar. */
+    /** La de cualquier otro edificio. */
     public static final int RELAY = 3;
     /** Kilovatios de las farolas de una celda de calle. */
     public static final int STREET = 5;
-
-    private record Consumer(int cell, int hops, double distance) {
-    }
 
     /** Cuantos sitios que piden corriente no la tienen. */
     public int dark() {
@@ -79,90 +78,92 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> served, int places,
                 needs.put(building.key(), building.load());
             }
         }
-        Set<Integer> covered = new HashSet<>();
-        Set<Integer> served = new HashSet<>();
-        Map<Integer, Integer> spare = new HashMap<>();
-        Set<Integer> idle = new HashSet<>(utilities.pylons());
-        int supply = 0;
-        for (Map<Integer, Integer> grid : grids(utilities)) {
-            int left = grid.keySet().stream().map(utilities::building).filter(Objects::nonNull).mapToInt(building -> building.power(terrain)).sum();
-            supply += left;
-            idle.removeAll(grid.keySet());
-            Map<Integer, Consumer> reached = new HashMap<>();
-            grid.forEach((node, hops) -> {
-                for (int cell : around(utilities, node)) {
-                    covered.add(cell);
-                    // A un edificio le basta con que llegue a una de sus celdas.
-                    Building building = utilities.at(cell);
-                    int place = building == null ? cell : building.key();
-                    if (needs.containsKey(place)) {
-                        reached.merge(place, new Consumer(place, hops, Span.length(cell, node)), (one, other) -> ORDER.compare(one, other) <= 0 ? one : other);
-                    }
-                }
-            });
-            int over = left - reached.keySet().stream().mapToInt(needs::get).sum();
-            reached.keySet().forEach(place -> spare.merge(place, over, Math::max));
-            // Si no hay para todos, se quedan sin luz los que estan mas lejos de la central.
-            for (Consumer consumer : reached.values().stream().sorted(ORDER).toList()) {
-                int need = needs.get(consumer.cell);
-                if (left >= need && served.add(consumer.cell)) {
-                    left -= need;
+        Set<Integer> loose = new HashSet<>();
+        utilities.pylons().forEach(pylon -> loose.addAll(around(utilities, pylon)));
+        List<Building> plants = new ArrayList<>();
+        for (Building building : utilities.buildings()) {
+            if (!building.abandoned()) {
+                loose.addAll(around(utilities, building.key()));
+                if (building.kind().isPlant()) {
+                    plants.add(building);
                 }
             }
         }
-        return new PowerStatus(covered, served, needs.size(), supply, needs.values().stream().mapToInt(Integer::intValue).sum(), idle, spare);
-    }
-
-    private static final Comparator<Consumer> ORDER = Comparator.comparingInt(Consumer::hops).thenComparingDouble(Consumer::distance)
-            .thenComparingInt(Consumer::cell);
-
-    /** Las redes con alguna central, siempre en el mismo orden: cada nodo con los pasos que lo separan de la mas cercana. */
-    private static List<Map<Integer, Integer>> grids(Utilities utilities) {
         Map<Integer, List<Integer>> wires = new HashMap<>();
         for (Span span : utilities.spans()) {
             wires.computeIfAbsent(span.from(), node -> new ArrayList<>()).add(span.to());
             wires.computeIfAbsent(span.to(), node -> new ArrayList<>()).add(span.from());
         }
-        // Y sin cables, lo que se tiene cerca.
-        Set<Integer> pylons = utilities.pylons();
-        List<Integer> nodes = new ArrayList<>(pylons);
-        utilities.buildings().stream().filter(building -> !building.abandoned()).forEach(building -> nodes.add(building.key()));
-        for (int node : nodes) {
-            for (int cell : around(utilities, node)) {
-                Building building = utilities.at(cell);
-                int other = building == null ? cell : building.key();
-                if (other != node && (building == null ? pylons.contains(cell) : !building.abandoned())) {
-                    wires.computeIfAbsent(node, key -> new ArrayList<>()).add(other);
-                    wires.computeIfAbsent(other, key -> new ArrayList<>()).add(node);
-                }
-            }
-        }
-        List<Map<Integer, Integer>> grids = new ArrayList<>();
-        Set<Integer> seen = new HashSet<>();
-        for (int plant : utilities.buildings().stream().filter(building -> building.kind().isPlant()).map(Building::key).sorted().toList()) {
-            if (seen.contains(plant)) {
+        plants.sort(Comparator.comparingInt(Building::key));
+        Set<Integer> covered = new HashSet<>();
+        Set<Integer> served = new HashSet<>();
+        Map<Integer, Integer> spare = new HashMap<>();
+        Set<Integer> idle = new HashSet<>(utilities.pylons());
+        int supply = 0;
+        for (Building plant : plants) {
+            if (covered.contains(plant.key())) {
                 continue;
             }
-            Set<Integer> members = walk(List.of(plant), wires).keySet();
-            seen.addAll(members);
-            grids.add(walk(members.stream().filter(node -> utilities.building(node) != null && utilities.building(node).kind().isPlant()).toList(), wires));
+            Set<Integer> area = walk(List.of(plant.key()), loose, wires).keySet();
+            List<Building> sources = plants.stream().filter(other -> area.contains(other.key())).toList();
+            int left = sources.stream().mapToInt(building -> building.power(terrain)).sum();
+            supply += left;
+            // Lo lejos que queda cada sitio de su central mas cercana. A un edificio le basta con una de sus celdas.
+            Map<Integer, Integer> away = new HashMap<>();
+            walk(sources.stream().map(Building::key).toList(), loose, wires).forEach((cell, steps) -> {
+                Building building = utilities.at(cell);
+                int place = building == null ? cell : building.key();
+                if (needs.containsKey(place)) {
+                    away.merge(place, steps, Math::min);
+                }
+            });
+            int over = left - away.keySet().stream().mapToInt(needs::get).sum();
+            away.keySet().forEach(place -> spare.put(place, over));
+            // Si no hay para todos, se quedan sin luz los que estan mas lejos.
+            for (int place : away.keySet().stream().sorted(Comparator.<Integer>comparingInt(away::get).thenComparingInt(place -> place)).toList()) {
+                int need = needs.get(place);
+                if (left >= need) {
+                    served.add(place);
+                    left -= need;
+                }
+            }
+            covered.addAll(area);
+            idle.removeAll(area);
+            loose.removeAll(area);
         }
-        return grids;
+        return new PowerStatus(covered, loose, served, needs.size(), supply, needs.values().stream().mapToInt(Integer::intValue).sum(), idle, spare);
     }
 
-    private static Map<Integer, Integer> walk(Collection<Integer> from, Map<Integer, List<Integer>> wires) {
-        Map<Integer, Integer> hops = new HashMap<>();
+    /** Las celdas de unas zonas a las que se llega, de una en una o por un cable, con los pasos que hay que dar. */
+    private static Map<Integer, Integer> walk(Collection<Integer> from, Set<Integer> zones, Map<Integer, List<Integer>> wires) {
+        Map<Integer, Integer> steps = new HashMap<>();
         Deque<Integer> queue = new ArrayDeque<>(from);
-        from.forEach(node -> hops.put(node, 0));
+        from.forEach(cell -> steps.put(cell, 0));
         while (!queue.isEmpty()) {
-            int node = queue.poll();
-            for (int next : wires.getOrDefault(node, List.of())) {
-                if (hops.putIfAbsent(next, hops.get(node) + 1) == null) {
+            int cell = queue.poll();
+            for (int next : beside(cell)) {
+                if (zones.contains(next) && steps.putIfAbsent(next, steps.get(cell) + 1) == null) {
+                    queue.add(next);
+                }
+            }
+            for (int next : wires.getOrDefault(cell, List.of())) {
+                if (zones.contains(next) && steps.putIfAbsent(next, steps.get(cell) + 1) == null) {
                     queue.add(next);
                 }
             }
         }
-        return hops;
+        return steps;
+    }
+
+    private static int[] beside(int cell) {
+        int x = Road.nodeX(cell);
+        int z = Road.nodeZ(cell);
+        return new int[] {Road.node(x - 1, z), Road.node(x + 1, z), Road.node(x, z - 1), Road.node(x, z + 1)};
+    }
+
+    /** Si unas celdas quedarian unidas a una red con corriente: basta con que la toquen. */
+    public boolean touches(Collection<Integer> cells) {
+        return cells.stream().anyMatch(cell -> covered.contains(cell) || Arrays.stream(beside(cell)).anyMatch(covered::contains));
     }
 
     /** Las celdas del mapa a las que llega un poste, una central o, menos lejos, cualquier otro edificio. */
