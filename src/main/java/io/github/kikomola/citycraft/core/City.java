@@ -1,9 +1,11 @@
 package io.github.kikomola.citycraft.core;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
 
@@ -21,14 +23,15 @@ import javax.annotation.Nullable;
  * @param budget     los impuestos, el prestamo y los numeros rojos
  * @param jam        cuanto se atasca el trafico, de 0 a 100
  * @param lines      las lineas de autobus
+ * @param fill       lo que llevan dentro los edificios que se llenan, por su clave
  */
 public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities, Zones zones, Map<Integer, Life> life,
-                   Budget budget, int jam, List<BusLine> lines) {
+                   Budget budget, int jam, List<BusLine> lines, Map<Integer, Integer> fill) {
     public static final long STARTING_MONEY = 70_000;
 
     /** Una ciudad recien fundada, solo con la autopista que la une con el resto del mundo. */
     public static City found(Terrain terrain) {
-        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START, 0, List.of());
+        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START, 0, List.of(), Map.of());
     }
 
     public Calendar date() {
@@ -37,38 +40,58 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Una ciudad sin zonas ni vecinos. */
     public City(long step, long money, int population, RoadNetwork roads, Utilities utilities) {
-        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START, 0, List.of());
+        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START, 0, List.of(), Map.of());
     }
 
     /** Pasa un instante, sin que ocurra nada mas: de eso se encarga {@link Simulation}. */
     City next() {
-        return new City(step + 1, money, population, roads, utilities, zones, life, budget, jam, lines);
+        return new City(step + 1, money, population, roads, utilities, zones, life, budget, jam, lines, fill);
     }
 
     City with(Utilities now, Map<Integer, Life> lives, int people) {
-        return new City(step, money, people, roads, now, zones, lives, budget, jam, lines);
+        return new City(step, money, people, roads, now, zones, lives, budget, jam, lines, fill);
     }
 
     /** Con otras cifras. */
     public City with(long nowStep, long nowMoney, int people, Budget nowBudget) {
-        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget, jam, lines);
+        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget, jam, lines, fill);
     }
 
     /** Con otras obras. */
     public City with(RoadNetwork network, Utilities now) {
-        return new City(step, money, population, network, now, zones, life, budget, jam, lines);
+        return new City(step, money, population, network, now, zones, life, budget, jam, lines, fill);
     }
 
     public City withJam(int nowJam) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, nowJam, lines);
+        return new City(step, money, population, roads, utilities, zones, life, budget, nowJam, lines, fill);
     }
 
     public City with(Zones painted) {
-        return new City(step, money, population, roads, utilities, painted, life, budget, jam, lines);
+        return new City(step, money, population, roads, utilities, painted, life, budget, jam, lines, fill);
+    }
+
+    public City withFill(Map<Integer, Integer> nowFill) {
+        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, Map.copyOf(nowFill));
+    }
+
+    /** Lo lleno que esta un edificio, de 0 a 1. */
+    public double full(Building building) {
+        int store = building.kind().store();
+        return store == 0 ? 0 : Math.min(1, (double) fill.getOrDefault(building.key(), 0) / store);
+    }
+
+    /** Los edificios a los que ya no les cabe nada. */
+    Set<Integer> stuffed() {
+        return fill.keySet().stream().filter(key -> utilities.building(key) != null && full(utilities.building(key)) >= 1).collect(Collectors.toSet());
+    }
+
+    /** Si es ya tan grande como para echar en falta los servicios. */
+    boolean isTown() {
+        return budget.peak() >= Coverage.TOWN;
     }
 
     public City withLines(List<BusLine> nowLines) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, jam, List.copyOf(nowLines));
+        return new City(step, money, population, roads, utilities, zones, life, budget, jam, List.copyOf(nowLines), fill);
     }
 
     /** Pone una linea de autobus. Devuelve la misma ciudad si no se puede. */
@@ -108,7 +131,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     private City pay(long cost, RoadNetwork network, Utilities now) {
-        return new City(step, money - cost, population, network, now, zones, life, budget, jam, lines);
+        return new City(step, money - cost, population, network, now, zones, life, budget, jam, lines, fill);
     }
 
     /** Reserva las celdas de un rectangulo. Devuelve la misma ciudad si no cambia ninguna. @param zone {@code null} para quitarla */
@@ -149,8 +172,19 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Coloca un edificio con su esquina en una celda. Devuelve la misma ciudad si no se puede. */
     public City place(Terrain terrain, BuildingKind kind, int x, int z) {
-        BuildingDraft draft = BuildingDraft.of(terrain, this, kind, x, z);
-        return kind.zone != null || draft.problem() != null ? this : pay(kind.cost, roads, utilities.with(draft.building()));
+        return place(terrain, kind, x, z, 0);
+    }
+
+    /** @param facing hacia donde tiene la calle, como en {@link Building} */
+    public City place(Terrain terrain, BuildingKind kind, int x, int z, int facing) {
+        BuildingDraft draft = BuildingDraft.of(terrain, this, kind, x, z, facing);
+        if (kind.zone != null || draft.problem() != null) {
+            return this;
+        }
+        // Empieza vacio, aunque donde va hubiera otro lleno.
+        Map<Integer, Integer> rest = new HashMap<>(fill);
+        rest.remove(draft.building().key());
+        return withFill(rest).pay(kind.cost, roads, utilities.with(draft.building()));
     }
 
     /** Tiende un cable entre dos celdas. Devuelve la misma ciudad si no se puede. */

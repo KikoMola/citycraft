@@ -1,6 +1,7 @@
 package io.github.kikomola.citycraft.network;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import io.github.kikomola.citycraft.CityCraft;
@@ -105,6 +106,17 @@ public final class Payloads {
 
         @Override
         public Type<LineChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Servidor a cliente: lo que llevan dentro los edificios que se llenan. */
+    public record FillChange(Map<Integer, Integer> fill) implements CustomPacketPayload {
+        public static final Type<FillChange> TYPE = new Type<>(CityCraft.id("fill_change"));
+        public static final StreamCodec<ByteBuf, FillChange> CODEC = ByteBufCodecs.fromCodec(GameCodecs.FILL).map(FillChange::new, FillChange::fill);
+
+        @Override
+        public Type<FillChange> type() {
             return TYPE;
         }
     }
@@ -224,12 +236,13 @@ public final class Payloads {
     }
 
     /** Cliente a servidor: colocar un edificio. */
-    public record Place(BuildingKind kind, int x, int z) implements CustomPacketPayload {
+    public record Place(BuildingKind kind, int x, int z, int facing) implements CustomPacketPayload {
         public static final Type<Place> TYPE = new Type<>(CityCraft.id("place"));
         public static final StreamCodec<ByteBuf, Place> CODEC = StreamCodec.composite(
                 ByteBufCodecs.fromCodec(GameCodecs.BUILDING_KIND), Place::kind,
                 ByteBufCodecs.VAR_INT, Place::x,
                 ByteBufCodecs.VAR_INT, Place::z,
+                ByteBufCodecs.VAR_INT, Place::facing,
                 Place::new);
 
         @Override

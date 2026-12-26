@@ -112,8 +112,8 @@ public final class CityGame extends SavedData {
         return change(city.demolish(road));
     }
 
-    boolean place(BuildingKind kind, int x, int z) {
-        return change(city.place(terrain, kind, x, z));
+    boolean place(BuildingKind kind, int x, int z, int facing) {
+        return change(city.place(terrain, kind, x, z, facing));
     }
 
     boolean wire(int from, int to) {

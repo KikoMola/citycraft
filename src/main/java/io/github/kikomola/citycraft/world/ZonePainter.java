@@ -1,32 +1,20 @@
 package io.github.kikomola.citycraft.world;
 
 import io.github.kikomola.citycraft.core.Building;
-import io.github.kikomola.citycraft.core.Grid;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
-/**
- * Los edificios que crecen en las zonas. Se dibujan como si la calle quedara siempre delante: {@code u} va a lo largo de
- * ella, {@code v} hacia el fondo del solar e {@code y} desde el suelo. Solo con bloques que no miran a ningun lado.
- */
-final class ZonePainter {
+/** Los edificios que crecen en las zonas. */
+final class ZonePainter extends Lot {
     private static final Block[] WALLS = {Blocks.WHITE_TERRACOTTA, Blocks.SMOOTH_SANDSTONE, Blocks.BRICKS, Blocks.LIGHT_GRAY_TERRACOTTA};
     private static final Block[] ROOFS = {Blocks.BRICKS, Blocks.DEEPSLATE_TILES, Blocks.DARK_OAK_PLANKS, Blocks.RED_TERRACOTTA};
     private static final Block[] AWNINGS = {Blocks.RED_WOOL, Blocks.GREEN_WOOL, Blocks.BLUE_WOOL, Blocks.ORANGE_WOOL};
 
-    private final Canvas canvas;
-    private final Building building;
-    /** Lo que mide el solar en bloques, a lo largo de la calle y de fondo. */
-    private final int width;
-    private final int depth;
     /** Para que no todas las casas sean del mismo color. */
     private final int look;
 
     private ZonePainter(Canvas canvas, Building building) {
-        this.canvas = canvas;
-        this.building = building;
-        this.width = building.kind().width * Grid.CELL;
-        this.depth = building.kind().depth * Grid.CELL;
+        super(canvas, building);
         this.look = Math.floorMod(building.x() * 7 + building.z() * 13, 4);
     }
 
@@ -185,106 +173,5 @@ final class ZonePainter {
         box(21, 0, 3, 22, 1, 8, Blocks.ORANGE_CONCRETE);
         box(18, 2, 4, 19, 3, 9, Blocks.GREEN_CONCRETE);
         box(21, 0, 10, 22, 0, 13, Blocks.BARREL);
-    }
-
-    // --- Piezas ---
-
-    /** Cuatro paredes con ventanas, y un suelo por dentro arriba para que no se vea hueco. @param floor de cuanto en cuanto hay planta; @param gap de cuanto en cuanto falta una ventana */
-    private void walls(int u0, int y0, int v0, int u1, int y1, int v1, Block wall, int floor, int gap) {
-        for (int u = u0; u <= u1; u++) {
-            for (int v = v0; v <= v1; v++) {
-                boolean side = u == u0 || u == u1;
-                boolean face = v == v0 || v == v1;
-                for (int y = y0; y <= y1 && (side || face); y++) {
-                    int row = (y - y0) % floor;
-                    int along = side ? v - v0 : u - u0;
-                    boolean window = !(side && face) && row >= 1 && row < floor - (floor > 3 ? 1 : 0) && along % (gap + 1) != 0;
-                    set(u, y, v, window ? Blocks.LIGHT_BLUE_STAINED_GLASS : wall);
-                }
-                if (!side && !face) {
-                    for (int y = y0; y <= y1; y++) {
-                        // Un paso por detras del cristal, oscuro: parece un cuarto y no se ve el otro lado.
-                        if (u == u0 + 1 || u == u1 - 1 || v == v0 + 1 || v == v1 - 1) {
-                            set(u, y, v, Blocks.GRAY_TERRACOTTA);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /** El borde de una azotea. */
-    private void rim(int u0, int y, int v0, int u1, int v1, Block block) {
-        box(u0, y, v0, u1, y, v0, block);
-        box(u0, y, v1, u1, y, v1, block);
-        box(u0, y, v0, u0, y, v1, block);
-        box(u1, y, v0, u1, y, v1, block);
-    }
-
-    private void tree(int u, int v, int height) {
-        box(u, 0, v, u, height - 1, v, Blocks.OAK_LOG);
-        for (int du = -1; du <= 1; du++) {
-            for (int dv = -1; dv <= 1; dv++) {
-                for (int y = height - 1; y <= height + 1; y++) {
-                    if (y <= height || du == 0 || dv == 0) {
-                        leaf(u + du, y, v + dv, Blocks.OAK_LEAVES);
-                    }
-                }
-            }
-        }
-    }
-
-    private void box(int u0, int y0, int v0, int u1, int y1, int v1, Block block) {
-        for (int u = u0; u <= u1; u++) {
-            for (int y = y0; y <= y1; y++) {
-                for (int v = v0; v <= v1; v++) {
-                    set(u, y, v, block);
-                }
-            }
-        }
-    }
-
-    private int worldX(int u, int v) {
-        return building.x() * Grid.CELL + switch (building.facing()) {
-            case 0, 2 -> u;
-            case 1 -> depth - 1 - v;
-            default -> v;
-        };
-    }
-
-    private int worldZ(int u, int v) {
-        return building.z() * Grid.CELL + switch (building.facing()) {
-            case 0 -> v;
-            case 2 -> depth - 1 - v;
-            default -> u;
-        };
-    }
-
-    private void leaf(int u, int y, int v, Block leaves) {
-        if (u >= 0 && u < width && v >= 0 && v < depth && !building.abandoned()) {
-            canvas.leaf(worldX(u, v), building.level() + 1 + y, worldZ(u, v), leaves);
-        }
-    }
-
-    private void set(int u, int y, int v, Block block) {
-        if (block == Blocks.AZALEA_LEAVES) {
-            leaf(u, y, v, block);
-            return;
-        }
-        int x = worldX(u, v);
-        int z = worldZ(u, v);
-        canvas.set(x, building.level() + 1 + y, z, (building.abandoned() ? worn(block, Math.floorMod(x * 31 + y * 17 + z * 7, 5)) : block).defaultBlockState());
-    }
-
-    /** Como queda un bloque de un edificio abandonado: ventanas tapiadas o rotas y jardines secos. */
-    private static Block worn(Block block, int chance) {
-        if (block == Blocks.GRASS_BLOCK) {
-            return chance < 3 ? Blocks.COARSE_DIRT : Blocks.PODZOL;
-        }
-        if (block == Blocks.GLASS || block == Blocks.LIGHT_BLUE_STAINED_GLASS || block == Blocks.LIGHT_GRAY_STAINED_GLASS || block == Blocks.BLUE_STAINED_GLASS
-                || block == Blocks.CYAN_STAINED_GLASS) {
-            return chance < 3 ? Blocks.SPRUCE_PLANKS : Blocks.BLACK_CONCRETE;
-        }
-        return chance == 0 && block != Blocks.OAK_LOG ? Blocks.MOSSY_COBBLESTONE : block;
     }
 }

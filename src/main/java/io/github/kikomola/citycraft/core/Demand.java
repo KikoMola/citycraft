@@ -15,12 +15,19 @@ public record Demand(int homes, int shops, int industry, int jobs) {
     private static final int WORKERS = 50;
     /** Lo que quita o pone cada punto de impuesto, y lo que quita estar en numeros rojos. */
     private static final int TAX = 5;
+    /** Lo que baja la demanda de vivienda si no llega ningun servicio. */
+    private static final int LACK = 40;
     private static final int RED = 30;
     private static final int SHOP_JOBS = 22;
     private static final int INDUSTRY_JOBS = 34;
 
     /** Sale solo de los edificios y de los vecinos que hay. */
     public static Demand of(City city) {
+        return of(city, Coverage.NONE);
+    }
+
+    /** @param coverage la de esta ciudad: donde faltan servicios viene menos gente */
+    public static Demand of(City city, Coverage coverage) {
         int housing = 0;
         int shopJobs = 0;
         int industryJobs = 0;
@@ -38,7 +45,8 @@ public record Demand(int homes, int shops, int industry, int jobs) {
         int workers = workers(population);
         int jobs = shopJobs + industryJobs;
         int empty = housing - population;
-        int homes = Math.max(0, PIONEERS - population / 4) + (jobs - workers) * 150 / (30 + workers) - empty * 120 / (30 + population) + mood(city, Zone.Group.HOMES);
+        int homes = Math.max(0, PIONEERS - population / 4) + (jobs - workers) * 150 / (30 + workers) - empty * 120 / (30 + population) + mood(city, Zone.Group.HOMES)
+                - (int) Math.round(LACK * coverage.lack());
         int shops = missing(population * SHOP_JOBS / 100, shopJobs, mood(city, Zone.Group.SHOPS));
         int industry = missing(12 + population * INDUSTRY_JOBS / 100, industryJobs, mood(city, Zone.Group.INDUSTRY));
         return new Demand(Math.clamp(homes, 0, 100), shops, industry, jobs);

@@ -57,11 +57,18 @@ class LandTest {
         }
     }
 
+    /** Una fabrica ensucia su propio suelo: eso no le abarata los impuestos. */
+    @Test
+    void industryAlwaysPaysTheSame() {
+        Building factory = new Building(BuildingKind.FACTORY, 40, 40, 70);
+        assertEquals(100, Land.of(with(factory)).taxed(factory));
+    }
+
     @Test
     void itKnowsWhenItIsOld() {
         City city = with(HOME);
-        assertTrue(Land.of(city).fits(city.next()));
-        assertNotEquals(true, Land.of(city).fits(city.withJam(50)));
+        assertTrue(Land.of(city).fits(city.next(), Coverage.NONE));
+        assertNotEquals(true, Land.of(city).fits(city.withJam(50), Coverage.NONE));
         assertEquals(Land.of(city), Land.of(with(HOME)));
     }
 }

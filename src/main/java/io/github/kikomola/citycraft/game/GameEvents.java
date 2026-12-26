@@ -98,7 +98,7 @@ public final class GameEvents {
     }
 
     public static void handlePlace(Payloads.Place message, IPayloadContext context) {
-        change(context, game -> game.place(message.kind(), message.x(), message.z()));
+        change(context, game -> game.place(message.kind(), message.x(), message.z(), Math.floorMod(message.facing(), 4)));
     }
 
     public static void handleWire(Payloads.Wire message, IPayloadContext context) {
@@ -157,6 +157,9 @@ public final class GameEvents {
         }
         if (before.lines() != now.lines()) {
             PacketDistributor.sendToAllPlayers(new Payloads.LineChange(now.lines()));
+        }
+        if (!before.fill().equals(now.fill())) {
+            PacketDistributor.sendToAllPlayers(new Payloads.FillChange(now.fill()));
         }
         pulse(game);
     }

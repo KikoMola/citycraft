@@ -177,6 +177,9 @@ final class CityRenderer {
             if (city.tool() == Tool.POWER) {
                 reach(ribbon, site.building().x(), site.building().z(), site.building().kind().width, site.building().kind().depth);
             }
+            for (Road road : tool.reached()) {
+                ribbon.line(road.worldX(0), road.worldZ(0), road.worldX(1), road.worldZ(1), 0.5, 0xC0FFFFFF);
+            }
             ribbon.lot(site.building(), 0xA0000000 | color);
         } else if (tool.pipe() != null) {
             int color = 0xF0000000 | (tool.pipe().problem() == null ? GOOD : BAD);

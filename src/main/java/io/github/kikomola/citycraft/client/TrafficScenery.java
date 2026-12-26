@@ -1,10 +1,12 @@
 package io.github.kikomola.citycraft.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 import javax.annotation.Nullable;
@@ -22,6 +24,7 @@ import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Traffic;
 import net.minecraft.Util;
@@ -66,6 +69,8 @@ final class TrafficScenery implements AutoCloseable {
     @Nullable
     private CompletableFuture<Traffic> pending;
     private List<Way> ways = List.of();
+    /** Los vehiculos de los servicios que hay. */
+    private List<Vehicle> duty = List.of();
     private double wantedCars;
     private int ticks;
     private long lastFrame = Util.getMillis();
@@ -94,6 +99,16 @@ final class TrafficScenery implements AutoCloseable {
     /** Avisa de que la ciudad ha cambiado. */
     void refresh() {
         stale = true;
+        duty = Arrays.stream(Service.values()).filter(service -> city.landscape().coverage().given(service) > 0).map(TrafficScenery::vehicle)
+                .filter(Objects::nonNull).distinct().toList();
+    }
+
+    /** El que lleva un servicio por las calles. */
+    @Nullable
+    private static Vehicle vehicle(Service service) {
+        return switch (service) {
+            case GARBAGE -> Vehicle.GARBAGE;
+        };
     }
 
     // --- Al paso del juego ---
@@ -215,7 +230,11 @@ final class TrafficScenery implements AutoCloseable {
         double stuck;
 
         Car(Road road, boolean forward, double done) {
-            this(road, forward, done, dice(), Vehicle.paint(random.nextInt(1000)));
+            this(road, forward, done, dice());
+        }
+
+        private Car(Road road, boolean forward, double done, Vehicle kind) {
+            this(road, forward, done, kind, kind == Vehicle.GARBAGE ? 0x3F9A52 : Vehicle.paint(random.nextInt(1000)));
         }
 
         Car(Road road, boolean forward, double done, Vehicle kind, int color) {
@@ -264,6 +283,10 @@ final class TrafficScenery implements AutoCloseable {
     }
 
     private Vehicle dice() {
+        // De vez en cuando, uno de los servicios que hay.
+        if (!duty.isEmpty() && random.nextInt(25) == 0) {
+            return duty.get(random.nextInt(duty.size()));
+        }
         int roll = random.nextInt(20);
         return roll == 0 ? Vehicle.TRUCK : roll < 4 ? Vehicle.VAN : Vehicle.CAR;
     }

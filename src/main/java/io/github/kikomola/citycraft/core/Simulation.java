@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Hace pasar el tiempo. Lo que cuesta calcular se guarda mientras no cambie lo construido, pero el resultado depende solo
@@ -31,6 +32,9 @@ public final class Simulation {
     private WaterStatus water;
     private RoadNetwork frontsOf;
     private Land land;
+    private Coverage coverage;
+    private Set<Integer> stuffed;
+    private boolean town;
     private List<Zones.Front> fronts;
 
     public Simulation(Terrain terrain) {
@@ -53,6 +57,12 @@ public final class Simulation {
             utilities = city.utilities();
             power = PowerStatus.of(terrain, roads, utilities);
             water = WaterStatus.of(roads, utilities, power);
+            coverage = null;
+        }
+        if (coverage == null || town != city.isTown() || !stuffed.equals(city.stuffed())) {
+            town = city.isTown();
+            stuffed = city.stuffed();
+            coverage = Coverage.of(roads, utilities, power, water, stuffed, town);
         }
         if (city.roads() != frontsOf) {
             frontsOf = city.roads();
@@ -61,15 +71,16 @@ public final class Simulation {
     }
 
     private Land land(City city) {
-        if (land == null || !land.fits(city)) {
-            land = Land.of(city);
+        look(city);
+        if (land == null || !land.fits(city, coverage)) {
+            land = Land.of(city, coverage);
         }
         return land;
     }
 
     private City day(City city) {
         look(city);
-        City next = books(grow(live(city)));
+        City next = books(grow(collect(live(city))));
         return Calendar.days(city.step()) % TRAFFIC_DAYS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
     }
 
@@ -80,6 +91,18 @@ public final class Simulation {
             money = Math.min(-Budget.TOWN_DEBT, Math.max(money, city.money()));
         }
         return city.with(city.step(), money, city.population(), city.budget().day(money, city.population()));
+    }
+
+    /** Llena un poco mas los vertederos con lo que recogen. */
+    private City collect(City city) {
+        Map<Integer, Integer> fill = new HashMap<>();
+        for (Building building : city.utilities().buildings()) {
+            int store = building.kind().store();
+            if (store > 0) {
+                fill.put(building.key(), Math.min(store, city.fill().getOrDefault(building.key(), 0) + coverage.used(building.key())));
+            }
+        }
+        return fill.equals(city.fill()) ? city : city.withFill(fill);
     }
 
     /** Los vecinos que admiten una vivienda: con impuestos muy altos se va parte de la gente. */
@@ -99,7 +122,8 @@ public final class Simulation {
             }
             int key = building.key();
             Life now = city.life().getOrDefault(key, Life.NEW);
-            boolean well = !building.abandoned() && power.served().contains(key) && water.served().contains(key);
+            int trash = coverage.isTown() && !building.abandoned() && !coverage.serves(Service.GARBAGE, key) ? now.trash() + 1 : Math.max(0, now.trash() - Life.CLEAN);
+            boolean well = !building.abandoned() && trash <= Life.TRASH && power.served().contains(key) && water.served().contains(key);
             int trouble = well ? Math.max(0, now.trouble() - 2) : now.trouble() + 1;
             int people = now.people();
             if (building.kind().zone.group == Zone.Group.HOMES) {
@@ -116,7 +140,7 @@ public final class Simulation {
                 people = 0;
             }
             population += people;
-            life.put(key, new Life(people, trouble));
+            life.put(key, new Life(people, trouble, Math.min(trash, Life.TRASH + 1)));
         }
         Utilities next = changed.isEmpty() && fallen.isEmpty() ? city.utilities() : city.utilities().replace(changed, fallen);
         return city.with(next, life, population);
@@ -124,7 +148,7 @@ public final class Simulation {
 
     /** Levanta edificios donde haya zona, calle, luz, agua y demanda. */
     private City grow(City city) {
-        Demand demand = Demand.of(city);
+        Demand demand = Demand.of(city, coverage);
         List<Building> built = new ArrayList<>();
         Utilities now = city.utilities();
         for (Zone.Group group : Zone.Group.values()) {

@@ -17,6 +17,7 @@ class ZoneTest {
     private static final Terrain PLAINS = new Terrain(MapKind.PLAINS, 1);
     private static final int X = 30;
     private static final int Z = 30;
+    static final int LANDFILL = Road.node(X - 6, Z + 4);
     private static final int DAY = Calendar.STEPS_PER_DAY;
 
     /** Cuatro calles paralelas de 26 celdas unidas por otra, con luz y agua para todos. */
@@ -41,6 +42,7 @@ class ZoneTest {
         for (int i = 0; i < 12; i++) {
             city = city.pipe(Road.node(X - 3 + i % 3, Z + 12 + i / 3), Road.node(X, Z + 12));
         }
+        city = city.place(PLAINS, BuildingKind.LANDFILL, X - 6, Z + 4, 2);
         // Un desague, el primero que quepa en la orilla.
         for (int z = 40; city.utilities().buildings().stream().filter(b -> b.kind() == BuildingKind.DRAIN).count() < 4; z += 3) {
             for (int x = 40; x < 90; x++) {

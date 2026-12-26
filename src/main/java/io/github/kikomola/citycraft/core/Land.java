@@ -21,13 +21,20 @@ public final class Land {
     private final double[] pollution = new double[Grid.SIZE * Grid.SIZE];
     private final double[] value = new double[Grid.SIZE * Grid.SIZE];
     private final City city;
+    private final Coverage coverage;
 
-    private Land(City city) {
+    private Land(City city, Coverage coverage) {
         this.city = city;
+        this.coverage = coverage;
     }
 
     public static Land of(City city) {
-        Land land = new Land(city);
+        return of(city, Coverage.NONE);
+    }
+
+    /** @param coverage la de esta ciudad */
+    public static Land of(City city, Coverage coverage) {
+        Land land = new Land(city, coverage);
         double[] built = new double[land.value.length];
         double[] nice = new double[land.value.length];
         for (Building building : city.utilities().buildings()) {
@@ -41,6 +48,9 @@ public final class Land {
                 stamp(nice, x, z, 4, -8);
             } else if (kind.zone != null) {
                 stamp(built, x, z, 6, 1.2 + kind.room / 16.0);
+                if (coverage.isTown() && !coverage.serves(Service.GARBAGE, building.key())) {
+                    stamp(nice, x, z, 2.5, -7);
+                }
             } else if (kind == BuildingKind.FOUNTAIN) {
                 stamp(nice, x, z, 9, 16);
             }
@@ -57,12 +67,28 @@ public final class Land {
                 raise(stops, Road.nodeX(stop) + 0.5, Road.nodeZ(stop) + 0.5, 8, 9);
             }
         }
+        double[] comfort = new double[land.value.length];
+        for (Service service : Service.values()) {
+            double[] here = reach(coverage, service);
+            Arrays.setAll(comfort, i -> comfort[i] + service.comfort * here[i]);
+        }
         for (int i = 0; i < land.value.length; i++) {
             land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
-            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i]
+            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i]
                     - DIRT * land.pollution[i] - city.jam() / 5.0, 0, 100);
         }
         return land;
+    }
+
+    /** Lo cerca que le queda un servicio a cada celda, de 0 a 1. */
+    public static double[] reach(Coverage coverage, Service service) {
+        double[] here = new double[Grid.SIZE * Grid.SIZE];
+        coverage.near(service).forEach((node, near) -> {
+            if (!Road.isUp(node)) {
+                raise(here, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 4, Math.min(1, 0.4 + near));
+            }
+        });
+        return here;
     }
 
     private interface Mix {
@@ -92,8 +118,8 @@ public final class Land {
     }
 
     /** Si sirve todavia para una ciudad, porque no ha cambiado nada de lo que cuenta. */
-    public boolean fits(City now) {
-        return now.roads() == city.roads() && now.utilities() == city.utilities() && now.lines() == city.lines() && now.jam() == city.jam();
+    public boolean fits(City now, Coverage cover) {
+        return cover == coverage && now.roads() == city.roads() && now.utilities() == city.utilities() && now.lines() == city.lines() && now.jam() == city.jam();
     }
 
     public double pollution(int cellX, int cellZ) {

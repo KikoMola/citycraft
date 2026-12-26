@@ -58,10 +58,10 @@ Que las calles lleven la tubería debajo le ha gustado: no se toca.
 
 Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 
-1. **Valor del suelo, contaminación y vistas.** Hecho. De 0 a 100 en cada celda. Sube con los servicios, las plazas, el transporte
-   y el desarrollo; baja con la contaminación, la basura, el crimen y los atascos. Mueve los impuestos entre un 30 % menos
+1. **Valor del suelo, contaminación y vistas.** Hecho. De 0 a 100 en cada celda. Sube con los servicios, las plazas, el
+   transporte y el desarrollo; baja con la contaminación, la basura, el crimen y los atascos. Mueve los impuestos entre un 30 % menos
    y un 50 % más, y dónde crece antes la ciudad. Más adelante decidirá los niveles. Todas las vistas, en un botón.
-2. **Basura.** Vertedero, planta de reciclaje e incineradora, que da poca luz, contamina y sirve para empezar.
+2. **Basura.** Hecho. Vertedero, planta de reciclaje e incineradora, que da poca luz, contamina y sirve para empezar.
 3. **Policía.** Comisaría de barrio, central y cárcel.
 4. **Salud.** Clínica, centro de salud, hospital, cementerio y crematorio.
 5. **Educación.** Escuela infantil, primaria, instituto y universidad. Con estudios se pagan más impuestos y los comercios
@@ -185,6 +185,17 @@ pestañas y otro de «Transporte» con el bus y el tranvía. Los bomberos, para 
   Lo que suma o resta algo nuevo va en `Land.of`; lo que ensucia un edificio, en `BuildingKind.pollution`.
 - La industria paga siempre lo normal, porque ella misma ensucia su suelo, y prefiere el terreno barato.
 - **`client/View`** son las vistas. Una de celdas solo necesita su color en `HeatLayer` y su dato.
+
+## Decidido en los servicios
+
+- **`core/Service`** es cada servicio, con su pestaña (`Group`). Un edificio público es un `BuildingKind` con su servicio,
+  cuántos atiende, hasta dónde llega y desde cuántos vecinos se puede construir.
+- **`core/Coverage`** dice a quién atiende cada uno. No se guarda. Cuenta plazas, no vecinos de verdad, así solo cambia con
+  las obras. Un edificio sin la luz o el agua que pide no atiende.
+- **Los edificios que se llenan** (`BuildingKind.store`) llevan lo suyo en `City.fill`; `Landscape.stage` son los escalones
+  con los que se ve crecer.
+- Miran a la calle que tengan delante (`BuildingDraft.towardsStreet`), y se dibujan en `world/ServicePainter` con las
+  piezas de `Lot`. Para añadir uno: `BuildingKind`, `UtilityTool.Mode`, `ServicePainter`, `FarLand`, su icono y textos.
 
 ## Lo que vale del otro mod
 

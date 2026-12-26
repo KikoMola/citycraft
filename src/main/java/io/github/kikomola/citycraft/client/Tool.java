@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /** Las herramientas de la barra de abajo, en su orden. */
 public enum Tool {
-    ROADS, ZONES, POWER, WATER, BUS, BULLDOZE;
+    ROADS, ZONES, POWER, WATER, SERVICES, BUS, BULLDOZE;
 
     public String key() {
         return "citycraft.tool." + name().toLowerCase(Locale.ROOT);

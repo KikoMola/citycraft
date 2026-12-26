@@ -20,6 +20,7 @@ import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.core.Zone;
+import io.github.kikomola.citycraft.world.ServicePainter;
 import io.github.kikomola.citycraft.world.WorksPainter;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -187,6 +188,14 @@ final class UtilityScenery implements AutoCloseable {
                 }
                 level.addAlwaysVisibleParticle(ParticleTypes.CLOUD, true, x + 25 + level.random.nextGaussian() * 2, y + 16.5, z + 8 + level.random.nextGaussian() * 2,
                         0.01, 0.12, 0);
+            }
+            if (building.kind() == BuildingKind.INCINERATOR && level.random.nextInt(3) == 0) {
+                double deep = building.kind().depth * Grid.CELL;
+                double u = ServicePainter.FLUE_U + 0.5;
+                double v = building.facing() == 1 || building.facing() == 2 ? deep - ServicePainter.FLUE_V - 0.5 : ServicePainter.FLUE_V + 0.5;
+                boolean alongX = building.facing() % 2 == 0;
+                level.addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, building.x() * Grid.CELL + (alongX ? u : v),
+                        building.level() + 1.5 + ServicePainter.FLUE, building.z() * Grid.CELL + (alongX ? v : u), 0.01, 0.07, 0);
             }
             if (building.kind() == BuildingKind.FOUNTAIN && city.landscape().water().served().contains(building.key())) {
                 for (int i = 0; i < 6; i++) {

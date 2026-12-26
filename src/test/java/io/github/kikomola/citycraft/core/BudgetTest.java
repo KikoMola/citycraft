@@ -33,7 +33,7 @@ class BudgetTest {
     @Test
     void daysAddUpToTheMonth() {
         for (int loss : new int[] {0, 1, 29, 31, 1000, 1007}) {
-            Accounts accounts = new Accounts(0, 0, 0, loss, 0, 0, 0, 0, 0);
+            Accounts accounts = new Accounts(0, 0, 0, loss, 0, 0, 0, 0, 0, 0);
             long sum = 0;
             for (int day = 1; day <= Calendar.DAYS_PER_MONTH; day++) {
                 sum += accounts.today(day);
