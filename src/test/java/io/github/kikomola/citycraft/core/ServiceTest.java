@@ -98,7 +98,7 @@ class ServiceTest {
         City city = street(20, BuildingKind.INCINERATOR);
         assertSame(city, city.place(PLAINS, BuildingKind.RECYCLER, X + 10, Z - 3, 2));
         assertEquals(BuildingDraft.Problem.TOO_SMALL, BuildingDraft.of(PLAINS, city, BuildingKind.RECYCLER, X + 10, Z - 3, 2).problem());
-        City grown = city.with(0, city.money(), 0, Budget.START.turn(0, BuildingKind.RECYCLER.grown));
+        City grown = city.with(0, city.money(), 0, Budget.START.turn(0, BuildingKind.RECYCLER.from.population));
         assertTrue(grown.place(PLAINS, BuildingKind.RECYCLER, X + 10, Z - 3, 2).utilities().building(Road.node(X + 10, Z - 3)) != null);
     }
 

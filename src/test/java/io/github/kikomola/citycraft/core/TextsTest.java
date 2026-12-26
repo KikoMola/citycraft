@@ -92,6 +92,9 @@ class TextsTest {
         for (Zone zone : Zone.values()) {
             keys.addAll(List.of("zone." + zone.id(), "zone." + zone.id() + ".desc", "demand." + zone.group.name().toLowerCase(Locale.ROOT)));
         }
+        for (Milestone milestone : Milestone.values()) {
+            keys.addAll(List.of("milestone." + milestone.id(), "milestone." + milestone.id() + ".reached"));
+        }
         for (int month = 1; month <= Calendar.MONTHS_PER_YEAR; month++) {
             keys.add("month." + month);
         }

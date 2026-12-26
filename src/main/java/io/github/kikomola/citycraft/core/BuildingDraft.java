@@ -51,7 +51,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
             occupied |= gap < -0.5;
             road |= other.type().street && faces(building, other);
         }
-        return new BuildingDraft(building, city.budget().peak() < kind.grown ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > UNEVEN ? Problem.UNEVEN
+        return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > UNEVEN ? Problem.UNEVEN
                 : kind.site == BuildingKind.Site.STREET && !road ? Problem.NO_ROAD
                 : kind.site == BuildingKind.Site.SHORE && !onShore(terrain, building) ? Problem.NO_SHORE : kind.cost > city.money() ? Problem.MONEY : null);
     }

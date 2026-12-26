@@ -39,6 +39,7 @@ import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.Loan;
+import io.github.kikomola.citycraft.core.Milestone;
 import io.github.kikomola.citycraft.core.PipeDraft;
 import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
@@ -88,6 +89,12 @@ public class CityScreen extends Screen {
     private static final int BUDGET_WIDTH = 210;
     private static final int BUDGET_HEIGHT = 194;
     private static final int BUDGET_Y = 26;
+    private static final int GOALS_WIDTH = 210;
+    private static final int GOALS_HEIGHT = 178;
+    private static final int GOAL = 11;
+    private static final int PARTY_WIDTH = 230;
+    private static final int PARTY_Y = 30;
+    private static final int PRIZE = 20;
     /** Grados por punto de pantalla al girar con el raton, y por segundo con las teclas. */
     private static final double DRAG_TURN = 0.5;
     private static final double KEY_TURN = 100;
@@ -131,6 +138,8 @@ public class CityScreen extends Screen {
     private UiButton menu;
     /** Donde empieza el dinero en la barra de abajo. */
     private int moneyX;
+    /** Donde empiezan los vecinos. */
+    private int peopleX;
     private final Map<RoadType.Extra, UiButton> extras = new EnumMap<>(RoadType.Extra.class);
     /** Los de las lineas de autobus: la nueva y las que hay. */
     private final List<UiButton> lines = new ArrayList<>();
@@ -142,6 +151,8 @@ public class CityScreen extends Screen {
     private UiButton straight;
     private UiButton corner;
     private UiButton over;
+    /** El puesto de la ciudad cuando se hicieron los botones. */
+    private Milestone drawnFor;
     private UiButton help;
     /** Donde han quedado las barras de demanda. */
     private int metersX;
@@ -165,6 +176,11 @@ public class CityScreen extends Screen {
         if (city == null) {
             return;
         }
+        // Al cambiar el tamano de la ventana se hacen otra vez.
+        lines.clear();
+        rides.clear();
+        taxes.clear();
+        drawnFor = city.city().budget().milestone();
         int x = 4;
         for (Speed speed : Speed.values()) {
             UiButton.Face face = speed == Speed.PAUSED ? UiButton.glyph(Ui.PAUSE)
@@ -323,7 +339,7 @@ public class CityScreen extends Screen {
             UiButton button = new UiButton(x + 8 + loan.ordinal() * 66, BUDGET_Y + 172, 62, 16, Component.literal(Ui.number(loan.amount)), false,
                     () -> PacketDistributor.sendToServer(new Payloads.Bank(Optional.of(loan))));
             Component terms = Component.translatable("citycraft.budget.terms", Ui.number(loan.payment), loan.days);
-            button.setTooltip(Tooltip.create(loan.population == 0 ? terms : Component.translatable("citycraft.budget.terms.grown", terms, loan.population)));
+            button.setTooltip(Tooltip.create(loan.from == Milestone.HAMLET ? terms : locked(terms, loan.from)));
             loans.put(loan, addRenderableWidget(button));
         }
         repay = addRenderableWidget(new UiButton(x + 8, BUDGET_Y + 172, BUDGET_WIDTH - 16, 16, Component.empty(), false,
@@ -387,15 +403,15 @@ public class CityScreen extends Screen {
             UiButton button = UiButton.icon(x, utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
                     (g, fx, fy, w, h, color) -> {
                         utilityIcon(g, mode, fx + (w - 16) / 2, fy + (h - 16) / 2);
-                        if (mode.building != null && ClientCity.current().city().budget().peak() < mode.building.grown) {
+                        if (mode.building != null && !ClientCity.current().city().budget().reached(mode.building.from)) {
                             g.pose().pushPose();
                             g.pose().translate(0, 0, 200);
                             g.fill(fx + 1, fy + 1, fx + w - 1, fy + h - 1, 0xB018212D);
                             g.pose().popPose();
                         }
                     }, () -> tool.setMode(mode));
-            button.setTooltip(Tooltip.create(mode.building == null || mode.building.grown == 0 ? button.getMessage()
-                    : Component.translatable("citycraft.services.grown", button.getMessage(), mode.building.grown)));
+            button.setTooltip(Tooltip.create(mode.building == null || ClientCity.current().city().budget().reached(mode.building.from) ? button.getMessage()
+                    : locked(button.getMessage(), mode.building.from)));
             utilities.put(mode, addRenderableWidget(button));
         }
     }
@@ -495,6 +511,9 @@ public class CityScreen extends Screen {
             city.roadTool().hover(null);
             return;
         }
+        if (city.city().budget().milestone() != drawnFor) {
+            rebuildWidgets(); // hay botones que dicen lo que falta para abrirse
+        }
         speeds.forEach((speed, button) -> button.setSelected(speed == city.speed()));
         tools.forEach((tool, button) -> button.setSelected(tool == city.tool()));
         help.setSelected(city.showHelp());
@@ -518,6 +537,9 @@ public class CityScreen extends Screen {
         if (broke && city.showBudget()) {
             city.toggleBudget();
         }
+        if (broke && city.showGoals()) {
+            city.toggleGoals();
+        }
         if (broke && city.showSun()) {
             city.toggleSun();
         }
@@ -528,7 +550,7 @@ public class CityScreen extends Screen {
         taxes.forEach(button -> button.visible = city.showBudget());
         loans.forEach((loan, button) -> {
             button.visible = city.showBudget() && !owes;
-            button.active = city.city().budget().peak() >= loan.population;
+            button.active = city.city().budget().reached(loan.from);
         });
         repay.visible = city.showBudget() && owes;
         repay.active = city.city().money() >= city.city().budget().owed();
@@ -550,7 +572,7 @@ public class CityScreen extends Screen {
         UtilityTool utility = city.utilityTool();
         utilities.forEach((mode, button) -> {
             button.visible = city.tool() == mode.tool && mode.group() == utility.mode().group();
-            button.active = mode.building == null || city.city().budget().peak() >= mode.building.grown;
+            button.active = mode.building == null || city.city().budget().reached(mode.building.from);
             button.setSelected(mode == utility.mode());
         });
         tabs.forEach((group, button) -> {
@@ -605,6 +627,10 @@ public class CityScreen extends Screen {
         if (city.showSun()) {
             sunPanel(g, city);
         }
+        gifts.clear();
+        if (city.showGoals()) {
+            goalsPanel(g, city);
+        }
         if (broke) {
             lost(g, city.city().budget());
         }
@@ -625,15 +651,31 @@ public class CityScreen extends Screen {
             help(g);
         }
         super.render(g, mouseX, mouseY, partialTick);
+        if (city.reached() != null) {
+            party(g, city, city.reached());
+        }
         if (free && inspected != null) {
             inspection(g, city, mouseX, mouseY);
         } else if (free) {
             label(g, city, mouseX, mouseY);
         } else if (mouseY >= height - BAR && mouseX >= metersX && mouseX < metersX + METERS_WIDTH) {
             card(g, demandTexts(city), 0, mouseX, mouseY);
+        } else if (mouseY >= height - BAR && mouseX >= peopleX && mouseX < moneyX) {
+            Milestone now = city.city().budget().milestone();
+            card(g, now.next() == null ? List.of(name(now)) : List.of(name(now), Component.translatable("citycraft.milestones.missing",
+                    Ui.number(Math.max(1, now.next().population - city.city().population())), name(now.next()))), 0, mouseX, mouseY);
         } else if (mouseY >= height - BAR && mouseX >= moneyX) {
             long balance = city.accounts().balance();
             card(g, List.of(Component.translatable("citycraft.budget"), Component.translatable("citycraft.budget.daily", signed(balance))), balance < 0 ? 1 : 0, mouseX, mouseY);
+        } else {
+            gifts.forEach((corner, what) -> {
+                if (mouseX >= corner[0] && mouseX < corner[0] + PRIZE && mouseY >= corner[1] && mouseY < corner[1] + PRIZE) {
+                    g.pose().pushPose();
+                    g.pose().translate(0, 0, 400);
+                    card(g, List.of(what), 0, mouseX, mouseY);
+                    g.pose().popPose();
+                }
+            });
         }
     }
 
@@ -1013,6 +1055,8 @@ public class CityScreen extends Screen {
     }
 
     /** Donde acaba cada aviso de arriba. */
+    /** Los dibujos de los objetivos que se ven, por su esquina. */
+    private final Map<int[], Component> gifts = new HashMap<>();
     private final List<Integer> alerts = new ArrayList<>();
     private int seenFire;
 
@@ -1225,6 +1269,103 @@ public class CityScreen extends Screen {
         }
     }
 
+    /** Los objetivos, y lo que trae el siguiente. */
+    private void goalsPanel(GuiGraphics g, ClientCity city) {
+        int x = width - 4 - GOALS_WIDTH;
+        int right = x + GOALS_WIDTH - 8;
+        int y = BUDGET_Y + 7;
+        Milestone now = city.city().budget().milestone();
+        Ui.panel(g, x, BUDGET_Y, GOALS_WIDTH, GOALS_HEIGHT);
+        Ui.heading(g, Component.translatable("citycraft.milestones"), x + 8, y);
+        y += 14;
+        for (Milestone milestone : Milestone.values()) {
+            boolean done = milestone.compareTo(now) <= 0;
+            if (milestone == now) {
+                g.fill(x + 4, y - 2, right + 4, y + GOAL - 2, Ui.RAISED);
+            }
+            g.fill(x + 9, y + 1, x + 14, y + 6, done ? Ui.MONEY : Ui.LINE);
+            g.drawString(font, name(milestone), x + 20, y, done ? Ui.TEXT : Ui.MUTED, false);
+            String people = Ui.number(milestone.population);
+            g.drawString(font, people, right - font.width(people), y, done ? Ui.TEXT : Ui.MUTED, false);
+            y += GOAL;
+        }
+        y += 4;
+        Milestone next = now.next();
+        if (next == null) {
+            Ui.paragraph(g, Component.translatable("citycraft.milestones.last"), x + 8, y + 4, GOALS_WIDTH - 16, Ui.MUTED);
+            return;
+        }
+        int people = city.city().population();
+        g.fill(x + 8, y, right, y + 3, Ui.DARK);
+        g.fill(x + 8, y, x + 8 + (right - x - 8) * Math.min(people, next.population) / next.population, y + 3, Ui.ACCENT);
+        g.drawString(font, Component.translatable("citycraft.milestones.progress", Ui.number(people), Ui.number(next.population)), x + 8, y + 7, Ui.MUTED, false);
+        y += 22;
+        Ui.heading(g, Component.translatable("citycraft.milestones.next", name(next)), x + 8, y);
+        prize(g, next, right, y);
+        gifts(g, next, x + 8, y + 12);
+        if (next.population == Budget.GROWN) {
+            g.drawString(font, Component.translatable("citycraft.milestones.risk"), x + 8, y + 34, Ui.BAD, false);
+        }
+    }
+
+    /** Lo que se acaba de conseguir, unos segundos o hasta que se pulse. */
+    private void party(GuiGraphics g, ClientCity city, Milestone reached) {
+        int x = (width - PARTY_WIDTH) / 2;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        Ui.box(g, x, PARTY_Y, PARTY_WIDTH, partyHeight(reached), Ui.PANEL, Ui.ACCENT);
+        Component title = Component.translatable("citycraft.milestone." + reached.id() + ".reached");
+        Ui.scaled(g, title, x + (PARTY_WIDTH - font.width(title) * 1.5F) / 2, PARTY_Y + 9, 1.5F, Ui.TEXT);
+        Component name = Component.literal(city.setup().name());
+        g.drawString(font, Ui.fit(name, PARTY_WIDTH / 2 - 12), x + 10, PARTY_Y + 28, Ui.MUTED, false);
+        prize(g, reached, x + PARTY_WIDTH - 10, PARTY_Y + 28);
+        if (!reached.buildings().isEmpty()) {
+            Ui.heading(g, Component.translatable("citycraft.milestones.opens"), x + 10, PARTY_Y + 42);
+            gifts(g, reached, x + 10, PARTY_Y + 53);
+        }
+        g.pose().popPose();
+    }
+
+    private static int partyHeight(Milestone reached) {
+        return reached.buildings().isEmpty() ? 44 : 80;
+    }
+
+    private void prize(GuiGraphics g, Milestone milestone, int right, int y) {
+        Component prize = Component.translatable("citycraft.milestones.prize", Ui.number(milestone.prize));
+        g.drawString(font, prize, right - font.width(prize), y, Ui.MONEY, false);
+    }
+
+    /** Los dibujos de lo que se puede construir desde un objetivo. */
+    private void gifts(GuiGraphics g, Milestone milestone, int x, int y) {
+        for (UtilityTool.Mode mode : UtilityTool.Mode.values()) {
+            if (milestone.buildings().contains(mode.building)) {
+                Ui.box(g, x, y, PRIZE, PRIZE, Ui.RAISED, Ui.LINE);
+                utilityIcon(g, mode, x + 2, y + 2);
+                gifts.put(new int[] {x, y}, Component.translatable(mode.key()));
+                x += PRIZE + 2;
+            }
+        }
+        for (Loan loan : milestone.loans()) {
+            Ui.box(g, x, y, PRIZE, PRIZE, Ui.RAISED, Ui.LINE);
+            g.renderItem(EMERALD, x + 2, y + 2);
+            gifts.put(new int[] {x, y}, Component.translatable("citycraft.milestones.loan", Ui.number(loan.amount)));
+            x += PRIZE + 2;
+        }
+    }
+
+    private static Component name(Milestone milestone) {
+        return Component.translatable("citycraft.milestone." + milestone.id());
+    }
+
+    private static Component locked(Component what, Milestone from) {
+        return Component.translatable("citycraft.milestones.locked", what, name(from), Ui.number(from.population));
+    }
+
+    private boolean overParty(double mouseX, double mouseY) {
+        Milestone reached = ClientCity.current() == null ? null : ClientCity.current().reached();
+        return reached != null && Math.abs(mouseX - width / 2.0) < PARTY_WIDTH / 2.0 && mouseY >= PARTY_Y && mouseY < PARTY_Y + partyHeight(reached);
+    }
+
     private void bar(GuiGraphics g, ClientCity city) {
         int top = height - BAR;
         g.fill(0, top, width, height, 0xF418212D);
@@ -1253,6 +1394,13 @@ public class CityScreen extends Screen {
         g.drawString(font, people, right, top + 8, Ui.TEXT, false);
         right -= Ui.ICON + 4;
         Ui.icon(g, Ui.PEOPLE, right, top + 7, Ui.MUTED);
+        peopleX = right;
+        Milestone next = city.city().budget().milestone().next();
+        if (next != null) {
+            int full = moneyX - 8 - right;
+            g.fill(right, top + 18, right + full, top + 19, Ui.RAISED);
+            g.fill(right, top + 18, right + full * Math.min(city.city().population(), next.population) / next.population, top + 19, Ui.ACCENT);
+        }
         right -= METERS_WIDTH + 10;
         metersX = right;
         meters(g, city, right, top + 4);
@@ -1329,7 +1477,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "services", "bus", "bulldoze", "budget", "views", "sun", "hide", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "services", "bus", "bulldoze", "budget", "goals", "views", "sun", "hide", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         // En una columna si cabe encima de las herramientas, y si no, en dos.
@@ -1425,6 +1573,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_C -> city.roadTool().setCorner(!city.roadTool().corner());
             case GLFW.GLFW_KEY_T -> city.toggleViews();
             case GLFW.GLFW_KEY_M -> city.toggleBudget();
+            case GLFW.GLFW_KEY_O -> city.toggleGoals();
             case GLFW.GLFW_KEY_L -> city.toggleSun();
             case GLFW.GLFW_KEY_F1 -> hidden = !hidden;
             case GLFW.GLFW_KEY_H -> city.toggleHelp();
@@ -1451,7 +1600,8 @@ public class CityScreen extends Screen {
         overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
         overPanel |= city != null && city.showSun() && mouseX >= width - 4 - SUN_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SUN_HEIGHT;
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
-        return mouseY >= height - BAR || overPanel || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
+        overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + GOALS_HEIGHT;
+        return mouseY >= height - BAR || overPanel || overParty(mouseX, mouseY) || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }
 
     @Override
@@ -1459,6 +1609,10 @@ public class CityScreen extends Screen {
         if (hidden) {
             dragging = true;
             moved = button != GLFW.GLFW_MOUSE_BUTTON_LEFT;
+            return true;
+        }
+        if (overParty(mouseX, mouseY)) {
+            ClientCity.current().stopParty();
             return true;
         }
         if (super.mouseClicked(mouseX, mouseY, button)) {
@@ -1471,8 +1625,12 @@ public class CityScreen extends Screen {
         if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && pressAlert(city, mouseX, mouseY)) {
             return true;
         }
-        if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && mouseY >= height - BAR && mouseX >= moneyX) {
-            city.toggleBudget();
+        if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && mouseY >= height - BAR && mouseX >= peopleX) {
+            if (mouseX >= moneyX) {
+                city.toggleBudget();
+            } else {
+                city.toggleGoals();
+            }
         }
         if (city != null && dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             if (city.tool() == Tool.ROADS) {

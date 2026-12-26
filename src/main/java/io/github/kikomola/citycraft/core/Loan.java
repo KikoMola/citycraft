@@ -4,20 +4,20 @@ import java.util.Locale;
 
 /** Los prestamos que da el banco. Los grandes, solo a ciudades que ya tienen vecinos. */
 public enum Loan {
-    SMALL(10_000, 24, 460, 0), MEDIUM(30_000, 48, 720, 100), LARGE(60_000, 72, 1_000, 400);
+    SMALL(10_000, 24, 460, Milestone.HAMLET), MEDIUM(30_000, 48, 720, Milestone.VILLAGE), LARGE(60_000, 72, 1_000, Milestone.CITY);
 
     public final int amount;
     public final int days;
     /** Lo que se paga cada dia. */
     public final int payment;
-    /** Vecinos que hacen falta para que lo den. */
-    public final int population;
+    /** Lo que tiene que haber llegado a ser la ciudad para que lo den. */
+    public final Milestone from;
 
-    Loan(int amount, int days, int payment, int population) {
+    Loan(int amount, int days, int payment, Milestone from) {
         this.amount = amount;
         this.days = days;
         this.payment = payment;
-        this.population = population;
+        this.from = from;
     }
 
     public String id() {
