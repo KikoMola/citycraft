@@ -18,6 +18,8 @@
 - Los monumentos atienden a pocos vecinos, pero suben mucho el valor del suelo.
 - Llegar a capital y a metrópolis abre ya cosas que construir.
 - De lejos, los edificios se ven con su forma y sus colores de verdad.
+- El presupuesto, los objetivos y el sol ya no se tapan con el panel de la herramienta: si no caben los dos, se queda el
+  último que se abre.
 - Los edificios más altos ya no pueden toparse con el techo del mundo si están en una colina.
 - Las partidas de la 0.1 se abren igual. Muchos edificios cambian de aspecto, porque ahora hay más donde elegir.
 

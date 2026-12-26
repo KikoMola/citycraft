@@ -735,6 +735,7 @@ public class CityScreen extends Screen {
         if (city.city().budget().milestone() != drawnFor) {
             rebuildWidgets(); // hay botones que dicen lo que falta para abrirse
         }
+        makeRoom(city);
         speeds.forEach((speed, button) -> button.setSelected(speed == city.speed()));
         tools.forEach((tool, button) -> button.setSelected(tool == city.tool()));
         help.setSelected(city.showHelp());
@@ -752,7 +753,7 @@ public class CityScreen extends Screen {
         shadows.setSelected(SunOptions.SHADOWS.get());
         nightLights.setSelected(SunOptions.LIGHTS.get());
         views.forEach((view, button) -> {
-            button.visible = city.view() != null;
+            button.visible = city.view() != null && !smallViews;
             button.setSelected(view == city.view());
         });
         boolean broke = city.city().budget().broke();
@@ -1224,11 +1225,11 @@ public class CityScreen extends Screen {
         g.drawString(font, text, right - font.width(text), y, amount > 0 ? Ui.MONEY : amount < 0 ? Ui.BAD : Ui.MUTED, false);
     }
 
-    private static int viewRows() {
-        return Math.ceilDiv(View.values().length, VIEWS_PER_ROW);
+    private int viewRows() {
+        return smallViews ? 0 : Math.ceilDiv(View.values().length, VIEWS_PER_ROW);
     }
 
-    private static int viewPanelHeight() {
+    private int viewPanelHeight() {
         return 24 + viewRows() * 23 + 52;
     }
 
@@ -1788,12 +1789,20 @@ public class CityScreen extends Screen {
         g.drawString(font, name, Math.clamp((width - nameWidth) / 2, from, Math.max(from, right - 8 - nameWidth)), top + 8, Ui.TEXT, false);
     }
 
+    private int toolPanelWidth(Tool tool) {
+        return Math.max(font.width(Component.translatable(tool.key() + ".hint")), font.width(Component.translatable(tool.key()))) + 16;
+    }
+
+    private int toolPanelY() {
+        return height - BAR - TOOL - 8 - 36;
+    }
+
     private void toolPanel(GuiGraphics g, Tool tool) {
         Component text = Component.translatable(tool.key() + ".hint");
         Component name = Component.translatable(tool.key());
-        int w = Math.max(font.width(text), font.width(name)) + 16;
+        int w = toolPanelWidth(tool);
         int x = (width - w) / 2;
-        int y = height - BAR - TOOL - 8 - 36;
+        int y = toolPanelY();
         Ui.panel(g, x, y, w, 32);
         Ui.heading(g, name, x + 8, y + 6);
         g.drawString(font, text, x + 8, y + 18, Ui.MUTED, false);
@@ -1977,6 +1986,43 @@ public class CityScreen extends Screen {
 
     private double aspect() {
         return (double) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
+    }
+
+    /** La herramienta que habia en el fotograma anterior. */
+    @Nullable
+    private Tool lastTool;
+    /** Si las vistas se quedan sin botones para dejar sitio al panel de abajo. */
+    private boolean smallViews;
+
+    /**
+     * En una pantalla pequena no caben a la vez el panel de una herramienta y uno de los de la derecha: se queda el ultimo que
+     * se ha abierto. El de las vistas hace falta mientras se construye, asi que encoge.
+     */
+    private void makeRoom(ClientCity city) {
+        int left = width;
+        int bottom = 0;
+        if (city.showBudget()) {
+            left = budgetX();
+            bottom = BUDGET_Y + BUDGET_HEIGHT;
+        } else if (city.showGoals()) {
+            left = width - 4 - GOALS_WIDTH;
+            bottom = BUDGET_Y + goalsHeight(city.city().budget().milestone());
+        } else if (city.showSun()) {
+            left = width - 4 - SUN_WIDTH;
+            bottom = BUDGET_Y + SUN_HEIGHT;
+        }
+        Tool tool = city.tool();
+        int half = tool == null ? 0 : (tool == Tool.ROADS ? roadPanelWidth() : tool == Tool.BULLDOZE ? toolPanelWidth(tool) : UTILITY_PANEL_WIDTH) / 2;
+        int top = tool == null ? height : tool == Tool.ROADS ? roadPanelY() - TAB - 1 : tool == Tool.BULLDOZE ? toolPanelY() : utilityPanelY() - TAB - 1;
+        if (tool != null && width / 2 + half > left && top < bottom) {
+            if (tool == lastTool) {
+                city.dropTool();
+            } else {
+                city.closeSide();
+            }
+        }
+        lastTool = city.tool();
+        smallViews = lastTool != null && width / 2 - half < 4 + VIEWS_WIDTH && top < VIEWS_Y + 24 + Math.ceilDiv(View.values().length, VIEWS_PER_ROW) * 23 + 52;
     }
 
     /** Si el raton esta sobre algo del HUD, y no sobre la ciudad. */
