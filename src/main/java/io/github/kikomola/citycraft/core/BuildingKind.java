@@ -85,6 +85,16 @@ public enum BuildingKind {
         };
     }
 
+    /** Lo que ensucia, de 0 a 100. */
+    public int pollution() {
+        return switch (this) {
+            case COAL -> 70;
+            case FACTORY -> 34;
+            case DRAIN -> 24;
+            default -> 0;
+        };
+    }
+
     /** Si da electricidad. */
     public boolean isPlant() {
         return this == WIND || this == COAL;

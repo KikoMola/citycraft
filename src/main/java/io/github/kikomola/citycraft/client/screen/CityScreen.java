@@ -22,6 +22,7 @@ import io.github.kikomola.citycraft.client.RoadTool;
 import io.github.kikomola.citycraft.client.Tool;
 import io.github.kikomola.citycraft.client.UtilityTool;
 import io.github.kikomola.citycraft.client.ZoneTool;
+import io.github.kikomola.citycraft.client.View;
 import io.github.kikomola.citycraft.core.Accounts;
 import io.github.kikomola.citycraft.core.Budget;
 import io.github.kikomola.citycraft.core.Building;
@@ -68,6 +69,9 @@ public class CityScreen extends Screen {
     private static final int UTILITY_PANEL = 70;
     private static final int UTILITY_PANEL_WIDTH = 300;
     private static final int DATE_WIDTH = 82;
+    private static final int VIEWS_Y = 26;
+    private static final int VIEWS_PER_ROW = 5;
+    private static final int VIEWS_WIDTH = 128;
     private static final int BUDGET_WIDTH = 210;
     private static final int BUDGET_HEIGHT = 184;
     private static final int BUDGET_Y = 26;
@@ -99,7 +103,8 @@ public class CityScreen extends Screen {
     private final List<UiButton> taxes = new ArrayList<>();
     private UiButton repay;
     private UiButton budget;
-    private UiButton traffic;
+    private UiButton eye;
+    private final Map<View, UiButton> views = new EnumMap<>(View.class);
     private UiButton menu;
     /** Donde empieza el dinero en la barra de abajo. */
     private int moneyX;
@@ -161,7 +166,15 @@ public class CityScreen extends Screen {
         addRenderableWidget(topButton(right, "citycraft.city.menu", UiButton.glyph(Ui.MENU), this::openMenu));
         help = addRenderableWidget(topButton(right - 21, "citycraft.city.help", UiButton.glyph(Ui.HELP), city::toggleHelp));
         budget = addRenderableWidget(topButton(right - 42, "citycraft.budget", (g, fx, fy, w, h, color) -> g.renderItem(EMERALD, fx + 1, fy + 1), city::toggleBudget));
-        traffic = addRenderableWidget(topButton(right - 63, "citycraft.traffic", (g, fx, fy, w, h, color) -> Ui.icon(g, Ui.CAR, fx + 4, fy + 5, 0xFFF2D13C), city::toggleTraffic));
+        eye = addRenderableWidget(topButton(right - 63, "citycraft.views", UiButton.glyph(Ui.EYE), city::toggleViews));
+        int column = 0;
+        for (View view : View.values()) {
+            UiButton button = UiButton.icon(11 + column % VIEWS_PER_ROW * 23, VIEWS_Y + 19 + column / VIEWS_PER_ROW * 23, 20, 20, Component.translatable(view.key()),
+                    (g, fx, fy, w, h, color) -> viewIcon(g, view, fx + 2, fy + 2), () -> city.setView(view));
+            button.setTooltip(Tooltip.create(button.getMessage()));
+            views.put(view, addRenderableWidget(button));
+            column++;
+        }
         addRenderableWidget(topButton(right - 84, "citycraft.city.north", CityScreen::compass, () -> city.camera().faceNorth()));
     }
 
@@ -356,7 +369,11 @@ public class CityScreen extends Screen {
         tools.forEach((tool, button) -> button.setSelected(tool == city.tool()));
         help.setSelected(city.showHelp());
         budget.setSelected(city.showBudget());
-        traffic.setSelected(city.showTraffic());
+        eye.setSelected(city.view() != null);
+        views.forEach((view, button) -> {
+            button.visible = city.view() != null;
+            button.setSelected(view == city.view());
+        });
         boolean broke = city.city().budget().broke();
         if (broke && city.tool() != null) {
             city.dropTool();
@@ -423,8 +440,8 @@ public class CityScreen extends Screen {
             Ui.panel(g, (width - trayWidth) / 2, height - BAR - TOOL - 8, trayWidth, TOOL + 9);
         }
         warning(g, city.city().budget());
-        if (city.showTraffic()) {
-            trafficPanel(g, city.traffic());
+        if (city.view() != null) {
+            viewPanel(g, city, city.view());
         }
         if (city.showBudget()) {
             budgetPanel(g, city);
@@ -587,6 +604,9 @@ public class CityScreen extends Screen {
             } else if (kind.isPlant()) {
                 lines.add(Component.translatable("citycraft.power.output", Ui.number(inspected.power(city.terrain()))));
             }
+            if (kind.zone != null) {
+                lines.add(Component.translatable("citycraft.building.value", Math.round(city.land().value(inspected))));
+            }
             if (kind.load > 0 && !city.landscape().power().served().contains(inspected.key())) {
                 lines.add(Component.translatable("citycraft.building.no_power"));
                 problems++;
@@ -649,21 +669,54 @@ public class CityScreen extends Screen {
         g.drawString(font, text, right - font.width(text), y, amount > 0 ? Ui.MONEY : amount < 0 ? Ui.BAD : Ui.MUTED, false);
     }
 
-    /** Lo que se mueve la gente, y que quiere decir cada color. */
-    private void trafficPanel(GuiGraphics g, Traffic now) {
-        Component trips = Component.translatable("citycraft.traffic.trips", Ui.number(now.trips()));
-        Component jam = Component.translatable("citycraft.traffic.jam", now.jam());
-        int w = Math.max(110, Math.max(font.width(trips), font.width(jam)) + 16);
-        Ui.panel(g, 4, 26, w, 60);
-        Ui.heading(g, Component.translatable("citycraft.traffic"), 12, 32);
-        g.drawString(font, trips, 12, 43, Ui.TEXT, false);
-        g.drawString(font, jam, 12, 54, now.jam() > 25 ? Ui.BAD : Ui.TEXT, false);
-        for (int i = 0; i < w - 16; i++) {
-            g.fill(12 + i, 68, 13 + i, 71, 0xFF000000 | ClientCity.trafficColor(1.2 * i / (w - 16)));
+    private static int viewRows() {
+        return Math.ceilDiv(View.values().length, VIEWS_PER_ROW);
+    }
+
+    private static int viewPanelHeight() {
+        return 24 + viewRows() * 23 + 52;
+    }
+
+    /** Las vistas: que ensena la elegida y que quiere decir cada color. */
+    private void viewPanel(GuiGraphics g, ClientCity city, View view) {
+        Ui.panel(g, 4, VIEWS_Y, VIEWS_WIDTH, viewPanelHeight());
+        Ui.heading(g, Component.translatable("citycraft.views"), 12, VIEWS_Y + 7);
+        int y = VIEWS_Y + 22 + viewRows() * 23;
+        g.drawString(font, Component.translatable(view.key()), 12, y, Ui.TEXT, false);
+        List<Component> figures = switch (view) {
+            case TRAFFIC -> List.of(Component.translatable("citycraft.traffic.trips", Ui.number(city.traffic().trips())),
+                    Component.translatable("citycraft.traffic.jam", city.traffic().jam()));
+            case VALUE -> List.of(Component.translatable("citycraft.view.average", city.land().averageValue()));
+            case POLLUTION -> List.of(Component.translatable("citycraft.view.homes", city.land().averagePollution()));
+            case POWER -> List.of(Component.translatable("citycraft.power.dark", city.landscape().power().dark()));
+            case WATER -> List.of(Component.translatable("citycraft.water.dry", city.landscape().water().dry()));
+        };
+        for (int i = 0; i < figures.size(); i++) {
+            g.drawString(font, figures.get(i), 12, y + 11 + i * 10, Ui.MUTED, false);
         }
-        g.drawString(font, Component.translatable("citycraft.traffic.free"), 12, 73, Ui.MUTED, false);
-        Component full = Component.translatable("citycraft.traffic.full");
-        g.drawString(font, full, w - 4 - font.width(full), 73, Ui.MUTED, false);
+        int bar = y + 34;
+        for (int i = 0; i < VIEWS_WIDTH - 16; i++) {
+            double part = (double) i / (VIEWS_WIDTH - 17);
+            int color = switch (view) {
+                case POWER -> part < 0.5 ? 0xFFE2452F : 0xFFFFC928;
+                case WATER -> part < 0.5 ? 0xFFE2452F : 0xFF3FA9F5;
+                default -> ClientCity.viewColor(view, part);
+            };
+            g.fill(12 + i, bar, 13 + i, bar + 3, color);
+        }
+        g.drawString(font, Component.translatable(view.key() + ".low"), 12, bar + 6, Ui.MUTED, false);
+        Component high = Component.translatable(view.key() + ".high");
+        g.drawString(font, high, VIEWS_WIDTH - 4 - font.width(high), bar + 6, Ui.MUTED, false);
+    }
+
+    private static void viewIcon(GuiGraphics g, View view, int x, int y) {
+        switch (view) {
+            case TRAFFIC -> Ui.icon(g, Ui.CAR, x + 3, y + 4, 0xFFF2D13C);
+            case VALUE -> g.renderItem(EMERALD, x, y);
+            case POLLUTION -> Ui.icon(g, Ui.SMOKE, x + 2, y + 2, 0xFFB08AC0);
+            case POWER -> Ui.icon(g, Ui.BOLT, x + 3, y + 1, 0xFFF4C542);
+            case WATER -> Ui.icon(g, Ui.DROP, x + 4, y + 3, 0xFF6CC8F5);
+        }
     }
 
     /** Arriba, cuando se debe dinero. */
@@ -945,7 +998,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "bus", "bulldoze", "budget", "traffic", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "bus", "bulldoze", "budget", "views", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         int keys = 0;
@@ -1030,7 +1083,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
             case GLFW.GLFW_KEY_V -> city.roadTool().setOver(!city.roadTool().over());
             case GLFW.GLFW_KEY_C -> city.roadTool().setCorner(!city.roadTool().corner());
-            case GLFW.GLFW_KEY_T -> city.toggleTraffic();
+            case GLFW.GLFW_KEY_T -> city.toggleViews();
             case GLFW.GLFW_KEY_M -> city.toggleBudget();
             case GLFW.GLFW_KEY_H -> city.toggleHelp();
             case GLFW.GLFW_KEY_N -> city.camera().faceNorth();
@@ -1053,6 +1106,7 @@ public class CityScreen extends Screen {
         boolean overPanel = city != null && city.tool() == Tool.ROADS && mouseX >= roadPanelX() && mouseX < roadPanelX() + roadPanelWidth()
                 && mouseY >= roadPanelY() || city != null && (isUtility(city.tool()) || city.tool() == Tool.ZONES || city.tool() == Tool.BUS) && mouseX >= utilityPanelX()
                 && mouseX < utilityPanelX() + UTILITY_PANEL_WIDTH && mouseY >= utilityPanelY();
+        overPanel |= city != null && city.view() != null && mouseX < 4 + VIEWS_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + viewPanelHeight();
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
         return mouseY >= height - BAR || overPanel || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }

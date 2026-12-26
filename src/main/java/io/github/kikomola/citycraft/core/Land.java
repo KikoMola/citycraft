@@ -1,0 +1,156 @@
+package io.github.kikomola.citycraft.core;
+
+import java.util.Arrays;
+
+/**
+ * Como de buen sitio es cada celda: cuanta contaminacion llega y cuanto vale el suelo, las dos cosas de 0 a 100. No se
+ * guarda: sale de lo construido.
+ */
+public final class Land {
+    /** Lo que vale el campo sin nada alrededor. */
+    private static final double BARE = 30;
+    /** Lo mas que suma tener vecinos, tiendas y fabricas cerca. */
+    private static final double MOST_BUILT = 22;
+    /** Lo que se nota cada punto de contaminacion. */
+    private static final double DIRT = 0.55;
+    /** El tanto por ciento de los impuestos que se paga donde el suelo no vale nada, y lo que suma donde vale todo. */
+    private static final int LEAST_TAX = 70;
+    private static final int MORE_TAX = 80;
+    private static final int HIGHWAY_NOISE = 7;
+
+    private final double[] pollution = new double[Grid.SIZE * Grid.SIZE];
+    private final double[] value = new double[Grid.SIZE * Grid.SIZE];
+    private final City city;
+
+    private Land(City city) {
+        this.city = city;
+    }
+
+    public static Land of(City city) {
+        Land land = new Land(city);
+        double[] built = new double[land.value.length];
+        double[] nice = new double[land.value.length];
+        for (Building building : city.utilities().buildings()) {
+            BuildingKind kind = building.kind();
+            double x = building.centerX() / Grid.CELL;
+            double z = building.centerZ() / Grid.CELL;
+            if (kind.pollution() > 0 && !building.abandoned()) {
+                stamp(land.pollution, x, z, 4 + kind.pollution() / 8.0, kind.pollution());
+            }
+            if (building.abandoned()) {
+                stamp(nice, x, z, 4, -8);
+            } else if (kind.zone != null) {
+                stamp(built, x, z, 6, 1.2 + kind.room / 16.0);
+            } else if (kind == BuildingKind.FOUNTAIN) {
+                stamp(nice, x, z, 9, 16);
+            }
+        }
+        double[] noise = new double[land.value.length];
+        for (Road road : city.roads().roads()) {
+            if (road.type() == RoadType.HIGHWAY && Grid.contains(road.x(), road.z())) {
+                stamp(noise, road.x() + 0.5, road.z() + 0.5, 4, HIGHWAY_NOISE);
+            }
+        }
+        double[] stops = new double[land.value.length];
+        for (BusLine line : city.lines()) {
+            for (int stop : line.stops()) {
+                raise(stops, Road.nodeX(stop) + 0.5, Road.nodeZ(stop) + 0.5, 8, 9);
+            }
+        }
+        for (int i = 0; i < land.value.length; i++) {
+            land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
+            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i]
+                    - DIRT * land.pollution[i] - city.jam() / 5.0, 0, 100);
+        }
+        return land;
+    }
+
+    private interface Mix {
+        double of(double old, double fresh);
+    }
+
+    /** Suma algo alrededor de un punto, cada vez menos hasta donde deja de notarse. Todo en celdas. */
+    private static void stamp(double[] map, double x, double z, double reach, double amount) {
+        spread(map, x, z, reach, amount, Double::sum);
+    }
+
+    /** Lo mismo, pero varias cosas iguales juntas no se suman. */
+    private static void raise(double[] map, double x, double z, double reach, double amount) {
+        spread(map, x, z, reach, amount, Math::max);
+    }
+
+    private static void spread(double[] map, double x, double z, double reach, double amount, Mix mix) {
+        for (int cx = Math.max(0, (int) (x - reach)); cx <= Math.min(Grid.SIZE - 1, (int) (x + reach)); cx++) {
+            for (int cz = Math.max(0, (int) (z - reach)); cz <= Math.min(Grid.SIZE - 1, (int) (z + reach)); cz++) {
+                double near = 1 - Math.hypot(cx + 0.5 - x, cz + 0.5 - z) / reach;
+                if (near > 0) {
+                    int cell = Grid.index(cx, cz);
+                    map[cell] = mix.of(map[cell], amount * Math.min(1, near * 1.5));
+                }
+            }
+        }
+    }
+
+    /** Si sirve todavia para una ciudad, porque no ha cambiado nada de lo que cuenta. */
+    public boolean fits(City now) {
+        return now.roads() == city.roads() && now.utilities() == city.utilities() && now.lines() == city.lines() && now.jam() == city.jam();
+    }
+
+    public double pollution(int cellX, int cellZ) {
+        return pollution[Grid.index(cellX, cellZ)];
+    }
+
+    public double value(int cellX, int cellZ) {
+        return value[Grid.index(cellX, cellZ)];
+    }
+
+    /** La media de lo que ocupa un edificio. */
+    public double value(Building building) {
+        return average(value, building);
+    }
+
+    public double pollution(Building building) {
+        return average(pollution, building);
+    }
+
+    private static double average(double[] map, Building building) {
+        double sum = 0;
+        for (int x = 0; x < building.width(); x++) {
+            for (int z = 0; z < building.depth(); z++) {
+                sum += map[Grid.index(building.x() + x, building.z() + z)];
+            }
+        }
+        return sum / (building.width() * building.depth());
+    }
+
+    /** Lo que se paga de impuestos en un edificio, en tanto por ciento de lo normal. */
+    int taxed(Building building) {
+        if (building.kind().zone == Zone.INDUSTRY) {
+            return 100; // ella misma ensucia su suelo: ya lo paga el barrio
+        }
+        return LEAST_TAX + (int) Math.round(MORE_TAX * value(building) / 100);
+    }
+
+    /** El valor medio de donde vive y trabaja la gente. */
+    public int averageValue() {
+        return (int) Math.round(city.utilities().buildings().stream().filter(building -> building.kind().zone != null && !building.abandoned())
+                .mapToDouble(this::value).average().orElse(BARE));
+    }
+
+    /** La contaminacion media de donde vive la gente. */
+    public int averagePollution() {
+        return (int) Math.round(city.utilities().buildings().stream()
+                .filter(building -> building.kind().zone != null && building.kind().zone.group == Zone.Group.HOMES && !building.abandoned())
+                .mapToDouble(this::pollution).average().orElse(0));
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Land land && Arrays.equals(value, land.value) && Arrays.equals(pollution, land.pollution);
+    }
+
+    @Override
+    public int hashCode() {
+        return Arrays.hashCode(value);
+    }
+}

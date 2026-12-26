@@ -325,7 +325,7 @@ final class UtilityScenery implements AutoCloseable {
     }
 
     /** Una celda pegada al suelo, en cuadros de dos bloques. */
-    private static void cell(VertexConsumer out, Landscape landscape, int cellX, int cellZ, int color) {
+    static void cell(VertexConsumer out, Landscape landscape, int cellX, int cellZ, int color) {
         for (int i = 0; i < Grid.CELL; i += 2) {
             for (int j = 0; j < Grid.CELL; j += 2) {
                 double x = cellX * Grid.CELL + i;

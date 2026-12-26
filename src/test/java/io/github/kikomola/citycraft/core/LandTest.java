@@ -1,0 +1,67 @@
+package io.github.kikomola.citycraft.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class LandTest {
+    private static City with(Building... buildings) {
+        Utilities utilities = Utilities.EMPTY;
+        for (Building building : buildings) {
+            utilities = utilities.with(building);
+        }
+        return new City(0, 0, 40, RoadNetwork.EMPTY, utilities);
+    }
+
+    private static final Building HOME = new Building(BuildingKind.APARTMENTS, 40, 40, 70);
+
+    @Test
+    void bareLandIsAllTheSame() {
+        Land land = Land.of(with());
+        assertEquals(land.value(0, 0), land.value(50, 50));
+        assertEquals(0, land.pollution(50, 50));
+    }
+
+    @Test
+    void neighboursAndPlazasRaiseIt() {
+        double alone = Land.of(with(HOME)).value(HOME);
+        double plaza = Land.of(with(HOME, new Building(BuildingKind.FOUNTAIN, 43, 40, 70))).value(HOME);
+        double crowd = Land.of(with(HOME, new Building(BuildingKind.APARTMENTS, 43, 40, 70), new Building(BuildingKind.STORE, 40, 43, 70))).value(HOME);
+        assertTrue(plaza > alone + 8, alone + " " + plaza);
+        assertTrue(crowd > alone + 3, alone + " " + crowd);
+    }
+
+    @Test
+    void dirtLowersItUpToADistance() {
+        double clean = Land.of(with(HOME)).value(HOME);
+        Building near = new Building(BuildingKind.COAL, 44, 40, 70);
+        Building far = new Building(BuildingKind.COAL, 60, 40, 70);
+        assertTrue(Land.of(with(HOME, near)).value(HOME) < clean - 15);
+        assertEquals(clean, Land.of(with(HOME, far)).value(HOME), 0.01);
+        assertTrue(Land.of(with(HOME, near)).averagePollution() > 30);
+    }
+
+    /** Entre el peor suelo y el mejor, los impuestos van del 70 al 150 por ciento. */
+    @Test
+    void goodLandPaysMore() {
+        City plain = with(HOME);
+        City nice = with(HOME, new Building(BuildingKind.FOUNTAIN, 43, 40, 70), new Building(BuildingKind.FOUNTAIN, 40, 43, 70));
+        City dirty = with(HOME, new Building(BuildingKind.COAL, 44, 40, 70), new Building(BuildingKind.COAL, 40, 44, 70));
+        assertTrue(Accounts.of(nice).homes() > Accounts.of(plain).homes());
+        assertTrue(Accounts.of(dirty).homes() < Accounts.of(plain).homes());
+        for (City city : new City[] {plain, nice, dirty}) {
+            int taxed = Land.of(city).taxed(HOME);
+            assertTrue(taxed >= 70 && taxed <= 150, "" + taxed);
+        }
+    }
+
+    @Test
+    void itKnowsWhenItIsOld() {
+        City city = with(HOME);
+        assertTrue(Land.of(city).fits(city.next()));
+        assertNotEquals(true, Land.of(city).fits(city.withJam(50)));
+        assertEquals(Land.of(city), Land.of(with(HOME)));
+    }
+}
