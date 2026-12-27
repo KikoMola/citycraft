@@ -1,6 +1,7 @@
 package io.github.kikomola.citycraft.game;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -34,10 +35,12 @@ import io.github.kikomola.citycraft.core.Life;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.MapKind;
 import io.github.kikomola.citycraft.core.Interchange;
+import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Transit;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.core.Zone;
@@ -119,9 +122,25 @@ public final class GameCodecs {
     ).apply(i, BusLine::new)), NUMBERS, BusLine::new);
     public static final Codec<List<BusLine>> BUS_LINES = BUS_LINE.listOf();
     public static final Codec<Transit.Mode> RIDE = byId(Transit.Mode.values(), Transit.Mode::id);
+    private static final Codec<Metro.Line> METRO_LINE = RecordCodecBuilder.create(i -> i.group(
+            NUMBERS.fieldOf("stops").forGetter(Metro.Line::stops),
+            Codec.STRING.optionalFieldOf("name", "").forGetter(Metro.Line::name),
+            Codec.INT.optionalFieldOf("color", -1).forGetter(Metro.Line::color),
+            Codec.INT.fieldOf("trains").forGetter(Metro.Line::trains)
+    ).apply(i, Metro.Line::new));
+    /** Los tuneles, de dos en dos celdas. */
+    private static final Codec<Set<Span>> TRACKS = NUMBERS.xmap(
+            numbers -> IntStream.range(0, numbers.size() / 2).mapToObj(i -> Span.between(numbers.get(2 * i), numbers.get(2 * i + 1))).collect(Collectors.toSet()),
+            tracks -> tracks.stream().sorted(Comparator.comparingInt(Span::from).thenComparingInt(Span::to)).flatMap(track -> Stream.of(track.from(), track.to())).toList());
+    private static final Codec<Metro> METRO = RecordCodecBuilder.create(i -> i.group(
+            TRACKS.optionalFieldOf("tracks", Set.of()).forGetter(Metro::tracks),
+            NUMBERS.optionalFieldOf("stations", List.of()).forGetter(metro -> metro.stations().stream().sorted().toList()),
+            METRO_LINE.listOf().optionalFieldOf("lines", List.of()).forGetter(Metro::lines)
+    ).apply(i, (tracks, stations, lines) -> new Metro(tracks, Set.copyOf(stations), lines)));
     public static final Codec<Transit> TRANSIT = RecordCodecBuilder.create(i -> i.group(
             Codec.unboundedMap(RIDE, Codec.intRange(0, Transit.MOST_FARE)).optionalFieldOf("fares", Map.of()).forGetter(Transit::fares),
-            Codec.INT.optionalFieldOf("income", 0).forGetter(Transit::income)
+            Codec.INT.optionalFieldOf("income", 0).forGetter(Transit::income),
+            METRO.optionalFieldOf("metro", Metro.NONE).forGetter(Transit::metro)
     ).apply(i, Transit::new));
     private static final Codec<Integer> TAX = Codec.intRange(0, Budget.MAX_TAX);
     public static final Codec<Loan> LOAN = byId(Loan.values(), Loan::id);

@@ -15,6 +15,7 @@ import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Industry;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.Interchange;
+import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -127,6 +128,31 @@ public final class Payloads {
         }
     }
 
+    /**
+     * Cliente a servidor: una obra de metro.
+     *
+     * @param what una de las de abajo
+     * @param cells un tunel, de celda a celda; una estacion o lo que se quita, su celda; una linea, sus estaciones
+     */
+    public record DigMetro(int what, List<Integer> cells) implements CustomPacketPayload {
+        public static final int TUNNEL = 0;
+        public static final int STATION = 1;
+        public static final int REMOVE = 2;
+        public static final int LINE = 3;
+        /** Quitar una linea: en lugar de celdas, cual es. */
+        public static final int REMOVE_LINE = 4;
+        public static final Type<DigMetro> TYPE = new Type<>(CityCraft.id("dig_metro"));
+        public static final StreamCodec<ByteBuf, DigMetro> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, DigMetro::what,
+                ByteBufCodecs.INT.apply(ByteBufCodecs.list(Metro.MOST_STOPS)), DigMetro::cells,
+                DigMetro::new);
+
+        @Override
+        public Type<DigMetro> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: cambiar lo que cuesta un billete. */
     public record SetFare(Transit.Mode mode, int fare) implements CustomPacketPayload {
         public static final Type<SetFare> TYPE = new Type<>(CityCraft.id("set_fare"));
@@ -142,9 +168,10 @@ public final class Payloads {
     }
 
     /** Cliente a servidor: cambiar el nombre, el color o los autobuses de una linea. */
-    public record ChangeLine(int index, String name, int color, int buses) implements CustomPacketPayload {
+    public record ChangeLine(boolean metro, int index, String name, int color, int buses) implements CustomPacketPayload {
         public static final Type<ChangeLine> TYPE = new Type<>(CityCraft.id("change_line"));
         public static final StreamCodec<ByteBuf, ChangeLine> CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, ChangeLine::metro,
                 ByteBufCodecs.VAR_INT, ChangeLine::index,
                 ByteBufCodecs.stringUtf8(BusLine.NAME_LENGTH), ChangeLine::name,
                 ByteBufCodecs.INT, ChangeLine::color,

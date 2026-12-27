@@ -24,6 +24,8 @@ import io.github.kikomola.citycraft.client.CityCamera;
 import io.github.kikomola.citycraft.client.ClientCity;
 import io.github.kikomola.citycraft.client.DistrictTool;
 import io.github.kikomola.citycraft.client.JunctionTool;
+import io.github.kikomola.citycraft.client.LineEditor;
+import io.github.kikomola.citycraft.client.MetroTool;
 import io.github.kikomola.citycraft.client.RoadTool;
 import io.github.kikomola.citycraft.client.SunOptions;
 import io.github.kikomola.citycraft.client.Tool;
@@ -53,6 +55,7 @@ import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Hitch;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.Loan;
+import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.Milestone;
 import io.github.kikomola.citycraft.core.PipeDraft;
 import io.github.kikomola.citycraft.core.PowerStatus;
@@ -176,6 +179,9 @@ public class CityScreen extends Screen {
     /** Lo que se puede cambiar de una linea: su color, y quitarle y ponerle autobuses. */
     private final List<UiButton> lineTools = new ArrayList<>();
     private final TransitPanel transit = new TransitPanel();
+    /** Lo que se hace con el metro, y sus lineas. */
+    private final Map<MetroTool.Mode, UiButton> digs = new EnumMap<>(MetroTool.Mode.class);
+    private final List<UiButton> metroLines = new ArrayList<>();
     /** El barrio al que se le esta cambiando el nombre. */
     private int naming;
     /** Donde va el nombre de cada barrio sobre el mapa, y de que barrios salio. */
@@ -384,8 +390,8 @@ public class CityScreen extends Screen {
             x += LINE + 2;
         }
         int right = utilityPanelX() + UTILITY_PANEL_WIDTH - 6;
-        finishLine = addRenderableWidget(new UiButton(right - 78, y - 23, 78, 18, Component.translatable("citycraft.bus.finish"), true, tool::finish));
-        removeLine = addRenderableWidget(new UiButton(right - 78, y - 23, 78, 18, Component.translatable("citycraft.bus.remove"), false, tool::removeChosen));
+        finishLine = addRenderableWidget(new UiButton(right - 78, y - 23, 78, 18, Component.translatable("citycraft.bus.finish"), true, () -> editor().finish()));
+        removeLine = addRenderableWidget(new UiButton(right - 78, y - 23, 78, 18, Component.translatable("citycraft.bus.remove"), false, () -> editor().removeChosen()));
         lineName = new EditBox(font, utilityPanelX() + 31, y - 19, NAME_WIDTH - 8, 10, Component.translatable("citycraft.bus.rename"));
         lineName.setBordered(false);
         lineName.setMaxLength(BusLine.NAME_LENGTH);
@@ -393,12 +399,11 @@ public class CityScreen extends Screen {
         addRenderableWidget(lineName);
         lineTools.clear();
         lineTools.add(UiButton.icon(utilityPanelX() + 7, y - 23, 16, 16, Component.translatable("citycraft.bus.recolor"), (g, fx, fy, w, h, color) -> {
-            int line = Math.max(0, tool.chosen());
-            g.fill(fx + 3, fy + 3, fx + w - 3, fy + h - 3, 0xFF000000 | BusTool.color(ClientCity.current().city(), line));
-        }, tool::recolor));
+            g.fill(fx + 3, fy + 3, fx + w - 3, fy + h - 3, 0xFF000000 | editor().paint());
+        }, () -> editor().recolor()));
         int buses = utilityPanelX() + UTILITY_PANEL_WIDTH / 2;
-        lineTools.add(UiButton.icon(buses - 52, y + 25, 13, 13, Component.translatable("citycraft.bus.less"), UiButton.glyph(Ui.MINUS), () -> tool.rebus(-1)));
-        lineTools.add(UiButton.icon(buses + 39, y + 25, 13, 13, Component.translatable("citycraft.bus.more"), UiButton.glyph(Ui.PLUS), () -> tool.rebus(1)));
+        lineTools.add(UiButton.icon(buses - 52, y + 25, 13, 13, Component.translatable("citycraft.bus.less"), UiButton.glyph(Ui.MINUS), () -> editor().add(-1)));
+        lineTools.add(UiButton.icon(buses + 39, y + 25, 13, 13, Component.translatable("citycraft.bus.more"), UiButton.glyph(Ui.PLUS), () -> editor().add(1)));
         lineTools.forEach(button -> {
             button.setTooltip(Tooltip.create(button.getMessage()));
             addRenderableWidget(button);
@@ -411,15 +416,50 @@ public class CityScreen extends Screen {
             String[] sign = switch (page) {
                 case BUS -> Ui.BUS;
                 case TRAM -> Ui.TRAM;
+                case METRO -> Ui.METRO;
                 case LINES -> Ui.LIST;
             };
             UiButton tab = UiButton.icon(utilityPanelX() + 6 + page.ordinal() * (TAB + 3), utilityPanelY() - TAB - 1, TAB, TAB, Component.translatable(page.key()),
-                    (g, fx, fy, w, h, color) -> Ui.icon(g, sign, fx + w / 2 - 5, fy + h / 2 - 5, page == TransitTool.Page.TRAM ? 0xFFE8604C : page == TransitTool.Page.BUS ? 0xFFF08A6C : color),
+                    (g, fx, fy, w, h, color) -> Ui.icon(g, sign, fx + w / 2 - 5, fy + h / 2 - 5, switch (page) {
+                        case BUS -> 0xFFF08A6C;
+                        case TRAM -> 0xFFE8604C;
+                        case METRO -> 0xFF6CC8F5;
+                        case LINES -> color;
+                    }),
                     () -> ClientCity.current().transitTool().setPage(page));
             tab.setTooltip(Tooltip.create(tab.getMessage()));
             rides.add(addRenderableWidget(tab));
         }
         int x = utilityPanelX() + 6;
+        MetroTool metro = ClientCity.current().metroTool();
+        for (MetroTool.Mode mode : MetroTool.Mode.values()) {
+            String[] glyph = switch (mode) {
+                case TUNNEL -> Ui.TUNNEL;
+                case STATION -> Ui.METRO;
+                case LINE -> Ui.METRO_LINE;
+                case REMOVE -> Ui.CROSS;
+            };
+            UiButton button = UiButton.icon(x + mode.ordinal() * (POWER + 3), utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
+                    (g, fx, fy, w, h, color) -> Ui.icon(g, glyph, fx + (w - glyph[0].length()) / 2, fy + (h - glyph.length) / 2, mode == MetroTool.Mode.REMOVE ? Ui.BAD : 0xFF6CC8F5), () -> {
+                        if (mode == MetroTool.Mode.LINE) {
+                            metro.choose(-1);
+                        } else {
+                            metro.setMode(mode);
+                        }
+                    });
+            button.setTooltip(Tooltip.create(button.getMessage()));
+            digs.put(mode, addRenderableWidget(button));
+        }
+        for (int i = 0; i < Metro.MOST_LINES; i++) {
+            int line = i;
+            UiButton button = UiButton.icon(x + 4 * (POWER + 3) + 6 + i * (LINE + 2), utilityPanelY() + 28, LINE, ROAD_HEIGHT, Component.translatable("citycraft.metro.name", line + 1), (g, fx, fy, w, h, color) -> {
+                g.fill(fx + 3, fy + h - 6, fx + w - 3, fy + h - 4, 0xFF000000 | MetroTool.color(ClientCity.current().city().metro(), line));
+                String number = String.valueOf(line + 1);
+                g.drawString(font, number, fx + (w - font.width(number) + 1) / 2, fy + 5, color, false);
+            }, () -> metro.choose(line));
+            button.setTooltip(Tooltip.create(button.getMessage()));
+            metroLines.add(addRenderableWidget(button));
+        }
         for (TramTool.Mode mode : TramTool.Mode.values()) {
             String[] glyph = switch (mode) {
                 case END -> Ui.TRAM_END;
@@ -806,10 +846,8 @@ public class CityScreen extends Screen {
     /** Deja de escribir el nombre y lo manda. @return si se estaba escribiendo */
     private boolean stopNaming() {
         if (lineName != null && lineName.isFocused()) {
-            BusTool bus = ClientCity.current().busTool();
-            if (bus.chosen() >= 0) {
-                BusLine line = ClientCity.current().city().lines().get(bus.chosen());
-                bus.change(lineName.getValue().strip(), line.color(), line.buses());
+            if (editor().chosen() >= 0) {
+                editor().rename(lineName.getValue().strip());
             }
             setFocused(null);
             return true;
@@ -915,6 +953,7 @@ public class CityScreen extends Screen {
             // Solo la ciudad, para las fotos.
             city.busTool().hover(null);
             city.tramTool().hover(null);
+            city.metroTool().hover(null);
             city.zoneTool().hover(null);
             city.districtTool().hover(null);
             city.utilityTool().hover(null);
@@ -1076,27 +1115,41 @@ public class CityScreen extends Screen {
             lines.get(i).visible = busOpen && i <= city.city().lines().size();
             lines.get(i).setSelected(i - 1 == bus.chosen());
         }
-        finishLine.visible = busOpen && bus.chosen() < 0;
-        finishLine.active = bus.canFinish();
-        BusLine line = busOpen && bus.chosen() >= 0 ? city.city().lines().get(bus.chosen()) : null;
-        removeLine.visible = line != null;
-        lineTools.forEach(button -> button.visible = line != null);
-        if (line == null) {
+        MetroTool metro = city.metroTool();
+        boolean ready = city.city().budget().reached(Metro.FROM);
+        digs.forEach((mode, button) -> {
+            button.visible = metro.isOpen();
+            button.active = ready;
+            button.setSelected(mode == metro.mode() && metro.chosen() < 0);
+        });
+        for (int i = 0; i < metroLines.size(); i++) {
+            metroLines.get(i).visible = metro.isOpen() && i < city.city().metro().lines().size();
+            metroLines.get(i).setSelected(i == metro.chosen());
+        }
+        boolean lineOpen = busOpen || metro.isOpen() && metro.mode() == MetroTool.Mode.LINE;
+        LineEditor editor = editor();
+        finishLine.visible = lineOpen && editor.chosen() < 0;
+        finishLine.active = editor.canFinish();
+        boolean editing = lineOpen && editor.chosen() >= 0;
+        removeLine.visible = editing;
+        lineTools.forEach(button -> button.visible = editing);
+        if (!editing) {
             if (lineName.isFocused()) {
                 setFocused(null);
             }
         } else {
-            lineTools.get(1).active = line.buses() > 1;
-            lineTools.get(2).active = line.buses() < BusLine.MOST_BUSES;
-            if (!lineName.isFocused() && !lineName.getValue().equals(line.name())) {
-                lineName.setValue(line.name());
+            lineTools.get(1).active = editor.vehicles() > 1;
+            lineTools.get(2).active = editor.vehicles() < editor.mostVehicles();
+            if (!lineName.isFocused() && !lineName.getValue().equals(editor.name())) {
+                lineName.setValue(editor.name());
             }
-            lineName.setHint(Component.translatable("citycraft.bus.line", bus.chosen() + 1).withColor(Ui.MUTED));
+            lineName.setHint(Component.translatable(busOpen ? "citycraft.bus.line" : "citycraft.metro.name", editor.chosen() + 1).withColor(Ui.MUTED));
         }
-        lineName.visible = line != null;
+        lineName.visible = editing;
         boolean free = !overHud(mouseX, mouseY);
         bus.hover(free && busOpen ? pick(city) : null);
         tram.hover(free && tram.isOpen() ? pick(city) : null);
+        metro.hover(free && metro.isOpen() && ready ? pick(city) : null);
         barrio.hover(free && barrio.isOpen() ? pick(city) : null);
         city.zoneTool().hover(free && city.tool() == Tool.ZONES && !barrio.isOpen() ? pick(city) : null);
         inspect(free && city.tool() == null && !broke ? pick(city) : null, city);
@@ -1153,6 +1206,8 @@ public class CityScreen extends Screen {
             zonePanel(g, city);
         } else if (tram.isOpen()) {
             tramPanel(g, city);
+        } else if (metro.isOpen()) {
+            metroPanel(g, city);
         } else if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
             transit.draw(g, city, UTILITY_PANEL_WIDTH);
         } else if (city.tool() == Tool.TRANSPORT) {
@@ -1220,7 +1275,7 @@ public class CityScreen extends Screen {
             g.drawString(font, Component.translatable("citycraft.junction." + step), x + 8, y + 17, Ui.MUTED, false);
             if (junction.node() < 0) {
                 Ui.paragraph(g, Component.translatable("citycraft.junction.about"), x + 8, y + 32, w - 16, Ui.TEXT);
-            } else {
+            } else if (!ClientCity.current().city().roads().hasLights(junction.node())) {
                 Ui.paragraph(g, Component.translatable("citycraft.junction.signs"), x + 6 + 3 * (ROAD + 3) + 8, y + 28 + ROAD_HEIGHT + 6, w - 3 * (ROAD + 3) - 22, Ui.MUTED);
             }
             return;
@@ -1332,6 +1387,42 @@ public class CityScreen extends Screen {
         figure(g, "bus.riders", now == null ? 0 : now.riders(), x + 8, y + 56, 0, false);
         figure(g, "bus.buses", chosen.buses(), x + UTILITY_PANEL_WIDTH / 2, y + 56, 0.5F, false);
         figure(g, "budget.daily", -chosen.upkeep(), right, y + 56, 1, false);
+    }
+
+    /** La herramienta de la que son las lineas que se estan cambiando. */
+    private static LineEditor editor() {
+        ClientCity city = ClientCity.current();
+        return city.metroTool().isOpen() ? city.metroTool() : city.busTool();
+    }
+
+    private void metroPanel(GuiGraphics g, ClientCity city) {
+        int x = utilityPanelX();
+        int y = utilityPanelY();
+        int right = x + UTILITY_PANEL_WIDTH - 8;
+        MetroTool tool = city.metroTool();
+        Metro metro = city.city().metro();
+        Ui.panel(g, x, y, UTILITY_PANEL_WIDTH, UTILITY_PANEL);
+        if (tool.chosen() >= 0) {
+            Metro.Line line = metro.lines().get(tool.chosen());
+            boolean lost = metro.route(line.stops()) == null;
+            Ui.box(g, x + 27, y + 5, NAME_WIDTH, 16, lineName.isFocused() ? Ui.HOVER : Ui.RAISED, lineName.isFocused() ? Ui.ACCENT : Ui.LINE);
+            g.drawString(font, lost ? Component.translatable("citycraft.metro.apart") : Component.translatable("citycraft.metro.stops", line.stops().size()), x + 33 + NAME_WIDTH, y + 9, lost ? Ui.BAD : Ui.MUTED, false);
+            figure(g, "bus.riders", tool.chosen() < city.traffic().metroRiders().size() ? city.traffic().metroRiders().get(tool.chosen()) : 0, x + 8, y + 56, 0, false);
+            figure(g, "metro.trains", line.trains(), x + UTILITY_PANEL_WIDTH / 2, y + 56, 0.5F, false);
+            figure(g, "budget.daily", -line.upkeep(), right, y + 56, 1, false);
+            return;
+        }
+        boolean ready = city.city().budget().reached(Metro.FROM);
+        Ui.heading(g, Component.translatable(tool.mode().key()), x + 8, y + 6);
+        boolean apart = tool.stops().size() >= 2 && metro.route(tool.stops()) == null;
+        g.drawString(font, !ready ? locked(Component.translatable("citycraft.transit.metro"), Metro.FROM) : Component.translatable(apart ? "citycraft.metro.apart" : tool.mode().key() + ".desc"), x + 8, y + 17, !ready || apart ? Ui.BAD : Ui.MUTED, false);
+        if (tool.mode().cost > 0) {
+            String cost = Ui.number(tool.mode().cost);
+            money(g, cost, right - font.width(cost), y + 6, Ui.MONEY);
+        }
+        figure(g, "bus.riders", city.traffic().metroRiders().stream().mapToInt(Integer::intValue).sum(), x + 8, y + 56, 0, false);
+        figure(g, "metro.stations", metro.stations().size(), x + UTILITY_PANEL_WIDTH / 2, y + 56, 0.5F, false);
+        figure(g, "budget.daily", (int) -metro.upkeep(), right, y + 56, 1, false);
     }
 
     private void tramPanel(GuiGraphics g, ClientCity city) {
@@ -1559,7 +1650,8 @@ public class CityScreen extends Screen {
             case TRAFFIC -> List.of(Component.translatable("citycraft.traffic.trips", Ui.number(city.traffic().trips())),
                     Component.translatable("citycraft.traffic.cyclists", Ui.number(city.traffic().cyclists())),
                     Component.translatable("citycraft.traffic.jam", city.traffic().jam()));
-            case TRANSIT -> List.of(Component.translatable("citycraft.bus.riders", Ui.number(city.traffic().lines().stream().mapToInt(Traffic.Line::riders).sum() + city.traffic().tramRiders().stream().mapToInt(Integer::intValue).sum())),
+            case TRANSIT -> List.of(Component.translatable("citycraft.bus.riders", Ui.number(city.traffic().lines().stream().mapToInt(Traffic.Line::riders).sum() + city.traffic().tramRiders().stream().mapToInt(Integer::intValue).sum()
+                            + city.traffic().metroRiders().stream().mapToInt(Integer::intValue).sum())),
                     Component.translatable("citycraft.transit.changes", Ui.number(city.traffic().changes())),
                     Component.translatable("citycraft.traffic.trips", Ui.number(city.traffic().trips())));
             case VALUE -> List.of(Component.translatable("citycraft.view.average", city.land().averageValue()));
@@ -1872,6 +1964,20 @@ public class CityScreen extends Screen {
             PipeDraft pipe = city.utilityTool().pipe();
             amount = Ui.number(pipe.cost());
             problem = pipe.problem() == null ? null : Component.translatable("citycraft.problem." + pipe.problem().id());
+        } else if (city.metroTool().isOpen()) {
+            MetroTool metro = city.metroTool();
+            Metro.Draft draft = metro.draft();
+            if (draft != null) {
+                amount = draft.tracks().isEmpty() ? null : Ui.number(draft.cost());
+                problem = draft.problem() == null ? null : Component.translatable("citycraft.problem." + draft.problem().id());
+            } else if (metro.isWrong()) {
+                problem = Component.translatable("citycraft.problem.no_street");
+            } else if (metro.hover() >= 0 && metro.mode() == MetroTool.Mode.REMOVE) {
+                amount = "+" + Ui.number(metro.refund());
+            } else if (metro.hover() >= 0 && metro.mode() == MetroTool.Mode.STATION) {
+                amount = Ui.number(Metro.STATION_COST);
+                problem = Metro.STATION_COST > city.city().money() ? Component.translatable("citycraft.problem.money") : null;
+            }
         } else if (city.tramTool().isOpen()) {
             TramTool tram = city.tramTool();
             boolean remove = tram.mode() == TramTool.Mode.REMOVE;
@@ -2102,7 +2208,7 @@ public class CityScreen extends Screen {
     /** Lo que ocupan de mas esos dibujos cuando no caben en una fila. */
     private static int moreGifts(Milestone milestone) {
         long depots = milestone.buildings().stream().filter(kind -> kind.only != null).count();
-        long all = milestone.buildings().size() - depots + (depots > 0 ? 1 : 0) + Arrays.stream(Branch.values()).filter(branch -> branch.from == milestone).count() + milestone.loans().size();
+        long all = milestone.buildings().size() - depots + (depots > 0 ? 1 : 0) + Arrays.stream(Branch.values()).filter(branch -> branch.from == milestone).count() + milestone.loans().size() + (milestone == Metro.FROM ? 1 : 0);
         return (int) Math.max(0, all - 1) / GIFTS * (PRIZE + 1);
     }
 
@@ -2123,6 +2229,9 @@ public class CityScreen extends Screen {
             if (branch.from == milestone) {
                 gift(g, x, y, count++, Component.translatable("citycraft.milestones.branch", IndustryPanel.name(branch)), (left, top) -> g.renderItem(IndustryPanel.icon(branch), left, top));
             }
+        }
+        if (milestone == Metro.FROM) {
+            gift(g, x, y, count++, Component.translatable("citycraft.transit.metro"), (left, top) -> Ui.icon(g, Ui.METRO, left + 2, top + 2, 0xFF6CC8F5));
         }
         for (Loan loan : milestone.loans()) {
             gift(g, x, y, count++, Component.translatable("citycraft.milestones.loan", Ui.number(loan.amount)), (left, top) -> g.renderItem(EMERALD, left, top));
@@ -2354,7 +2463,7 @@ public class CityScreen extends Screen {
         }
         switch (key) {
             case GLFW.GLFW_KEY_ESCAPE -> {
-                if (city.roadTool().cancel() || city.utilityTool().cancel() || city.zoneTool().cancel() || city.districtTool().cancel() || city.busTool().cancel()) {
+                if (city.roadTool().cancel() || city.utilityTool().cancel() || city.zoneTool().cancel() || city.districtTool().cancel() || city.busTool().cancel() || city.metroTool().cancel()) {
                     return true;
                 }
                 if (city.tool() != null) {
@@ -2495,6 +2604,10 @@ public class CityScreen extends Screen {
                 city.districtTool().press();
             } else if (city.tool() == Tool.ZONES) {
                 city.zoneTool().press();
+            } else if (city.metroTool().isOpen()) {
+                city.metroTool().press();
+            } else if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
+                return true;
             } else if (city.tramTool().isOpen()) {
                 city.tramTool().press();
             } else if (city.tool() == Tool.TRANSPORT) {
@@ -2513,6 +2626,8 @@ public class CityScreen extends Screen {
         ClientCity city = ClientCity.current();
         if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && city.tool() == Tool.ROADS && city.roadTool().isDrawing() && dragging) {
             city.roadTool().release();
+        } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && city.metroTool().isOpen() && dragging) {
+            city.metroTool().release();
         } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && isUtility(city.tool()) && dragging) {
             city.utilityTool().release();
         } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && city.tool() == Tool.ZONES && dragging) {
@@ -2522,7 +2637,7 @@ public class CityScreen extends Screen {
                 city.zoneTool().release();
             }
         } else if (city != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && dragging && !moved && !city.roadTool().cancel()
-                && !city.utilityTool().cancel() && !city.zoneTool().cancel() && !city.districtTool().cancel() && !city.busTool().cancel()) {
+                && !city.utilityTool().cancel() && !city.zoneTool().cancel() && !city.districtTool().cancel() && !city.busTool().cancel() && !city.metroTool().cancel()) {
             city.dropTool();
         }
         wrecking = false;

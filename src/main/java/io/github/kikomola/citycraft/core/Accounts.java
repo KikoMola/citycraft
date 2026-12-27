@@ -64,7 +64,7 @@ public record Accounts(long homes, long shops, long industry, long offices, long
         return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() * homesTaxed / Math.max(1, rooms) / 10_000 * (100 + STUDIED_HOMES * city.studies() / City.EDUCATED) / 100,
                 shopsTaxed * taken * PER_JOB * budget.shops() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100,
                 industryTaxed * taken * PER_JOB * budget.industry() / jobs / 10_000,
-                officesTaxed * taken * PER_JOB * budget.offices() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100, power, water, services, roads, city.lines().stream().mapToLong(BusLine::upkeep).sum() + Trams.upkeep(city), budget.loan() == null ? 0 : budget.loan().payment,
+                officesTaxed * taken * PER_JOB * budget.offices() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100, power, water, services, roads, city.lines().stream().mapToLong(BusLine::upkeep).sum() + Trams.upkeep(city) + city.metro().upkeep(), budget.loan() == null ? 0 : budget.loan().payment,
                 Math.max(0, -city.money()) * INTEREST / 1_000, Trade.of(city, land.coverage()).balance(), city.transit().income());
     }
 

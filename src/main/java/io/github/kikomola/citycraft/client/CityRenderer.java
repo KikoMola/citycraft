@@ -19,6 +19,7 @@ import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.LineDraft;
+import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
@@ -82,6 +83,7 @@ final class CityRenderer {
                 MultiBufferSource.BufferSource all = Minecraft.getInstance().renderBuffers().bufferSource();
                 Ribbon ribbon = new Ribbon(all.getBuffer(RenderType.debugQuads()), city.landscape(), eye);
                 tramLines(ribbon, city);
+                metroLines(ribbon, city);
                 lines(ribbon, city);
                 all.endBatch(RenderType.debugQuads());
             }
@@ -163,12 +165,16 @@ final class CityRenderer {
 
     /** Las vueltas de los autobuses y sus paradas. */
     private static void lines(Ribbon ribbon, ClientCity city) {
+        if (city.metroTool().isOpen()) {
+            return; // se dibuja a traves del suelo
+        }
         if (city.tramTool().isOpen()) {
             tramLines(ribbon, city);
             return;
         }
         if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
             tramLines(ribbon, city);
+            metroLines(ribbon, city);
         }
         BusTool tool = city.busTool();
         List<Traffic.Line> lines = city.traffic().lines();
@@ -190,6 +196,21 @@ final class CityRenderer {
                 ribbon.outline(building, 0xE0FFFFFF);
             }
         }
+    }
+
+    /** Por donde van las de metro, vistas desde la calle. */
+    private static void metroLines(Ribbon ribbon, ClientCity city) {
+        Metro metro = city.city().metro();
+        for (int i = 0; i < metro.lines().size(); i++) {
+            Metro.Route route = metro.route(metro.lines().get(i).stops());
+            for (int j = 0; route != null && j + 1 < route.cells().size(); j++) {
+                int from = route.cells().get(j);
+                int to = route.cells().get(j + 1);
+                double shift = (i % 4 - 1.5) * 1.1;
+                ribbon.line(Grid.center(Road.nodeX(from)) + shift, Grid.center(Road.nodeZ(from)) + shift, Grid.center(Road.nodeX(to)) + shift, Grid.center(Road.nodeZ(to)) + shift, 0.55, 0xE0000000 | MetroTool.color(metro, i));
+            }
+        }
+        metro.stations().forEach(node -> ribbon.cell(Road.nodeX(node), Road.nodeZ(node), 0xE0F1F5F9));
     }
 
     /** Las lineas de tranvia, y las estaciones: los finales, en rojo. */

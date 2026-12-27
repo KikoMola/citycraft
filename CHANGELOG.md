@@ -26,6 +26,8 @@
   vista de Transporte con todas sobre el mapa.
 - A cada línea de autobús se le pone nombre y color, y se le quitan o añaden autobuses: con más, se espera menos.
 - Hasta 16 líneas de autobús de 16 paradas, en lugar de 8 de 12.
+- Metro, desde los 1.000 vecinos: se excava bajo la ciudad, por debajo de todo, y se ponen estaciones con una boca en cada
+  acera. Las líneas se hacen de estación en estación, con su nombre, su color y sus trenes, que se ven pasar bajo tierra.
 - Las calles sin nada al lado ya no cuentan como sitios sin luz ni sin agua.
 - El panel de un barrio cuenta también a los vecinos de las casas nuevas, y su nombre ya no tapa la barra de abajo.
 

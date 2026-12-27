@@ -241,6 +241,26 @@ enum Vehicle {
         }
     }
 
+    /** Una boca de metro: la barandilla, la escalera que baja y su farol. */
+    static void entrance(VertexConsumer out, Vec3 at, Vec3 way) {
+        Box box = new Box(out, at, way, 0);
+        box.of(-1.7, 1.7, 0.42, 0.02, 0.06, 0x15191F);
+        for (int step = 0; step < 5; step++) {
+            box.of(-1.7 + step * 0.5, -1.3 + step * 0.5, 0.4, 0.06, 0.12 - step * 0.01, MapColors.scale(0x9AA3AD, 1 - step * 0.17));
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            Box rail = new Box(out, at.add(-way.z * side * 0.46, 0, way.x * side * 0.46), way, 0);
+            rail.of(-1.7, 1.8, 0.05, 0.85, 0.95, 0x2F6FB0);
+            for (double post = -1.7; post <= 1.8; post += 0.7) {
+                rail.of(post, post + 0.08, 0.04, 0, 0.9, 0x2F6FB0);
+            }
+        }
+        box.of(1.72, 1.8, 0.46, 0, 0.95, 0x2F6FB0);
+        box.of(1.9, 2, 0.05, 0, 2.7, 0x3B4048);
+        box.of(1.6, 2.3, 0.35, 2.7, 3.4, 0x2F8FE0);
+        box.of(1.75, 2.15, 0.36, 2.85, 3.25, 0xF1F5F9);
+    }
+
     /** Un anden con su marquesina. @param half medio largo; @param end si es un final de linea */
     static void platform(VertexConsumer out, Vec3 at, Vec3 way, double half, boolean end) {
         Box box = new Box(out, at, way, 0);
