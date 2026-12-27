@@ -38,7 +38,9 @@ public final class WorksPainter {
             case DRAIN -> drain(canvas, x, y, z);
             case FOUNTAIN -> fountain(canvas, x, y, z, landscape.water().served().contains(building.key()));
             default -> {
-                if (building.kind().service != null) {
+                if (building.kind().isRail()) {
+                    Stations.paint(canvas, building);
+                } else if (building.kind().service != null) {
                     ServicePainter.paint(canvas, building, landscape);
                 } else if (building.kind().isTrade()) {
                     Depots.paint(canvas, building);

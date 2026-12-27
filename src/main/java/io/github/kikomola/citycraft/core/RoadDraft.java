@@ -38,7 +38,9 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         /** Una carretera que no se puede cambiar por esa otra. */
         KIND,
         /** Un tunel que no tiene sitio para bajar. */
-        SHORT;
+        SHORT,
+        /** Una via y una carretera a la misma altura. */
+        LEVEL;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -84,6 +86,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             problem = Problem.OUTSIDE;
         }
         Map<Integer, Integer> levels = levels(terrain, network, path, type.maxRise, pins, floors);
+        problem = problem == null && mixes(network, path, type) ? Problem.LEVEL : problem;
         if (levels == null) {
             levels = new HashMap<>();
             for (int node : path) {
@@ -132,6 +135,11 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     /** Cuantas veces mas cuesta un tramo de lo que cuesta a ras del suelo. */
     static int factor(Terrain terrain, Road road, Map<Integer, Integer> levels) {
         return road.isBuried() ? TUNNEL_FACTOR : !road.isUnder() && isBridge(terrain, road, levels) ? BRIDGE_FACTOR : 1;
+    }
+
+    /** Si una via se junta con una carretera, que solo se pueden cruzar a distinta altura. */
+    private static boolean mixes(RoadNetwork network, List<Integer> path, RoadType type) {
+        return path.stream().anyMatch(node -> network.at(node).stream().anyMatch(road -> (road.type() == RoadType.RAIL) != (type == RoadType.RAIL)));
     }
 
     // --- Tuneles ---
@@ -191,6 +199,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
                 problem = Problem.STEEP;
             }
         }
+        problem = mixes(network, path, type) ? Problem.LEVEL : problem;
         if (problem == null && roads.stream().noneMatch(Road::isBuried)) {
             problem = Problem.SHORT;
         }

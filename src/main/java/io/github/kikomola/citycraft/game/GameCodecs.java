@@ -36,6 +36,7 @@ import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.MapKind;
 import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.Metro;
+import io.github.kikomola.citycraft.core.Rail;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Span;
@@ -137,10 +138,19 @@ public final class GameCodecs {
             NUMBERS.optionalFieldOf("stations", List.of()).forGetter(metro -> metro.stations().stream().sorted().toList()),
             METRO_LINE.listOf().optionalFieldOf("lines", List.of()).forGetter(Metro::lines)
     ).apply(i, (tracks, stations, lines) -> new Metro(tracks, Set.copyOf(stations), lines)));
+    /** Cada estacion de tren en un numero: su celda, si es una central y a que lado esta. */
+    private static final Codec<Map<Integer, Rail.Station>> RAIL_STATIONS = NUMBERS.xmap(
+            numbers -> numbers.stream().collect(Collectors.toMap(packed -> packed >> 2, packed -> new Rail.Station((packed & 1) != 0, (packed & 2) != 0 ? 1 : -1), (one, other) -> one)),
+            stations -> stations.entrySet().stream().map(entry -> entry.getKey() << 2 | (entry.getValue().side() > 0 ? 2 : 0) | (entry.getValue().big() ? 1 : 0)).sorted().toList());
+    private static final Codec<Rail> RAIL = RecordCodecBuilder.create(i -> i.group(
+            RAIL_STATIONS.optionalFieldOf("stations", Map.of()).forGetter(Rail::stations),
+            METRO_LINE.listOf().optionalFieldOf("lines", List.of()).forGetter(Rail::lines)
+    ).apply(i, Rail::new));
     public static final Codec<Transit> TRANSIT = RecordCodecBuilder.create(i -> i.group(
             Codec.unboundedMap(RIDE, Codec.intRange(0, Transit.MOST_FARE)).optionalFieldOf("fares", Map.of()).forGetter(Transit::fares),
             Codec.INT.optionalFieldOf("income", 0).forGetter(Transit::income),
-            METRO.optionalFieldOf("metro", Metro.NONE).forGetter(Transit::metro)
+            METRO.optionalFieldOf("metro", Metro.NONE).forGetter(Transit::metro),
+            RAIL.optionalFieldOf("rail", Rail.NONE).forGetter(Transit::rail)
     ).apply(i, Transit::new));
     private static final Codec<Integer> TAX = Codec.intRange(0, Budget.MAX_TAX);
     public static final Codec<Loan> LOAN = byId(Loan.values(), Loan::id);

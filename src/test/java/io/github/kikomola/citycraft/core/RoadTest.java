@@ -177,7 +177,7 @@ class RoadTest {
         for (int seed = 0; seed < 6; seed++) {
             Terrain terrain = new Terrain(MapKind.BAY, seed);
             Random random = new Random(seed);
-            City city = new City(0, 10_000_000, 0, City.found(terrain).roads(), Utilities.EMPTY);
+            City city = new City(0, 10_000_000, 0, City.found(terrain).roads(), Utilities.EMPTY).with(0, 10_000_000, 0, Budget.START.turn(0, 1_000));
             for (int i = 0; i < 80; i++) {
                 int x = random.nextInt(Grid.SIZE);
                 int z = random.nextInt(Grid.SIZE);

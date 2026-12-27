@@ -25,6 +25,13 @@ public record RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, b
         path.add(Road.node(fromX, fromZ));
         int dx = toX - fromX;
         int dz = toZ - fromZ;
+        if (corner && type == RoadType.RAIL) {
+            // Un tren no da la vuelta a una esquina: sale recto y acaba en diagonal.
+            int far = Math.max(Math.abs(dx), Math.abs(dz)) - Math.min(Math.abs(dx), Math.abs(dz));
+            walk(path, Math.abs(dx) >= Math.abs(dz) ? Integer.signum(dx) : 0, Math.abs(dx) >= Math.abs(dz) ? 0 : Integer.signum(dz), far);
+            walk(path, Integer.signum(dx), Integer.signum(dz), Math.min(Math.abs(dx), Math.abs(dz)));
+            return path;
+        }
         if (corner) {
             boolean alongX = Math.abs(dx) >= Math.abs(dz);
             walk(path, alongX ? Integer.signum(dx) : 0, alongX ? 0 : Integer.signum(dz), Math.max(Math.abs(dx), Math.abs(dz)));

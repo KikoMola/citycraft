@@ -21,6 +21,7 @@ import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.PowerStatus;
+import io.github.kikomola.citycraft.core.Rail;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -84,6 +85,7 @@ final class CityRenderer {
                 Ribbon ribbon = new Ribbon(all.getBuffer(RenderType.debugQuads()), city.landscape(), eye);
                 tramLines(ribbon, city);
                 metroLines(ribbon, city);
+                trainLines(ribbon, city);
                 lines(ribbon, city);
                 all.endBatch(RenderType.debugQuads());
             }
@@ -172,9 +174,14 @@ final class CityRenderer {
             tramLines(ribbon, city);
             return;
         }
+        if (city.trainTool().isOpen()) {
+            trainLines(ribbon, city);
+            return;
+        }
         if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
             tramLines(ribbon, city);
             metroLines(ribbon, city);
+            trainLines(ribbon, city);
         }
         BusTool tool = city.busTool();
         List<Traffic.Line> lines = city.traffic().lines();
@@ -211,6 +218,42 @@ final class CityRenderer {
             }
         }
         metro.stations().forEach(node -> ribbon.cell(Road.nodeX(node), Road.nodeZ(node), 0xE0F1F5F9));
+    }
+
+    /** Las lineas de tren, las estaciones y la que se va a poner. */
+    private static void trainLines(Ribbon ribbon, ClientCity city) {
+        Rail rail = city.city().rail();
+        TrainTool tool = city.trainTool();
+        for (int i = 0; i < rail.lines().size(); i++) {
+            boolean faint = tool.isOpen() && (tool.chosen() >= 0 ? tool.chosen() != i : !tool.stops().isEmpty());
+            trainLine(ribbon, city, rail.route(city.city().roads(), rail.lines().get(i).stops()), (faint ? 0x50000000 : 0xE0000000) | TrainTool.color(rail, i), (i % 4 - 1.5) * 1.6);
+        }
+        rail.stations().forEach((node, station) -> ribbon.cell(Road.nodeX(node), Road.nodeZ(node), station.big() ? 0xE0F2C230 : 0xE0F1F5F9));
+        if (!tool.isOpen()) {
+            return;
+        }
+        if (tool.stops().size() > 1) {
+            trainLine(ribbon, city, rail.route(city.city().roads(), tool.stops()), 0xF0FFFFFF, 0);
+        }
+        tool.stops().forEach(node -> ribbon.cell(Road.nodeX(node), Road.nodeZ(node), 0xE0000000 | GOOD));
+        Rail.Draft draft = tool.draft();
+        if (draft != null) {
+            for (Building building : draft.buildings()) {
+                ribbon.lot(building, 0xA0000000 | (draft.isValid() ? GOOD : BAD));
+            }
+            reached(ribbon, city, draft.node());
+        } else if (tool.hover() >= 0) {
+            ribbon.cell(Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), 0xA0FFFFFF);
+            reached(ribbon, city, tool.hover());
+        }
+    }
+
+    private static void trainLine(Ribbon ribbon, ClientCity city, @Nullable Metro.Route route, int color, double shift) {
+        for (int i = 0; route != null && i + 1 < route.cells().size(); i++) {
+            int from = route.cells().get(i);
+            int to = route.cells().get(i + 1);
+            ribbon.slab(Grid.center(Road.nodeX(from)) + shift, Grid.center(Road.nodeZ(from)) + shift, city.city().roads().level(from) + 1.3, Grid.center(Road.nodeX(to)) + shift, Grid.center(Road.nodeZ(to)) + shift, city.city().roads().level(to) + 1.3, 0.7, color);
+        }
     }
 
     /** Las lineas de tranvia, y las estaciones: los finales, en rojo. */

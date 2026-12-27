@@ -9,6 +9,7 @@ import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Traffic;
+import io.github.kikomola.citycraft.core.Transit;
 import io.github.kikomola.citycraft.network.Payloads;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -108,7 +109,7 @@ public final class BusTool implements LineEditor {
 
     private void change(String name, int color, int buses) {
         if (chosen() != NONE) {
-            PacketDistributor.sendToServer(new Payloads.ChangeLine(false, chosen, name, color, buses));
+            PacketDistributor.sendToServer(new Payloads.ChangeLine(Transit.Mode.BUS, chosen, name, color, buses));
         }
     }
 

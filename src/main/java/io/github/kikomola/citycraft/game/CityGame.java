@@ -17,6 +17,7 @@ import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.Metro;
+import io.github.kikomola.citycraft.core.Rail;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.RoadUpgrade;
@@ -187,20 +188,29 @@ public final class CityGame extends SavedData {
         return change(city.fare(mode, fare));
     }
 
-    boolean changeLine(boolean metro, int index, String name, int color, int vehicles) {
-        return change(metro ? city.changeMetroLine(index, name.strip(), color, vehicles) : city.changeLine(index, name.strip(), color, vehicles));
+    boolean changeLine(Transit.Mode mode, int index, String name, int color, int vehicles) {
+        return change(switch (mode) {
+            case BUS -> city.changeLine(index, name.strip(), color, vehicles);
+            case METRO -> city.changeMetroLine(index, name.strip(), color, vehicles);
+            case TRAIN -> city.changeRailLine(index, name.strip(), color, vehicles);
+            case TRAM -> city;
+        });
     }
 
-    boolean metro(int what, List<Integer> cells) {
+    boolean transitWork(int what, List<Integer> cells) {
         if (cells.isEmpty()) {
             return false;
         }
         return change(switch (what) {
-            case Payloads.DigMetro.TUNNEL -> cells.size() < 2 ? city : city.digMetro(cells.get(0), cells.get(1));
-            case Payloads.DigMetro.STATION -> city.addMetroStation(cells.getFirst());
-            case Payloads.DigMetro.REMOVE -> city.removeMetro(cells.getFirst());
-            case Payloads.DigMetro.LINE -> city.addMetroLine(new Metro.Line(cells));
-            case Payloads.DigMetro.REMOVE_LINE -> city.removeMetroLine(cells.getFirst());
+            case Payloads.TransitWork.TUNNEL -> cells.size() < 2 ? city : city.digMetro(cells.get(0), cells.get(1));
+            case Payloads.TransitWork.STATION -> city.addMetroStation(cells.getFirst());
+            case Payloads.TransitWork.REMOVE -> city.removeMetro(cells.getFirst());
+            case Payloads.TransitWork.LINE -> city.addMetroLine(new Metro.Line(cells));
+            case Payloads.TransitWork.REMOVE_LINE -> city.removeMetroLine(cells.getFirst());
+            case Payloads.TransitWork.RAIL_HALT, Payloads.TransitWork.RAIL_TERMINAL -> cells.size() < 2 ? city
+                    : city.addRailStation(terrain, cells.get(0), new Rail.Station(what == Payloads.TransitWork.RAIL_TERMINAL, cells.get(1) > 0 ? 1 : -1));
+            case Payloads.TransitWork.RAIL_LINE -> city.addRailLine(new Metro.Line(cells));
+            case Payloads.TransitWork.REMOVE_RAIL_LINE -> city.removeRailLine(cells.getFirst());
             default -> city;
         });
     }

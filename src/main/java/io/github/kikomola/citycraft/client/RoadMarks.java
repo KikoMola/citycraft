@@ -75,10 +75,19 @@ final class RoadMarks implements AutoCloseable {
     private void rails(BufferBuilder out, int tile) {
         RoadNetwork network = city.landscape().network();
         Set<Integer> nodes = new HashSet<>();
+        Set<Integer> railway = new HashSet<>();
         for (Road road : network.roads()) {
             if (Trams.hasTrack(road)) {
                 nodes.add(road.start());
                 nodes.add(road.end());
+            } else if (road.type() == RoadType.RAIL) {
+                railway.add(road.start());
+                railway.add(road.end());
+            }
+        }
+        for (int node : railway) {
+            if (TiledMesh.tileAt(Grid.center(Road.nodeX(node)), Grid.center(Road.nodeZ(node))) == tile) {
+                railway(out, network, node);
             }
         }
         for (int node : nodes) {
@@ -90,6 +99,73 @@ final class RoadMarks implements AutoCloseable {
             if (TiledMesh.tileAt(rail.points()[0], rail.points()[1]) == tile) {
                 rail(out, rail);
             }
+        }
+    }
+
+    private static final int SLEEPER = 0xFF4B3524;
+
+    /** Las vias de tren que pasan por una celda: las dos, con sus traviesas, de la mitad de un tramo a la mitad del siguiente. */
+    private void railway(BufferBuilder out, RoadNetwork network, int node) {
+        List<Road> here = network.at(node).stream().filter(road -> road.type() == RoadType.RAIL && !road.isBuried()).toList();
+        double x = Grid.center(Road.nodeX(node));
+        double z = Grid.center(Road.nodeZ(node));
+        for (int i = 0; i < here.size(); i++) {
+            Road from = here.get(i);
+            double fx = from.worldX(0.5);
+            double fz = from.worldZ(0.5);
+            boolean alone = true;
+            for (int j = 0; j < here.size(); j++) {
+                Road to = here.get(j);
+                double tx = to.worldX(0.5);
+                double tz = to.worldZ(0.5);
+                if (i == j || (x - fx) * (tx - x) + (z - fz) * (tz - z) < 0.1) {
+                    continue;
+                }
+                alone = false;
+                if (i < j) {
+                    track(out, from, to, new double[] {fx, fz, x, z, tx, tz});
+                }
+            }
+            if (alone) {
+                track(out, from, from, new double[] {fx, fz, (fx + x) / 2, (fz + z) / 2, x + (x - fx) * 0.9, z + (z - fz) * 0.9});
+            }
+        }
+    }
+
+    /** @param bend de donde a donde va, y el punto que tira de la curva */
+    private void track(BufferBuilder out, Road from, Road to, double[] bend) {
+        int parts = Math.max(4, (int) Math.round(Math.hypot(bend[4] - bend[0], bend[5] - bend[1])));
+        double[][] at = new double[parts + 1][];
+        for (int i = 0; i <= parts; i++) {
+            double t = (double) i / parts;
+            double x = (1 - t) * (1 - t) * bend[0] + 2 * t * (1 - t) * bend[2] + t * t * bend[4];
+            double z = (1 - t) * (1 - t) * bend[1] + 2 * t * (1 - t) * bend[3] + t * t * bend[5];
+            double dx = (1 - t) * (bend[2] - bend[0]) + t * (bend[4] - bend[2]);
+            double dz = (1 - t) * (bend[3] - bend[1]) + t * (bend[5] - bend[3]);
+            double length = Math.hypot(dx, dz);
+            at[i] = new double[] {x, z, dx / length, dz / length};
+        }
+        for (int i = 0; i < parts; i++) {
+            double[] one = at[i];
+            double[] two = at[i + 1];
+            Road road = 2 * i < parts ? from : to;
+            float y = (float) (city.landscape().standY(road, (one[0] + two[0]) / 2, (one[1] + two[1]) / 2) + LIFT);
+            for (int side = -2; side <= 2; side += 4) {
+                strip(out, one, two, side - 1.25, side + 1.25, 0.2, 0.62, y, SLEEPER);
+                for (int rail = -1; rail <= 1; rail += 2) {
+                    strip(out, one, two, side + rail * GAUGE - RAIL, side + rail * GAUGE + RAIL, 0, 1, y + 0.03F, STEEL);
+                }
+            }
+        }
+    }
+
+    /** Un trozo de una franja, entre dos puntos con su direccion. */
+    private static void strip(BufferBuilder out, double[] one, double[] two, double near, double far, double start, double end, float y, int color) {
+        for (double[] corner : new double[][] {{start, near}, {start, far}, {end, far}, {end, near}}) {
+            double t = corner[0];
+            double x = one[0] - one[3] * corner[1] + (two[0] - two[3] * corner[1] - one[0] + one[3] * corner[1]) * t;
+            double z = one[1] + one[2] * corner[1] + (two[1] + two[2] * corner[1] - one[1] - one[2] * corner[1]) * t;
+            out.addVertex((float) x, y, (float) z).setColor(color);
         }
     }
 
@@ -119,9 +195,7 @@ final class RoadMarks implements AutoCloseable {
     }
 
     private void paint(BufferBuilder out, int tile) {
-        if (tile != TiledMesh.OUTER) {
-            rails(out, tile);
-        }
+        rails(out, tile);
         for (Road road : city.landscape().network().roads()) {
             if (road.isBuried()) {
                 continue; // no se ve
@@ -277,6 +351,9 @@ final class RoadMarks implements AutoCloseable {
                 }
                 case DIRT_ROAD, PEDESTRIAN -> {
                     return;
+                }
+                case RAIL -> {
+                    return; // va de celda en celda
                 }
                 case HIGHWAY_ONE_WAY -> {
                     solid(-3.6);

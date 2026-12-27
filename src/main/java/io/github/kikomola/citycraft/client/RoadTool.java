@@ -26,7 +26,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class RoadTool {
     /** Las que se pueden trazar, de menos a mas. */
     public static final List<RoadType> TYPES = List.of(RoadType.DIRT_ROAD, RoadType.PEDESTRIAN, RoadType.ONE_WAY, RoadType.ONE_WAY_DOUBLE, RoadType.STREET, RoadType.AVENUE, RoadType.BOULEVARD,
-            RoadType.HIGHWAY, RoadType.HIGHWAY_ONE_WAY, RoadType.RAMP);
+            RoadType.HIGHWAY, RoadType.HIGHWAY_ONE_WAY, RoadType.RAMP, RoadType.RAIL);
     /** Las rotondas ya hechas. */
     public static final List<RoadType> RINGS = Stream.of(RoadType.values()).filter(type -> type.ring > 0).toList();
     private static final int NONE = -1;

@@ -122,6 +122,16 @@ abstract class Mover {
                 back * back * from.z + 2 * back * done * bend.z + done * done * to.z);
     }
 
+    /** Donde estara unos bloques mas alla, mientras no llegue al tramo siguiente. */
+    final Vec3 ahead(double blocks) {
+        double now = done;
+        done = Math.min(1, now + blocks / length);
+        double left = blocks - (done - now) * length;
+        Vec3 at = position().add(heading().scale(left));
+        done = now;
+        return at;
+    }
+
     final Vec3 heading() {
         Vec3 way = bend.subtract(from).scale(1 - done).add(to.subtract(bend).scale(done));
         return way.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : way.normalize();

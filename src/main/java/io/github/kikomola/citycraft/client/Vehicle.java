@@ -144,6 +144,43 @@ enum Vehicle {
         }
     }
 
+    /** Un vagon de tren, de diez bloques. @param part 0, la cabeza; 1, el de en medio; 2, la cola; @param color el de su linea */
+    static void train(VertexConsumer out, Vec3 at, Vec3 way, double slope, int part, int color) {
+        Box box = part == 2 ? new Box(out, at, way.scale(-1), -slope) : new Box(out, at, way, slope);
+        double front = part == 1 ? 5 : 3.8;
+        for (int bogie = -1; bogie <= 1; bogie += 2) {
+            box.of(bogie * 3.2 - 1, bogie * 3.2 + 1, 1, 0.1, 0.55, 0x2B2E33);
+        }
+        box.of(-5, front, 1.4, 0.55, 1.05, 0x4A4E52);
+        box.of(-5, front, 1.45, 1.05, 1.95, 0xE8ECEF);
+        box.of(-5, front, 1.46, 1.3, 1.6, color);
+        box.of(-5, front, 1.38, 1.95, 3.05, GLASS);
+        box.of(-5, front, 1.45, 3.05, 3.5, 0xE8ECEF);
+        box.of(-4.6, front - 0.6, 1.1, 3.5, 3.75, 0x9AA3AD);
+        box.of(-2, 0.6, 0.7, 3.75, 4, 0x6B7683);
+        // Las puertas y los montantes de las ventanas
+        for (double door : new double[] {-2.9, 1.9}) {
+            box.of(door, door + 1.1, 1.47, 1.1, 3.1, color);
+            box.of(door + 0.15, door + 0.95, 1.48, 1.95, 2.95, GLASS);
+        }
+        for (double post : new double[] {-5, -0.6, front - 0.3}) {
+            box.of(post, post + 0.35, 1.44, 1.95, 3.05, 0xE8ECEF);
+        }
+        // El fuelle
+        box.of(-5.3, -5, 1.1, 0.7, 3.2, 0x2B2E33);
+        if (part == 1) {
+            return;
+        }
+        // El morro, que se va afinando
+        box.of(front, 4.6, 1.36, 0.55, 1.9, color);
+        box.of(front, 4.4, 1.3, 1.9, 2.9, GLASS);
+        box.of(front, 4.1, 1.36, 2.9, 3.4, color);
+        box.of(4.6, 5, 1.2, 0.55, 1.5, color);
+        for (int side = -1; side <= 1; side += 2) {
+            box.plate(5.02, side * 0.8, part == 0 ? LAMP : BRAKE);
+        }
+    }
+
     /** Los faros, con el haz en el suelo, y las luces de atras. @param half medio largo; @param front si van delante los blancos */
     static void lights(VertexConsumer out, Vec3 at, Vec3 way, double slope, double half, float night, boolean front) {
         int strong = (int) (0x58 * night) << 24;

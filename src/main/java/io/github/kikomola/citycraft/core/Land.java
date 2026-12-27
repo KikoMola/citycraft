@@ -17,6 +17,7 @@ public final class Land {
     private static final int LEAST_TAX = 70;
     private static final int MORE_TAX = 80;
     private static final int HIGHWAY_NOISE = 7;
+    private static final int RAIL_NOISE = 3;
     /** Hasta donde se oye un local de ocio y lo que baja el suelo, y lo que lo sube tener cultura cerca. Varios juntos no se suman. */
     private static final int PARTY_REACH = 4;
     private static final int PARTY_NOISE = 9;
@@ -83,6 +84,8 @@ public final class Land {
         for (Road road : city.roads().roads()) {
             if (road.type().isHighway() && !road.isBuried() && road.type().extra != RoadType.Extra.WALLS && Grid.contains(road.x(), road.z())) {
                 stamp(noise, road.x() + 0.5, road.z() + 0.5, 4, HIGHWAY_NOISE);
+            } else if (road.type() == RoadType.RAIL && !road.isBuried() && Grid.contains(road.x(), road.z())) {
+                raise(noise, road.x() + 0.5, road.z() + 0.5, 3, RAIL_NOISE);
             }
         }
         double[] walks = new double[land.value.length];
@@ -106,6 +109,7 @@ public final class Land {
         }
         city.stations().keySet().forEach(node -> raise(stops, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 10, 13));
         city.metro().stations().forEach(node -> raise(stops, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 11, 15));
+        city.rail().stations().forEach((node, station) -> raise(stops, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 11, station.big() ? 14 : 11));
         for (int i = 0; i < land.value.length; i++) {
             land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
             land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + culture[i] + walks[i] - party[i] + city.districts().in(Road.node(i % Grid.SIZE, i / Grid.SIZE)).value()

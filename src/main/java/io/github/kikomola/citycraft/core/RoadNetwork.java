@@ -64,6 +64,13 @@ public final class RoadNetwork {
         return keep(new RoadNetwork(all, heights, Map.of()));
     }
 
+    /** Pone unas celdas a la misma altura. */
+    RoadNetwork level(Collection<Integer> nodes, int level) {
+        Map<Integer, Integer> heights = new HashMap<>(levels);
+        nodes.forEach(node -> heights.put(node, level));
+        return heights.equals(levels) ? this : new RoadNetwork(roads, heights, crossings);
+    }
+
     public RoadNetwork without(Collection<Integer> keys) {
         Map<Integer, Road> all = new HashMap<>(roads);
         keys.forEach(all::remove);
@@ -343,7 +350,7 @@ public final class RoadNetwork {
     /** Los tramos que no son iguales en las dos redes, con lo que habia y con lo que hay. */
     public Set<Road> changed(RoadNetwork next) {
         Set<Road> changed = new HashSet<>();
-        roads.values().stream().filter(road -> !road.equals(next.road(road.key()))).forEach(changed::add);
+        roads.values().stream().filter(road -> !road.equals(next.road(road.key())) || !levels.get(road.start()).equals(next.levels.get(road.start())) || !levels.get(road.end()).equals(next.levels.get(road.end()))).forEach(changed::add);
         next.roads.values().stream().filter(road -> !road.equals(road(road.key()))).forEach(changed::add);
         return changed;
     }

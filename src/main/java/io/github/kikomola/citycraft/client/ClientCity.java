@@ -20,6 +20,7 @@ import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.Milestone;
 import io.github.kikomola.citycraft.core.Metro;
+import io.github.kikomola.citycraft.core.Rail;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Span;
@@ -63,6 +64,7 @@ public final class ClientCity {
     private final TramTool tramTool;
     private final TransitTool transitTool;
     private final MetroTool metroTool;
+    private final TrainTool trainTool;
     private final SunLight sun;
     private final Soundscape sounds;
     private City city;
@@ -134,6 +136,7 @@ public final class ClientCity {
         tramTool = new TramTool(this);
         transitTool = new TransitTool(this);
         metroTool = new MetroTool(this);
+        trainTool = new TrainTool(this);
         sun = new SunLight(this);
         sounds = new Soundscape(this);
         count();
@@ -175,12 +178,17 @@ public final class ClientCity {
             current.city = current.city.with(change.industry());
             current.count();
         } else if (message instanceof Payloads.TransitChange change && current != null) {
-            boolean dearer = !change.transit().fares().equals(current.city.transit().fares()) || !change.transit().metro().equals(current.city.metro());
+            boolean dearer = !change.transit().fares().equals(current.city.transit().fares()) || !change.transit().metro().equals(current.city.metro()) || !change.transit().rail().equals(current.city.rail());
             Metro before = current.city.metro();
+            Rail trains = current.city.rail();
             current.city = current.city.with(change.transit());
             current.count();
             if (dearer) {
                 current.people.hurry();
+            }
+            Rail running = change.transit().rail();
+            if (running.lines().size() != trains.lines().size()) {
+                current.sound(running.lines().size() < trains.lines().size());
             }
             Metro now = change.transit().metro();
             if (!now.equals(before)) {
@@ -429,6 +437,10 @@ public final class ClientCity {
 
     public TramTool tramTool() {
         return tramTool;
+    }
+
+    public TrainTool trainTool() {
+        return trainTool;
     }
 
     public MetroTool metroTool() {
