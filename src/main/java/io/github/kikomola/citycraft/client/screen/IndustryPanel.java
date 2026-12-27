@@ -358,6 +358,7 @@ final class IndustryPanel {
         }
         if (flow.bought() > 0) {
             lines.add(text("bought.tip", amount(flow.bought())));
+            lines.add(text("importing.tip", trade.importing() - 100));
         }
         if (flow.sent() > 0) {
             lines.add(text("sent.tip", amount(flow.sent())));

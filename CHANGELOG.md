@@ -11,6 +11,10 @@
 - Si una vía llega al borde del mapa, sigue fuera y vienen trenes a la central. Parte de los que trabajan en otra ciudad
   deja la autopista.
 - Los trenes se ven: paran en cada estación, se esperan unos a otros y cambian de vía al dar la vuelta.
+- Terminal de mercancías, desde los 500 vecinos. Junto a una vía que salga del mapa y con una calle delante, descarga hasta
+  240 camiones al día, que dejan la autopista, y lo que llega por ella cuesta un 15 % más en lugar de un 25 %. Cada camión
+  va a la más cercana en la que quepa.
+- Lo que las tiendas de mercancías traen de fuera también viaja en camión.
 - En los cruces, quien gira deja pasar a quien sigue recto, y los coches ya no se atraviesan.
 - El metro cuesta menos al día: 120 cada tren y 25 cada estación.
 

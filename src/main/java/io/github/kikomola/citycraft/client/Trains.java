@@ -135,8 +135,8 @@ final class Trains {
         }
     }
 
-    /** Lo que hace una linea sin parar: la ida y la vuelta. */
-    private record Service(Metro.Route route, int count, int color, List<Run> runs) {
+    /** Lo que hace una linea sin parar: la ida y la vuelta. @param freight si lleva mercancias */
+    private record Service(Metro.Route route, int count, int color, boolean freight, List<Run> runs) {
     }
 
     private static final class Train {
@@ -278,11 +278,14 @@ final class Trains {
         for (int i = 0; i < rail.lines().size(); i++) {
             Metro.Route route = rail.route(city.roads(), rail.lines().get(i).stops());
             if (route != null) {
-                now.add(service(city.roads(), route, rail.lines().get(i).trains(), TrainTool.color(rail, i)));
+                now.add(service(city.roads(), route, rail.lines().get(i).trains(), TrainTool.color(rail, i), false));
             }
         }
         for (Rail.Regional regional : rail.regionals(city.roads())) {
-            now.add(service(city.roads(), regional.route(), REGIONALS, REGIONAL));
+            now.add(service(city.roads(), regional.route(), REGIONALS, REGIONAL, false));
+        }
+        for (Rail.Regional cargo : rail.freights(city.roads())) {
+            now.add(service(city.roads(), cargo.route(), 1, cargo.station(), true));
         }
         services = now;
         trains.removeIf(train -> !services.contains(train.service));
@@ -311,9 +314,9 @@ final class Trains {
     }
 
     /** El mismo de antes si no ha cambiado nada. */
-    private Service service(RoadNetwork network, Metro.Route route, int count, int color) {
+    private Service service(RoadNetwork network, Metro.Route route, int count, int color, boolean freight) {
         for (Service old : services) {
-            if (old.route.equals(route) && old.count == count && old.color == color) {
+            if (old.route.equals(route) && old.count == count && old.color == color && old.freight == freight) {
                 return old;
             }
         }
@@ -321,7 +324,7 @@ final class Trains {
         List<Integer> back = new ArrayList<>(route.cells());
         Collections.reverse(back);
         runs.addAll(runs(network, back, route.stops().stream().map(stop -> back.size() - 1 - stop).toList()));
-        return new Service(route, count, color, runs);
+        return new Service(route, count, color, freight, runs);
     }
 
     /** Parte un recorrido donde el tren da la vuelta. */
@@ -369,7 +372,13 @@ final class Trains {
         for (Train train : trains) {
             for (int car = 0; car < 3; car++) {
                 Vec3 way = train.fronts[car].subtract(train.backs[car]);
-                Vehicle.train(out, train.backs[car].lerp(train.fronts[car], 0.5).subtract(eye), way.multiply(1, 0, 1).normalize(), way.y / CAR, car, train.service.color);
+                Vec3 at = train.backs[car].lerp(train.fronts[car], 0.5).subtract(eye);
+                if (train.service.freight) {
+                    // De vuelta lleva otra carga.
+                    Vehicle.freight(out, at, way.multiply(1, 0, 1).normalize(), way.y / CAR, car, train.service.color + train.run);
+                } else {
+                    Vehicle.train(out, at, way.multiply(1, 0, 1).normalize(), way.y / CAR, car, train.service.color);
+                }
             }
         }
     }

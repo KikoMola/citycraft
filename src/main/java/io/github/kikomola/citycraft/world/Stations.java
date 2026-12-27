@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /** Las estaciones de tren. La via pasa por el fondo del solar, y la fachada mira al otro lado. */
-final class Stations extends Plan {
+final class Stations extends Yard {
     private Stations(Canvas canvas, Building building) {
         super(canvas, building);
     }
@@ -15,6 +15,8 @@ final class Stations extends Plan {
         Stations stations = new Stations(canvas, building);
         if (building.kind() == BuildingKind.RAIL_TERMINAL) {
             stations.terminal();
+        } else if (building.kind() == BuildingKind.RAIL_CARGO) {
+            stations.cargo();
         } else {
             stations.halt();
         }
@@ -31,7 +33,7 @@ final class Stations extends Plan {
         }
     }
 
-    private void lamp(int u, int v) {
+    private void beacon(int u, int v) {
         box(u, 1, v, u, 4, v, Blocks.GRAY_CONCRETE);
         set(u, 5, v, Blocks.SEA_LANTERN);
     }
@@ -74,7 +76,7 @@ final class Stations extends Plan {
         bench(18, 3);
         bench(23, 3);
         for (int u : new int[] {5, 34}) {
-            lamp(u, 2);
+            beacon(u, 2);
         }
         for (int u : new int[] {2, 32}) {
             box(u, 1, 2, u, 3, 2, Blocks.GRAY_CONCRETE);
@@ -82,6 +84,74 @@ final class Stations extends Plan {
             board(u, 3, 2);
         }
         box(30, 1, 3, 30, 2, 3, Blocks.RED_CONCRETE); // la maquina de los billetes
+    }
+
+    /** Un contenedor a lo largo de la via. Mide 6 por 2 y 2 de alto. */
+    private void container(int u, int y, int v, int tone) {
+        Block paint = TONES[Math.floorMod(tone * 5 + look, TONES.length)];
+        box(u, y, v, u + 5, y + 1, v + 1, paint);
+        box(u, y, v, u, y + 1, v + 1, Blocks.LIGHT_GRAY_CONCRETE);
+    }
+
+    /** Mide 40 por 32: la nave con sus muelles hacia la calle, la campa de contenedores y una via muerta bajo la grua. */
+    private void cargo() {
+        ground(Blocks.LIGHT_GRAY_CONCRETE);
+        box(0, -1, 0, width - 1, -1, 6, Blocks.GRAY_CONCRETE);
+        box(24, -1, 7, 27, -1, 17, Blocks.GRAY_CONCRETE);
+        box(0, -1, 16, width - 1, -1, 17, Blocks.GRAY_CONCRETE);
+        // La nave
+        Block tone = TONES[look % TONES.length];
+        hall(2, 7, 22, 14, 7, Blocks.WHITE_CONCRETE, tone, Blocks.LIGHT_GRAY_CONCRETE);
+        docks(4, 4, 7, tone);
+        for (int u = 5; u < 20; u += 5) {
+            box(u, 8, 9, u + 1, 8, 12, Blocks.IRON_BLOCK);
+        }
+        truck(4, 1, TONES[(look + 2) % TONES.length]);
+        truck(12, 1, TONES[(look + 4) % TONES.length]);
+        // La oficina y el aparcamiento
+        office(30, 9, 37, 14, 5, Blocks.BRICKS, Blocks.GRAY_CONCRETE);
+        for (int u = 30; u < 38; u += 3) {
+            car(u, 3, TONES[(look + u) % TONES.length]);
+        }
+        // Los contenedores, apilados hasta tres
+        for (int row = 0; row < 2; row++) {
+            for (int i = 0; i < 5; i++) {
+                int high = 1 + Math.floorMod(i * 7 + row * 5 + look, 3);
+                for (int y = 0; y < high; y++) {
+                    container(3 + i * 7, y * 2, 19 + row * 3, i * 3 + row + y * 2);
+                }
+            }
+        }
+        // La via muerta, con vagones cargados
+        box(0, -1, 25, width - 1, -1, 28, Blocks.COBBLESTONE);
+        for (int u = 0; u < width; u += 2) {
+            box(u, -1, 25, u, -1, 28, Blocks.SPRUCE_PLANKS);
+        }
+        for (int i = 0; i < 3; i++) {
+            int u = 2 + i * 12;
+            box(u, 0, 26, u + 10, 0, 27, Blocks.BLACK_CONCRETE);
+            if (i != look % 3) {
+                container(u, 1, 26, i * 2 + 1);
+            }
+            container(u + 5, 1, 26, i * 3 + 2);
+        }
+        // La grua, a caballo de todo
+        int crane = 9 + look * 3;
+        for (int u : new int[] {crane, crane + 8}) {
+            box(u, 0, 18, u, 10, 18, Blocks.YELLOW_CONCRETE);
+            box(u, 0, 29, u, 10, 29, Blocks.YELLOW_CONCRETE);
+            box(u, 11, 17, u, 11, 31, Blocks.YELLOW_CONCRETE);
+        }
+        box(crane, 11, 18, crane + 8, 11, 18, Blocks.YELLOW_CONCRETE);
+        box(crane, 11, 29, crane + 8, 11, 29, Blocks.YELLOW_CONCRETE);
+        box(crane, 12, 23, crane + 8, 12, 24, Blocks.GRAY_CONCRETE);
+        box(crane + 3, 9, 23, crane + 5, 10, 24, Blocks.GRAY_CONCRETE);
+        // El borde junto a la via de los trenes
+        box(0, -1, 30, width - 1, -1, 31, Blocks.SMOOTH_STONE);
+        box(0, -1, 30, width - 1, -1, 30, Blocks.YELLOW_TERRACOTTA);
+        for (int u : new int[] {1, 28, 38}) {
+            beacon(u, u == 28 ? 8 : 16);
+        }
     }
 
     /** Mide 40 por 24: la plaza, el vestibulo con su reloj y el anden bajo una cubierta de cristal. */

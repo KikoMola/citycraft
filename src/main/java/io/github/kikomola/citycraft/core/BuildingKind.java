@@ -126,7 +126,9 @@ public enum BuildingKind {
     /** El anden de un apeadero, y el de enfrente de una central. Se colocan con la estacion, a los dos lados de la via. */
     RAIL_HALT(5, 1, 1_500, Milestone.CITY),
     /** El edificio de una central, con su anden. */
-    RAIL_TERMINAL(5, 3, 9_000, Milestone.CITY);
+    RAIL_TERMINAL(5, 3, 9_000, Milestone.CITY),
+    /** Donde descargan los trenes de mercancias. */
+    RAIL_CARGO(5, 4, 16_000, Milestone.CITY);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -241,7 +243,7 @@ public enum BuildingKind {
 
     /** Si es parte de una estacion de tren. */
     public boolean isRail() {
-        return this == RAIL_HALT || this == RAIL_TERMINAL;
+        return this == RAIL_HALT || this == RAIL_TERMINAL || this == RAIL_CARGO;
     }
 
     /** Si guarda o vende mercancias. */

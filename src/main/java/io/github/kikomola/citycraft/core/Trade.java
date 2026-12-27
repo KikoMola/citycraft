@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.core;
 
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -12,8 +13,7 @@ import java.util.Map;
  * centesimas de unidad, y el dinero, en esmeraldas.
  */
 public final class Trade {
-    /** Lo que se paga de mas por importar, y lo que se gana de mas vendiendo en una tienda de la ciudad, en tanto por ciento del precio. */
-    public static final int IMPORT = 125;
+    /** Lo que se gana de mas vendiendo en una tienda de la ciudad, en tanto por ciento del precio. */
     public static final int RETAIL = 150;
 
     /**
@@ -37,9 +37,13 @@ public final class Trade {
     private final Map<Good, Integer> room = new EnumMap<>(Good.class);
     private final Map<Branch, Integer> digging = new EnumMap<>(Branch.class);
     private final Map<Branch, Integer> plants = new EnumMap<>(Branch.class);
+    /** Los vecinos a los que pueden vender cada cosa todas las tiendas juntas. */
+    private final Map<Good, Integer> shelves = new EnumMap<>(Good.class);
     private long earned;
     private long spent;
     private long upkeep;
+    private final Map<Freight.Way, Long> moved = new EnumMap<>(Freight.Way.class);
+    private int importing = Freight.Way.ROAD.price;
 
     private Trade() {
     }
@@ -58,7 +62,6 @@ public final class Trade {
         Trade trade = new Trade();
         long taken = Math.min(jobs, Demand.workers(city.population()));
         Map<Good, Integer> special = new EnumMap<>(Good.class);
-        Map<Good, Integer> shelves = new EnumMap<>(Good.class);
         int generic = 0;
         for (Building building : city.utilities().buildings()) {
             BuildingKind kind = building.kind();
@@ -74,13 +77,14 @@ public final class Trade {
             } else if (kind.holds > 0) {
                 generic += 100 * kind.holds;
             }
-            kind.sells.forEach(good -> shelves.merge(good, kind.serves, Integer::sum));
+            kind.sells.forEach(good -> trade.shelves.merge(good, kind.serves, Integer::sum));
         }
-        trade.settle(city, special, generic, shelves);
+        trade.settle(city, special, generic);
+        trade.ship(Freight.gates(city));
         return trade;
     }
 
-    private void settle(City city, Map<Good, Integer> special, int generic, Map<Good, Integer> shelves) {
+    private void settle(City city, Map<Good, Integer> special, int generic) {
         Industry industry = city.industry();
         Map<Good, Integer> made = new EnumMap<>(Good.class);
         Map<Good, Integer> used = new EnumMap<>(Good.class);
@@ -127,10 +131,28 @@ public final class Trade {
             int sent = away + over + Math.max(0, -kept - draw) - Math.max(0, kept);
             flows.put(good, new Flow(here, need, buyers, bought, sent, kept, wanted));
             earned += (long) sent * good.price * market / 100 + (long) buyers * good.price * RETAIL / 100;
-            spent += (long) bought * good.price * market / 100 * IMPORT / 100;
+            spent += (long) bought * good.price * market / 100;
         }
         earned /= 10_000;
-        spent /= 10_000;
+    }
+
+    /** Reparte lo de fuera entre los caminos que hay: primero se importa por el mas barato, y donde aun quepa, se exporta. */
+    private void ship(List<Freight.Gate> gates) {
+        long bought = flows.values().stream().mapToLong(Flow::bought).sum();
+        long sent = flows.values().stream().mapToLong(Flow::sent).sum();
+        long left = bought;
+        long paid = 0;
+        for (Freight.Way way : Freight.Way.values()) {
+            long room = way == Freight.Way.ROAD ? Long.MAX_VALUE : gates.stream().filter(gate -> gate.way() == way).mapToLong(gate -> (long) gate.trucks() * Freight.LOAD).sum();
+            long in = Math.min(left, room);
+            long out = Math.min(sent, room - in);
+            left -= in;
+            sent -= out;
+            paid += in * way.price;
+            moved.put(way, in + out);
+        }
+        importing = bought == 0 ? Freight.Way.ROAD.price : (int) Math.round((double) paid / bought);
+        spent = (long) (bought == 0 ? 0 : (double) spent * paid / bought / 1_000_000);
     }
 
     public Flow of(Good good) {
@@ -161,6 +183,16 @@ public final class Trade {
         return spent;
     }
 
+    /** Lo que cuesta hoy lo que se importa, contando por donde viene, en tanto por ciento de su precio. */
+    public int importing() {
+        return importing;
+    }
+
+    /** Lo que entra y sale de la ciudad por un camino, en centesimas. */
+    public long moved(Freight.Way way) {
+        return moved.getOrDefault(way, 0L);
+    }
+
     /** Lo que cuestan los almacenes y las tiendas. */
     public long upkeep() {
         return upkeep;
@@ -168,6 +200,16 @@ public final class Trade {
 
     public long balance() {
         return earned - spent - upkeep;
+    }
+
+    /** Lo que se trae de fuera para una tienda, en centesimas. */
+    long delivered(Building shop) {
+        long all = 0;
+        for (Good good : shop.kind().sells) {
+            Flow flow = of(good);
+            all += flow.bought == 0 ? 0 : (long) flow.sold * flow.bought / (flow.used + flow.sold) * shop.kind().serves / Math.max(1, shelves.getOrDefault(good, 0));
+        }
+        return all;
     }
 
     /** De lo que mueve una rama, lo que entra o sale de la ciudad, en tanto por ciento. */

@@ -31,7 +31,7 @@ class RailTest {
     /** Una via recta con dos estaciones. */
     private static City line() {
         City city = empty().build(PLAINS, rail(0, 0, 36, 0, false));
-        return city.addRailStation(PLAINS, at(3, 0), new Rail.Station(true, 1)).addRailStation(PLAINS, at(32, 0), new Rail.Station(false, -1));
+        return city.addRailStation(PLAINS, at(3, 0), new Rail.Station(Rail.Kind.TERMINAL, 1)).addRailStation(PLAINS, at(32, 0), new Rail.Station(Rail.Kind.HALT, -1));
     }
 
     @Test
@@ -53,14 +53,14 @@ class RailTest {
     @Test
     void stationsTakeRoomOnBothSides() {
         City track = empty().build(PLAINS, rail(0, 0, 36, 0, false));
-        assertSame(track, track.addRailStation(PLAINS, at(0, 0), new Rail.Station(false, 1)), "no cabe el anden");
-        assertSame(track, track.addRailStation(PLAINS, at(3, 4), new Rail.Station(false, 1)), "no hay via");
-        City city = track.addRailStation(PLAINS, at(3, 0), new Rail.Station(true, 1));
+        assertSame(track, track.addRailStation(PLAINS, at(0, 0), new Rail.Station(Rail.Kind.HALT, 1)), "no cabe el anden");
+        assertSame(track, track.addRailStation(PLAINS, at(3, 4), new Rail.Station(Rail.Kind.HALT, 1)), "no hay via");
+        City city = track.addRailStation(PLAINS, at(3, 0), new Rail.Station(Rail.Kind.TERMINAL, 1));
         assertEquals(2, city.utilities().buildings().size());
         assertEquals(BuildingKind.RAIL_TERMINAL, city.utilities().at(at(3, 2)).kind());
         assertEquals(BuildingKind.RAIL_HALT, city.utilities().at(at(3, -1)).kind());
         assertEquals(track.money() - BuildingKind.RAIL_TERMINAL.cost - BuildingKind.RAIL_HALT.cost, city.money());
-        assertSame(city, city.addRailStation(PLAINS, at(5, 0), new Rail.Station(false, 1)), "se pisan");
+        assertSame(city, city.addRailStation(PLAINS, at(5, 0), new Rail.Station(Rail.Kind.HALT, 1)), "se pisan");
         // Se quita entera desde cualquiera de sus dos edificios, y tambien al quitar la via.
         for (City less : List.of(city.clear(at(3, -1)), city.clear(at(4, 3)), city.demolish(Road.between(at(3, 0), at(4, 0), RoadType.RAIL).key()))) {
             assertTrue(less.rail().stations().isEmpty());
@@ -88,11 +88,11 @@ class RailTest {
     @Test
     void trainsDoNotTakeSharpTurns() {
         City square = empty().build(PLAINS, rail(0, 0, 16, 0, false)).build(PLAINS, rail(16, 0, 16, 16, false))
-                .addRailStation(PLAINS, at(3, 0), new Rail.Station(false, 1)).addRailStation(PLAINS, at(16, 12), new Rail.Station(false, 1));
+                .addRailStation(PLAINS, at(3, 0), new Rail.Station(Rail.Kind.HALT, 1)).addRailStation(PLAINS, at(16, 12), new Rail.Station(Rail.Kind.HALT, 1));
         assertEquals(2, square.rail().stations().size());
         assertNull(square.rail().route(square.roads(), List.of(at(3, 0), at(16, 12))));
         City round = empty().build(PLAINS, rail(0, 0, 10, 0, false)).build(PLAINS, rail(10, 0, 16, 6, false)).build(PLAINS, rail(16, 6, 16, 20, false))
-                .addRailStation(PLAINS, at(3, 0), new Rail.Station(false, 1)).addRailStation(PLAINS, at(16, 12), new Rail.Station(false, 1));
+                .addRailStation(PLAINS, at(3, 0), new Rail.Station(Rail.Kind.HALT, 1)).addRailStation(PLAINS, at(16, 12), new Rail.Station(Rail.Kind.HALT, 1));
         assertNotNull(round.rail().route(round.roads(), List.of(at(3, 0), at(16, 12))));
         // En angulo, una via dobla en diagonal.
         assertTrue(new RoadOrder(RoadType.RAIL, 0, 0, 10, 4, true).path().contains(Road.node(6, 0)));

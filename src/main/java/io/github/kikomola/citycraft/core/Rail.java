@@ -6,8 +6,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
@@ -25,8 +27,8 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
     public static final int MOST_LINES = 8;
     /** Lo que cuesta al dia cada tren y cada estacion. */
     public static final int TRAIN_UPKEEP = 130;
-    private static final int HALT_UPKEEP = 15;
-    private static final int TERMINAL_UPKEEP = 60;
+    /** Camiones al dia que descarga cada terminal de mercancias. */
+    public static final int CARGO = 240;
     /** Viajeros al dia que lleva cada tren. */
     static final int ROOM = 360;
     /** Lo deprisa que va, comparado con un coche por una calle. */
@@ -38,13 +40,34 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
     /** Lo que penaliza dar la vuelta en una estacion, en celdas. */
     private static final int REVERSE = 24;
 
+    public enum Kind {
+        /** Para las lineas de la ciudad. */
+        HALT(BuildingKind.RAIL_HALT, true, 15),
+        /** A la que llegan tambien los trenes de fuera. */
+        TERMINAL(BuildingKind.RAIL_TERMINAL, true, 60),
+        /** Donde los trenes de fuera traen y llevan mercancias. No para ningun otro. */
+        CARGO(BuildingKind.RAIL_CARGO, false, 90);
+
+        public final BuildingKind building;
+        /** Si tiene viajeros, y por eso un anden al otro lado. */
+        public final boolean people;
+        public final int upkeep;
+        public final int cost;
+
+        Kind(BuildingKind building, boolean people, int upkeep) {
+            this.building = building;
+            this.people = people;
+            this.upkeep = upkeep;
+            cost = building.cost + (people ? BuildingKind.RAIL_HALT.cost : 0);
+        }
+    }
+
     /**
      * Una estacion.
      *
-     * @param big  si es una central, a la que llegan los trenes de fuera, o un apeadero
      * @param side a que lado de la via esta el edificio: 1, al sur o al este; -1, al norte o al oeste
      */
-    public record Station(boolean big, int side) {
+    public record Station(Kind kind, int side) {
     }
 
     /** Por que no se puede poner una estacion, si no es por el sitio que ocupa. */
@@ -79,7 +102,7 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
     }
 
     public long upkeep() {
-        return lines.stream().mapToLong(line -> (long) line.trains() * TRAIN_UPKEEP).sum() + stations.values().stream().mapToLong(station -> station.big ? TERMINAL_UPKEEP : HALT_UPKEEP).sum();
+        return lines.stream().mapToLong(line -> (long) line.trains() * TRAIN_UPKEEP).sum() + stations.values().stream().mapToLong(station -> station.kind.upkeep).sum();
     }
 
     // --- Estaciones ---
@@ -126,10 +149,10 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
         return network.level(cells, network.level(node));
     }
 
-    /** Lo que ocupa una estacion: el edificio a un lado y un anden al otro. */
+    /** Lo que ocupa una estacion: el edificio a un lado y, si es de viajeros, un anden al otro. */
     static List<Building> buildings(int node, int direction, int level, Station station) {
-        return List.of(building(station.big ? BuildingKind.RAIL_TERMINAL : BuildingKind.RAIL_HALT, node, direction, level, station.side),
-                building(BuildingKind.RAIL_HALT, node, direction, level, -station.side));
+        Building main = building(station.kind.building, node, direction, level, station.side);
+        return station.kind.people ? List.of(main, building(BuildingKind.RAIL_HALT, node, direction, level, -station.side)) : List.of(main);
     }
 
     private static Building building(BuildingKind kind, int node, int direction, int level, int side) {
@@ -140,7 +163,7 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
     }
 
     public static Draft draft(Terrain terrain, City city, int node, Station station) {
-        long cost = (station.big ? BuildingKind.RAIL_TERMINAL.cost : BuildingKind.RAIL_HALT.cost) + BuildingKind.RAIL_HALT.cost;
+        long cost = station.kind.cost;
         int direction = straight(city.roads(), node);
         if (direction < 0) {
             return new Draft(node, station, List.of(), cost, Problem.TRACK, null);
@@ -164,6 +187,13 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
             int direction = track(network, entry.getKey());
             return direction >= 0 && buildings(entry.getKey(), direction, 0, entry.getValue()).stream().anyMatch(one -> one.key() == building.key());
         }).mapToInt(Map.Entry::getKey).findFirst().orElse(-1);
+    }
+
+    /** El edificio de una estacion, o {@code null} si no esta. */
+    @Nullable
+    Building buildingOf(City city, int node) {
+        int direction = track(city.roads(), node);
+        return direction < 0 ? null : city.utilities().building(buildings(node, direction, 0, stations.get(node)).getFirst().key());
     }
 
     /** Lo que ocupan de pie las estaciones, para quitarlo con ellas. */
@@ -284,9 +314,9 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
     }
 
     /**
-     * Los trenes que vienen de fuera por una salida, paran en una central y se vuelven.
+     * Los trenes que vienen de fuera por una salida, paran en una estacion y se vuelven.
      *
-     * @param route desde el final de la via, fuera del mapa, hasta la central
+     * @param route desde el final de la via, fuera del mapa, hasta la estacion
      */
     public record Regional(int exit, int station, Metro.Route route) {
     }
@@ -295,27 +325,45 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
     public List<Regional> regionals(RoadNetwork network) {
         List<Regional> all = new ArrayList<>();
         for (int exit : exits(network)) {
-            Road outer = network.at(exit).stream().filter(road -> !isInside(road)).findFirst().orElseThrow();
-            Regional best = null;
-            double least = Double.MAX_VALUE;
-            for (Map.Entry<Integer, Station> entry : stations.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
-                Step inside = entry.getValue().big ? path(network, exit, entry.getKey(), (Lanes.arm(outer, exit) + 4) % 8, false) : null;
-                if (inside != null) {
-                    List<Integer> cells = new ArrayList<>(beyond(network, exit, outer));
-                    cells.addAll(inside.nodes.subList(1, inside.nodes.size()));
-                    Metro.Route route = new Metro.Route(cells, List.of(0, cells.size() - 1));
-                    double length = route.length(0, cells.size() - 1);
-                    if (length < least) {
-                        least = length;
-                        best = new Regional(exit, entry.getKey(), route);
-                    }
-                }
-            }
-            if (best != null) {
-                all.add(best);
-            }
+            all.add(nearest(of(Kind.TERMINAL).stream().map(station -> arrival(network, exit, station))));
         }
+        all.removeIf(Objects::isNull);
         return all;
+    }
+
+    /** Los de mercancias: uno por cada terminal unida con el exterior, por la salida que tiene mas cerca. */
+    public List<Regional> freights(RoadNetwork network) {
+        List<Regional> all = new ArrayList<>();
+        List<Integer> terminals = of(Kind.CARGO);
+        List<Integer> exits = terminals.isEmpty() ? List.of() : exits(network);
+        for (int station : terminals) {
+            all.add(nearest(exits.stream().map(exit -> arrival(network, exit, station))));
+        }
+        all.removeIf(Objects::isNull);
+        return all;
+    }
+
+    /** Donde estan las estaciones de una clase. */
+    private List<Integer> of(Kind kind) {
+        return stations.entrySet().stream().filter(entry -> entry.getValue().kind == kind).map(Map.Entry::getKey).sorted().toList();
+    }
+
+    @Nullable
+    private static Regional nearest(Stream<Regional> ways) {
+        return ways.filter(Objects::nonNull).min(Comparator.comparingDouble(way -> way.route.length(0, way.route.cells().size() - 1))).orElse(null);
+    }
+
+    /** Como se llega de fuera a una estacion por una salida, o {@code null} si no se puede. */
+    @Nullable
+    private static Regional arrival(RoadNetwork network, int exit, int station) {
+        Road outer = network.at(exit).stream().filter(road -> !isInside(road)).findFirst().orElseThrow();
+        Step inside = path(network, exit, station, (Lanes.arm(outer, exit) + 4) % 8, false);
+        if (inside == null) {
+            return null;
+        }
+        List<Integer> cells = new ArrayList<>(beyond(network, exit, outer));
+        cells.addAll(inside.nodes.subList(1, inside.nodes.size()));
+        return new Regional(exit, station, new Metro.Route(cells, List.of(0, cells.size() - 1)));
     }
 
     /** Las celdas desde el final de la via de fuera hasta la salida. */
@@ -427,8 +475,14 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
         return best;
     }
 
+    /** Si en una celda hay una estacion en la que puede parar una linea. */
+    public boolean takesPeople(int node) {
+        Station station = stations.get(node);
+        return station != null && station.kind.people;
+    }
+
     boolean isValid(RoadNetwork network, Metro.Line line) {
-        return line.isFine() && line.stops().size() >= 2 && line.stops().size() <= Metro.MOST_STOPS && stations.keySet().containsAll(line.stops())
+        return line.isFine() && line.stops().size() >= 2 && line.stops().size() <= Metro.MOST_STOPS && line.stops().stream().allMatch(this::takesPeople)
                 && new HashSet<>(line.stops()).size() == line.stops().size() && route(network, line.stops()) != null;
     }
 }

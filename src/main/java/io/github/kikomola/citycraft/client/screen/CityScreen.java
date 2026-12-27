@@ -60,6 +60,7 @@ import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.Milestone;
 import io.github.kikomola.citycraft.core.PipeDraft;
 import io.github.kikomola.citycraft.core.PowerStatus;
+import io.github.kikomola.citycraft.core.Freight;
 import io.github.kikomola.citycraft.core.Rail;
 import io.github.kikomola.citycraft.core.Resource;
 import io.github.kikomola.citycraft.core.Road;
@@ -464,6 +465,7 @@ public class CityScreen extends Screen {
                 case TRACK -> Ui.TRACK;
                 case HALT -> Ui.TRAM_STOP;
                 case TERMINAL -> Ui.TERMINAL;
+                case CARGO -> Ui.CARGO;
                 case LINE -> Ui.METRO_LINE;
             };
             UiButton button = UiButton.icon(x + mode.ordinal() * (POWER + 3), utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
@@ -479,7 +481,7 @@ public class CityScreen extends Screen {
         }
         for (int i = 0; i < Rail.MOST_LINES; i++) {
             int line = i;
-            UiButton button = UiButton.icon(x + 4 * (POWER + 3) + 6 + i * (LINE + 2), utilityPanelY() + 28, LINE, ROAD_HEIGHT, Component.translatable("citycraft.rail.name", line + 1), (g, fx, fy, w, h, color) -> {
+            UiButton button = UiButton.icon(x + TrainTool.Mode.values().length * (POWER + 3) + 6 + i * (LINE + 2), utilityPanelY() + 28, LINE, ROAD_HEIGHT, Component.translatable("citycraft.rail.name", line + 1), (g, fx, fy, w, h, color) -> {
                 g.fill(fx + 3, fy + h - 6, fx + w - 3, fy + h - 4, 0xFF000000 | TrainTool.color(ClientCity.current().city().rail(), line));
                 String number = String.valueOf(line + 1);
                 g.drawString(font, number, fx + (w - font.width(number) + 1) / 2, fy + 5, color, false);
@@ -1503,6 +1505,14 @@ public class CityScreen extends Screen {
             String cost = Ui.number(tool.mode().cost);
             money(g, cost, right - font.width(cost), y + 6, Ui.MONEY);
         }
+        if (tool.mode() == TrainTool.Mode.CARGO) {
+            // Lo que descargan ya las que hay, y a cuanto sale importar con ellas.
+            Map<Integer, Integer> cargo = city.traffic().cargo();
+            g.drawString(font, Component.translatable("citycraft.rail.trucks", Ui.number(cargo.values().stream().mapToInt(Integer::intValue).sum()), Ui.number((long) cargo.size() * Rail.CARGO)), x + 8, y + 56, Ui.TEXT, false);
+            Component importing = Component.translatable("citycraft.rail.importing", city.trade().importing() - 100);
+            g.drawString(font, importing, right - font.width(importing), y + 56, city.trade().importing() < Freight.Way.ROAD.price ? Ui.MONEY : Ui.MUTED, false);
+            return;
+        }
         figure(g, "bus.riders", riders.stream().mapToInt(Integer::intValue).sum(), x + 8, y + 56, 0, false);
         int outside = Rail.exits(city.city().roads()).size();
         g.drawCenteredString(font, Component.translatable(outside > 0 ? "citycraft.rail.outside" : "citycraft.rail.inside"), x + UTILITY_PANEL_WIDTH / 2, y + 56, outside > 0 ? Ui.TEXT : Ui.MUTED);
@@ -1595,6 +1605,15 @@ public class CityScreen extends Screen {
                 lines.add(Component.translatable("citycraft.industry.holds", Ui.number(kind.holds)));
                 Arrays.stream(Good.values()).filter(good -> city.city().industry().stock(good) >= 100).sorted(Comparator.comparingInt(good -> -city.city().industry().stock(good))).limit(5)
                         .forEach(good -> lines.add(Component.translatable("citycraft.building.stock", IndustryPanel.name(good), IndustryPanel.amount(city.city().industry().stock(good)))));
+            }
+            if (kind == BuildingKind.RAIL_CARGO) {
+                Integer trucks = city.traffic().cargo().get(inspected.key());
+                if (trucks != null) {
+                    lines.add(Component.translatable("citycraft.rail.trucks", Ui.number(trucks), Ui.number(Rail.CARGO)));
+                } else {
+                    lines.add(Component.translatable(Freight.hasStreet(city.city(), inspected) ? "citycraft.rail.no_outside" : "citycraft.rail.no_street"));
+                    problems++;
+                }
             }
             for (Good good : kind.sells) {
                 lines.add(Component.translatable("citycraft.building.sells", IndustryPanel.name(good), IndustryPanel.amount(city.trade().of(good).sold())));
