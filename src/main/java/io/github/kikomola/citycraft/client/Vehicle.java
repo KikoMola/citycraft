@@ -181,6 +181,47 @@ enum Vehicle {
         }
     }
 
+    /** Los colores de los contenedores. */
+    private static final int[] BOXES = {0xB5412E, 0x2F5F9E, 0x3C7D4A, 0xD98A2B, 0x8C949C, 0x2E8C93, 0xE3D9C4};
+
+    /** Un vagon de un tren de mercancias, de diez bloques. @param part 0, la locomotora; los demas, contenedores; @param load que lleva */
+    static void freight(VertexConsumer out, Vec3 at, Vec3 way, double slope, int part, int load) {
+        Box box = new Box(out, at, way, slope);
+        for (int bogie = -1; bogie <= 1; bogie += 2) {
+            box.of(bogie * 3.2 - 1.2, bogie * 3.2 + 1.2, 1, 0.1, 0.6, 0x2B2E33);
+        }
+        box.of(-5.3, -5, 0.3, 0.7, 1, 0x2B2E33);
+        if (part > 0) {
+            box.of(-5, 5, 1.35, 0.6, 0.95, 0x4A4E52);
+            for (int i = 0; i < 2; i++) {
+                int color = BOXES[Math.floorMod(load * 3 + part * 2 + i * 5, BOXES.length)];
+                double from = i == 0 ? -4.8 : 0.15;
+                box.of(from, from + 4.65, 1.3, 0.95, 3.35, color);
+                for (double rib = from + 0.5; rib < from + 4.4; rib += 0.9) {
+                    box.of(rib, rib + 0.2, 1.34, 1.1, 3.2, color);
+                }
+                box.of(from - 0.02, from + 0.12, 1.32, 0.95, 3.38, 0xD8DCE0);
+            }
+            return;
+        }
+        // La cabina delante, y detras el motor, mas estrecho, con su barandilla
+        box.of(-5, 4.8, 1.4, 0.6, 1.2, 0x33373C);
+        box.of(-4.7, 1.6, 1.05, 1.2, 3, 0xC8372D);
+        box.of(-4.7, 1.6, 1.07, 1.7, 1.95, 0xF1F5F9);
+        for (double vent = -4.2; vent < 1.2; vent += 1.1) {
+            box.of(vent, vent + 0.7, 1.08, 2.15, 2.8, 0x4A4E52);
+        }
+        box.of(-3.4, -2.2, 0.6, 3, 3.3, 0x33373C);
+        box.of(-0.8, 0, 0.35, 3, 3.5, 0x2B2E33);
+        box.of(1.6, 4.3, 1.4, 1.2, 3.6, 0xC8372D);
+        box.of(1.9, 4.34, 1.42, 2.3, 3.2, GLASS);
+        box.of(1.5, 4.4, 1.45, 3.6, 3.75, 0x33373C);
+        box.of(4.3, 5, 1.2, 0.6, 1.9, 0xF2C230);
+        for (int side = -1; side <= 1; side += 2) {
+            box.plate(5.02, side * 0.8, LAMP);
+        }
+    }
+
     /** Los faros, con el haz en el suelo, y las luces de atras. @param half medio largo; @param front si van delante los blancos */
     static void lights(VertexConsumer out, Vec3 at, Vec3 way, double slope, double half, float night, boolean front) {
         int strong = (int) (0x58 * night) << 24;

@@ -197,6 +197,10 @@ public final class CityGame extends SavedData {
         });
     }
 
+    private City addRailStation(Rail.Kind kind, List<Integer> cells) {
+        return cells.size() < 2 ? city : city.addRailStation(terrain, cells.get(0), new Rail.Station(kind, cells.get(1) > 0 ? 1 : -1));
+    }
+
     boolean transitWork(int what, List<Integer> cells) {
         if (cells.isEmpty()) {
             return false;
@@ -207,8 +211,9 @@ public final class CityGame extends SavedData {
             case Payloads.TransitWork.REMOVE -> city.removeMetro(cells.getFirst());
             case Payloads.TransitWork.LINE -> city.addMetroLine(new Metro.Line(cells));
             case Payloads.TransitWork.REMOVE_LINE -> city.removeMetroLine(cells.getFirst());
-            case Payloads.TransitWork.RAIL_HALT, Payloads.TransitWork.RAIL_TERMINAL -> cells.size() < 2 ? city
-                    : city.addRailStation(terrain, cells.get(0), new Rail.Station(what == Payloads.TransitWork.RAIL_TERMINAL, cells.get(1) > 0 ? 1 : -1));
+            case Payloads.TransitWork.RAIL_HALT -> addRailStation(Rail.Kind.HALT, cells);
+            case Payloads.TransitWork.RAIL_TERMINAL -> addRailStation(Rail.Kind.TERMINAL, cells);
+            case Payloads.TransitWork.RAIL_CARGO -> addRailStation(Rail.Kind.CARGO, cells);
             case Payloads.TransitWork.RAIL_LINE -> city.addRailLine(new Metro.Line(cells));
             case Payloads.TransitWork.REMOVE_RAIL_LINE -> city.removeRailLine(cells.getFirst());
             default -> city;

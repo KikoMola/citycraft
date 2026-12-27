@@ -233,7 +233,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     private static long railRefund(Rail.Station station) {
-        return ((station.big() ? BuildingKind.RAIL_TERMINAL : BuildingKind.RAIL_HALT).cost + BuildingKind.RAIL_HALT.cost) / 2;
+        return station.kind().cost / 2;
     }
 
     /** Pone una linea de tren. No cuesta nada, que ya se han pagado las vias y las estaciones. */

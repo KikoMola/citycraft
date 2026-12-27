@@ -46,7 +46,7 @@ class TradeTest {
             assertTrue(known.containsAll(good.needs), good + " va antes que lo que necesita");
             known.add(good);
             int cost = good.needs.stream().mapToInt(need -> need.price).sum();
-            assertTrue(good.price * 100 > cost * Trade.IMPORT, good + " no compensa importando");
+            assertTrue(good.price * 100 > cost * Freight.Way.ROAD.price, good + " no compensa importando");
         }
         for (Branch branch : Branch.values()) {
             assertTrue(branch.products().size() >= 2, branch.id());

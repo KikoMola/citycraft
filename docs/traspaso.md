@@ -207,7 +207,7 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
 1. **Vías y tren de pasajeros**, con los arreglos de la 0.4 por delante: coches que se solapan al girar y el metro, que
    perdía demasiado. Hecho.
 2. **Tren de mercancías.** Cada terminal quita camiones de la autopista y abarata lo que se importa, con un tope al día.
-   El juego elige solo el camino más barato.
+   El juego elige solo el camino más barato. Hecho.
 3. **Barcos.** Ferry por líneas y barcazas bajas en los dos mapas; barcos grandes, solo en el mar.
 4. **Aeropuerto**, de una pieza y en dos tamaños: aeródromo (unas 20 × 8 celdas) y aeropuerto (unas 32 × 12).
 5. **Visitantes y equilibrio.** Llega gente de fuera en tren, barco y avión, gasta en la ciudad y va a los monumentos.
@@ -440,6 +440,9 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
   más cercana (`Rail.regionals`), y para `Passengers` es una línea más que acaba fuera.
 - **`client/Trains`** mueve los trenes que se ven, y no guarda nada. Donde uno da la vuelta, los demás esperan lejos, porque al
   salir cambia de vía. Si se bloquean en corro, a los 25 segundos uno sigue. `TrainsTest` los hace circular veinte minutos.
+- **Las mercancías**: `core/Freight` dice por dónde se entra sin autopista (`Way`, de lo más barato a lo más caro) y qué
+  terminales están abiertas (`gates`: con calle y con vía al exterior). `Trade.ship` reparte el dinero, primero lo que se
+  importa, y `Traffic.haul` los camiones. Los dos lo hacen por su cuenta, y `Freight.LOAD` es lo que los une.
 - **Los cruces de coches**: `TrafficScenery.untilClash` mira por dónde irán los dos en el siguiente segundo.
 
 ## Decidido en el valor del suelo

@@ -138,10 +138,10 @@ public final class GameCodecs {
             NUMBERS.optionalFieldOf("stations", List.of()).forGetter(metro -> metro.stations().stream().sorted().toList()),
             METRO_LINE.listOf().optionalFieldOf("lines", List.of()).forGetter(Metro::lines)
     ).apply(i, (tracks, stations, lines) -> new Metro(tracks, Set.copyOf(stations), lines)));
-    /** Cada estacion de tren en un numero: su celda, si es una central y a que lado esta. */
+    /** Cada estacion de tren en un numero: su celda, a que lado esta y su clase. */
     private static final Codec<Map<Integer, Rail.Station>> RAIL_STATIONS = NUMBERS.xmap(
-            numbers -> numbers.stream().collect(Collectors.toMap(packed -> packed >> 2, packed -> new Rail.Station((packed & 1) != 0, (packed & 2) != 0 ? 1 : -1), (one, other) -> one)),
-            stations -> stations.entrySet().stream().map(entry -> entry.getKey() << 2 | (entry.getValue().side() > 0 ? 2 : 0) | (entry.getValue().big() ? 1 : 0)).sorted().toList());
+            numbers -> numbers.stream().collect(Collectors.toMap(packed -> packed >> 3, packed -> new Rail.Station(Rail.Kind.values()[Math.min(packed & 3, Rail.Kind.values().length - 1)], (packed & 4) != 0 ? 1 : -1), (one, other) -> one)),
+            stations -> stations.entrySet().stream().map(entry -> entry.getKey() << 3 | (entry.getValue().side() > 0 ? 4 : 0) | entry.getValue().kind().ordinal()).sorted().toList());
     private static final Codec<Rail> RAIL = RecordCodecBuilder.create(i -> i.group(
             RAIL_STATIONS.optionalFieldOf("stations", Map.of()).forGetter(Rail::stations),
             METRO_LINE.listOf().optionalFieldOf("lines", List.of()).forGetter(Rail::lines)

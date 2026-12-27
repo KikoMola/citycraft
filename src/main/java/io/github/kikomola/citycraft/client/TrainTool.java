@@ -6,7 +6,6 @@ import java.util.Locale;
 
 import javax.annotation.Nullable;
 
-import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Metro;
@@ -27,7 +26,7 @@ public final class TrainTool implements LineEditor {
     /** Lo que se hace al pulsar, en el orden de sus botones. */
     public enum Mode {
         /** No se queda puesto: abre las carreteras con la via elegida. */
-        TRACK(RoadType.RAIL.cost), HALT(2 * BuildingKind.RAIL_HALT.cost), TERMINAL(BuildingKind.RAIL_TERMINAL.cost + BuildingKind.RAIL_HALT.cost), LINE(0);
+        TRACK(RoadType.RAIL.cost), HALT(Rail.Kind.HALT.cost), TERMINAL(Rail.Kind.TERMINAL.cost), CARGO(Rail.Kind.CARGO.cost), LINE(0);
 
         public final int cost;
 
@@ -92,7 +91,7 @@ public final class TrainTool implements LineEditor {
         int best = NONE;
         double least = HOOK * Grid.CELL;
         if (mode == Mode.LINE) {
-            for (int station : rail().stations().keySet()) {
+            for (int station : rail().stations().keySet().stream().filter(rail()::takesPeople).toList()) {
                 double away = Math.hypot(Grid.center(Road.nodeX(station)) - point.x, Grid.center(Road.nodeZ(station)) - point.z);
                 if (away < least) {
                     least = away;
@@ -136,16 +135,27 @@ public final class TrainTool implements LineEditor {
     /** La estacion que se pondria ahora, o {@code null}. */
     @Nullable
     public Rail.Draft draft() {
-        if (hover == NONE || mode != Mode.HALT && mode != Mode.TERMINAL) {
+        if (hover == NONE || kind() == null) {
             return null;
         }
-        Rail.Station station = new Rail.Station(mode == Mode.TERMINAL, side);
+        Rail.Station station = new Rail.Station(kind(), side);
         if (draft == null || draft.node() != hover || !draft.station().equals(station) || draftCity == null || draftCity.roads() != city.city().roads()
                 || draftCity.utilities() != city.city().utilities() || draftCity.money() != city.city().money()) {
             draftCity = city.city();
             draft = Rail.draft(city.terrain(), draftCity, hover, station);
         }
         return draft;
+    }
+
+    /** La clase de estacion que se esta poniendo, o {@code null}. */
+    @Nullable
+    private Rail.Kind kind() {
+        return switch (mode) {
+            case HALT -> Rail.Kind.HALT;
+            case TERMINAL -> Rail.Kind.TERMINAL;
+            case CARGO -> Rail.Kind.CARGO;
+            default -> null;
+        };
     }
 
     private static void work(int what, List<Integer> cells) {
@@ -167,7 +177,11 @@ public final class TrainTool implements LineEditor {
         }
         Rail.Draft wanted = draft();
         if (wanted != null && wanted.isValid()) {
-            work(mode == Mode.TERMINAL ? Payloads.TransitWork.RAIL_TERMINAL : Payloads.TransitWork.RAIL_HALT, List.of(hover, side));
+            work(switch (wanted.station().kind()) {
+                case HALT -> Payloads.TransitWork.RAIL_HALT;
+                case TERMINAL -> Payloads.TransitWork.RAIL_TERMINAL;
+                case CARGO -> Payloads.TransitWork.RAIL_CARGO;
+            }, List.of(hover, side));
         }
     }
 

@@ -228,7 +228,11 @@ final class CityRenderer {
             boolean faint = tool.isOpen() && (tool.chosen() >= 0 ? tool.chosen() != i : !tool.stops().isEmpty());
             trainLine(ribbon, city, rail.route(city.city().roads(), rail.lines().get(i).stops()), (faint ? 0x50000000 : 0xE0000000) | TrainTool.color(rail, i), (i % 4 - 1.5) * 1.6);
         }
-        rail.stations().forEach((node, station) -> ribbon.cell(Road.nodeX(node), Road.nodeZ(node), station.big() ? 0xE0F2C230 : 0xE0F1F5F9));
+        rail.stations().forEach((node, station) -> ribbon.cell(Road.nodeX(node), Road.nodeZ(node), switch (station.kind()) {
+            case HALT -> 0xE0F1F5F9;
+            case TERMINAL -> 0xE0F2C230;
+            case CARGO -> 0xE0E0803A;
+        }));
         if (!tool.isOpen()) {
             return;
         }

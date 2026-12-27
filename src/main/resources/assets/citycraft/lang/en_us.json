@@ -845,5 +845,14 @@
   "citycraft.build.rail_halt": "Halt",
   "citycraft.build.rail_terminal": "Main station",
   "citycraft.build.rail_halt.desc": "Two platforms, one on each side of the track",
-  "citycraft.build.rail_terminal.desc": "Trains from inside and outside the city stop here"
+  "citycraft.build.rail_terminal.desc": "Trains from inside and outside the city stop here",
+  "citycraft.rail.cargo": "Freight terminal",
+  "citycraft.rail.cargo.desc": "Swaps trucks for trains. Next to a track leading outside",
+  "citycraft.rail.trucks": "%s of %s trucks a day",
+  "citycraft.rail.importing": "Importing: +%s%%",
+  "citycraft.rail.no_outside": "No track to the edge of the map",
+  "citycraft.rail.no_street": "Trucks cannot get in: it needs a street",
+  "citycraft.industry.importing.tip": "Bringing it in costs %s%% more",
+  "citycraft.build.rail_cargo": "Freight terminal",
+  "citycraft.build.rail_cargo.desc": "Trains bring in and take out what would go by truck"
 }

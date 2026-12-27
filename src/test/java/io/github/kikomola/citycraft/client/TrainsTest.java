@@ -38,11 +38,15 @@ class TrainsTest {
             // En el primer sitio llano que haya desde ahi.
             for (int x = new int[] {10, 30, 80, 64}[i]; city.rail().stations().size() == i; x++) {
                 stops[i] = Road.node(x, i == 3 ? Z + 8 : Z);
-                city = city.addRailStation(PLAINS, stops[i], new Rail.Station(i == 1, i == 3 ? 1 : -1));
+                city = city.addRailStation(PLAINS, stops[i], new Rail.Station(i == 1 ? Rail.Kind.TERMINAL : Rail.Kind.HALT, i == 3 ? 1 : -1));
             }
         }
         city = city.addRailLine(new Metro.Line(List.of(stops[0], stops[1], stops[2]), "", -1, 4));
         city = city.addRailLine(new Metro.Line(List.of(stops[0], stops[1], stops[3]), "", -1, 2));
+        for (int x = 58; city.rail().stations().size() == 4; x++) {
+            city = city.addRailStation(PLAINS, Road.node(x, Z), new Rail.Station(Rail.Kind.CARGO, -1));
+        }
+        assertEquals(1, city.rail().freights(city.roads()).size());
         assertEquals(2, city.rail().lines().size());
         assertEquals(2, city.rail().regionals(city.roads()).size());
         return city;

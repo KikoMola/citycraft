@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  * por el camino mas corto. No se guarda: sale de lo construido y de los vecinos.
  */
 public final class Traffic {
-    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), List.of(), List.of(), 0, 0, RoadNetwork.EMPTY);
+    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), List.of(), List.of(), Map.of(), 0, 0, RoadNetwork.EMPTY);
     /** Viajes al dia, de ida, por cada cien vecinos. */
     private static final int TRIPS = 60;
     /** De ellos, los que van fuera de la ciudad. */
@@ -51,6 +51,7 @@ public final class Traffic {
     private final List<Integer> tramRiders;
     private final List<Integer> metroRiders;
     private final List<Integer> trainRiders;
+    private final Map<Integer, Integer> cargo;
     private final int income;
     private final int changes;
     private final RoadNetwork network;
@@ -85,7 +86,7 @@ public final class Traffic {
     public record Line(@Nullable Route route, int riders) {
     }
 
-    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, List<Integer> metroRiders, List<Integer> trainRiders, int income, int changes, RoadNetwork network) {
+    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, List<Integer> metroRiders, List<Integer> trainRiders, Map<Integer, Integer> cargo, int income, int changes, RoadNetwork network) {
         this.loads = loads;
         this.turning = turning;
         this.queues = queues;
@@ -97,6 +98,7 @@ public final class Traffic {
         this.tramRiders = tramRiders;
         this.metroRiders = metroRiders;
         this.trainRiders = trainRiders;
+        this.cargo = cargo;
         this.income = income;
         this.changes = changes;
         this.network = network;
@@ -124,6 +126,11 @@ public final class Traffic {
     /** Viajeros al dia de cada linea de tren, y detras, de los que vienen de fuera por cada salida. */
     public List<Integer> trainRiders() {
         return trainRiders;
+    }
+
+    /** Los camiones al dia que van a cada terminal de mercancias abierta, por su edificio. */
+    public Map<Integer, Integer> cargo() {
+        return cargo;
     }
 
     /** Viajeros al dia de cada linea de tranvia. */
@@ -230,6 +237,33 @@ public final class Traffic {
                 .sorted(Comparator.comparingLong(hub -> Noise.hash(hub.key(), 6, 9))).limit(HUBS).map(hub -> graph.tree(graph.access(hub))).toList();
     }
 
+    /** Una terminal de mercancias, con los camiones que aun le caben, en centesimas. */
+    private static final class Dock {
+        private final int key;
+        private final Tree tree;
+        private final long room;
+        private long left;
+
+        Dock(int key, Tree tree, long room) {
+            this.key = key;
+            this.tree = tree;
+            this.room = room;
+            this.left = room;
+        }
+    }
+
+    /** Lleva unos camiones a la terminal mas cercana en la que quepan, y los demas, por la autopista. @return los que han podido ir */
+    private static long haul(Graph graph, List<Dock> docks, Tree outside, Road door, long trucks, long[] load) {
+        docks.sort(Comparator.comparingInt((Dock dock) -> graph.driving(dock.tree, door)).thenComparingInt(dock -> dock.key));
+        long left = trucks;
+        for (Dock dock : docks) {
+            long here = graph.travel(dock.tree, door, Math.min(left, dock.left), load);
+            dock.left -= here;
+            left -= here;
+        }
+        return trucks - left + graph.travel(outside, door, left, load);
+    }
+
     public static Traffic of(City city) {
         List<Building> homes = new ArrayList<>();
         List<Building> jobs = new ArrayList<>();
@@ -285,19 +319,32 @@ public final class Traffic {
         }
         Trade trade = Trade.of(city, Coverage.NONE);
         List<Tree> hubs = trade == Trade.NONE ? List.of() : hubs(city, jobs, graph);
+        List<Dock> docks = new ArrayList<>();
+        for (Freight.Gate gate : Freight.gates(city)) {
+            Road door = graph.access(gate.building());
+            if (door != null) {
+                docks.add(new Dock(gate.building().key(), graph.tree(door), 100L * gate.trucks()));
+            }
+        }
         for (Building job : jobs) {
             Road door = graph.access(job);
             if (job.kind().zone == Zone.INDUSTRY && door != null && outside != null) {
                 long freight = (long) job.room() * FREIGHT;
                 Branch branch = job.kind().branch();
-                // Lo de una fabrica corriente entra y sale todo por la autopista; de una especializada, solo lo que no se queda.
+                // Lo de una fabrica corriente entra y sale todo de la ciudad; de una especializada, solo lo que no se queda.
                 long abroad = branch == null || hubs.isEmpty() ? freight : freight * trade.abroad(branch) / 100;
-                total += graph.travel(outside, door, abroad, load);
+                total += haul(graph, docks, outside, door, abroad, load);
                 if (abroad < freight) {
                     total += graph.travel(hubs.get((int) Math.floorMod(Noise.hash(job.key(), 2, 33), (long) hubs.size())), door, freight - abroad, load);
                 }
             }
         }
+        for (Building shop : outside == null ? List.<Building>of() : city.utilities().buildings().stream().filter(building -> !building.kind().sells.isEmpty()).sorted(Comparator.comparingInt(Building::key)).toList()) {
+            Road door = graph.access(shop);
+            total += door == null ? 0 : haul(graph, docks, outside, door, trade.delivered(shop) * 100 / Freight.LOAD, load);
+        }
+        Map<Integer, Integer> cargo = new HashMap<>();
+        docks.forEach(dock -> cargo.put(dock.key, (int) ((dock.room - dock.left) / 100)));
         Map<Integer, Integer> loads = new HashMap<>();
         for (int way = 0; way < graph.size; way++) {
             if (load[way] > 0) {
@@ -322,8 +369,8 @@ public final class Traffic {
             }
         }
         Map<Integer, Double> queues = graph.queues(loads, turning);
-        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, under, trains, passengers.income(), (int) (passengers.changed / 100), city.roads());
-        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, under, trains, traffic.income, traffic.changes, city.roads());
+        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, under, trains, cargo, passengers.income(), (int) (passengers.changed / 100), city.roads());
+        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, under, trains, cargo, traffic.income, traffic.changes, city.roads());
     }
 
     /** De cada cien, los que suma al autobus que vaya siempre por su carril. */

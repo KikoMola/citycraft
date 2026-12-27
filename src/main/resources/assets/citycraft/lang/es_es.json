@@ -845,5 +845,14 @@
   "citycraft.build.rail_halt": "Apeadero",
   "citycraft.build.rail_terminal": "Estación central",
   "citycraft.build.rail_halt.desc": "Dos andenes, uno a cada lado de la vía",
-  "citycraft.build.rail_terminal.desc": "Llegan los trenes de dentro y los de fuera"
+  "citycraft.build.rail_terminal.desc": "Llegan los trenes de dentro y los de fuera",
+  "citycraft.rail.cargo": "Terminal de mercancías",
+  "citycraft.rail.cargo.desc": "Cambia camiones por trenes. Junto a una vía al exterior",
+  "citycraft.rail.trucks": "%s de %s camiones al día",
+  "citycraft.rail.importing": "Importar: +%s %%",
+  "citycraft.rail.no_outside": "Sin vía hasta el borde del mapa",
+  "citycraft.rail.no_street": "Los camiones no llegan: le falta una calle",
+  "citycraft.industry.importing.tip": "Traerlo de fuera cuesta un %s %% más",
+  "citycraft.build.rail_cargo": "Terminal de mercancías",
+  "citycraft.build.rail_cargo.desc": "Los trenes traen y llevan lo que iría en camión"
 }
