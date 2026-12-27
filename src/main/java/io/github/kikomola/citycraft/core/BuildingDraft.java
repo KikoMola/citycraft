@@ -53,7 +53,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         Building building = new Building(kind, x, z, quay ? Terrain.WATER_Y + 1 : Math.max(Terrain.WATER_Y + 1, (int) Math.round((double) sum / (width * depth))), facing, false);
         boolean road = false;
         for (Road other : city.roads().roads()) {
-            if (other.isBuried()) {
+            if (other.isBuried() || isAway(building, other)) {
                 continue; // por debajo de un edificio puede pasar un tunel
             }
             double gap = gap(building, other) - other.type().half;
@@ -68,7 +68,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
             return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : shore != null ? shore
                     : kind == BuildingKind.CARGO_PORT && Boats.passage(terrain, city.roads(), building) == null ? Problem.NO_SEA : kind.cost > city.money() ? Problem.MONEY : null);
         }
-        return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > UNEVEN ? Problem.UNEVEN
+        return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > (kind.isAirport() ? Airport.UNEVEN : UNEVEN) ? Problem.UNEVEN
                 : kind.site == BuildingKind.Site.STREET && !road ? Problem.NO_ROAD
                 : kind.site == BuildingKind.Site.SHORE && !onShore(terrain, building) ? Problem.NO_SHORE : kind.cost > city.money() ? Problem.MONEY : null);
     }
@@ -88,6 +88,37 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
             }
         }
         return best;
+    }
+
+    /** Hasta donde se busca sitio para un aeropuerto, en celdas. */
+    private static final int REACH = 4;
+
+    /** Lo mismo para lo que es tan grande que cuesta acertar: se engancha a la calle en el sitio bueno mas cercano, con ella delante de la entrada si se puede. */
+    public static BuildingDraft hooked(Terrain terrain, City city, BuildingKind kind, double worldX, double worldZ) {
+        BuildingDraft best = null;
+        double least = Double.MAX_VALUE;
+        for (int facing = 0; facing < 4; facing++) {
+            int width = facing % 2 == 0 ? kind.width : kind.depth;
+            int depth = facing % 2 == 0 ? kind.depth : kind.width;
+            for (int dx = -REACH; dx <= REACH; dx++) {
+                for (int dz = -REACH; dz <= REACH; dz++) {
+                    double away = Math.hypot(dx, dz);
+                    int x = (int) Math.round(worldX / Grid.CELL - width / 2.0) + dx;
+                    int z = (int) Math.round(worldZ / Grid.CELL - depth / 2.0) + dz;
+                    int streets = ahead(city.roads(), new Building(kind, x, z, Terrain.WATER_Y, facing, false));
+                    double cost = away - Math.min(6, streets) / 2.0;
+                    if (streets == 0 || cost >= least) {
+                        continue;
+                    }
+                    BuildingDraft draft = of(terrain, city, kind, x, z, facing);
+                    if (draft.problem == null || draft.problem == Problem.MONEY || draft.problem == Problem.TOO_SMALL) {
+                        least = cost;
+                        best = draft;
+                    }
+                }
+            }
+        }
+        return best != null ? best : towardsStreet(terrain, city, kind, worldX, worldZ);
     }
 
     /** Los tramos de calle que quedan justo delante de la fachada. */
@@ -188,7 +219,12 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
 
     /** Si un solar da a una calle. */
     static boolean faces(Building building, Road road) {
-        return gap(building, road) - road.type().half < 2;
+        return !isAway(building, road) && gap(building, road) - road.type().half < 2;
+    }
+
+    /** Lo que esta lejos se descarta sin medirlo bien: un tramo no llega a doce bloques. */
+    private static boolean isAway(Building building, Road road) {
+        return building.distance(road.worldX(0.5), road.worldZ(0.5)) > road.type().half + 9;
     }
 
     /** Lo que dista el eje de un tramo de un solar. */

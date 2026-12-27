@@ -39,7 +39,9 @@ public final class WorksPainter {
             case DRAIN -> drain(canvas, x, y, z);
             case FOUNTAIN -> fountain(canvas, x, y, z, landscape.water().served().contains(building.key()));
             default -> {
-                if (building.kind().site == BuildingKind.Site.QUAY) {
+                if (building.kind().isAirport()) {
+            Runways.paint(canvas, building);
+        } else if (building.kind().site == BuildingKind.Site.QUAY) {
                     Quays.paint(canvas, building);
                 } else if (building.kind().isRail()) {
                     Stations.paint(canvas, building);

@@ -20,6 +20,10 @@
   por debajo de los puentes, y descargan 240 camiones al día. Al mar llegan barcos grandes, con el doble, si no hay un puente
   en medio.
 - Los barcos se ven: vienen de fuera, atracan, descargan y siguen, y se esperan para entrar.
+- Aviones: un aeródromo, desde los 1.000 vecinos, y un aeropuerto grande, desde los 2.000. Se ponen de una pieza, con la
+  terminal hacia una calle, y se enganchan a ella solos. Parte de los que viajan fuera va en avión y paga una tasa.
+- Los aviones aterrizan, ruedan hasta su puerta, esperan y despegan, y suben más si tienen algo alto delante. Hacen mucho
+  ruido, sobre todo en las dos puntas de la pista.
 - Lo que las tiendas de mercancías traen de fuera también viaja en camión.
 - En los cruces, quien gira deja pasar a quien sigue recto, y los coches ya no se atraviesan.
 - El metro cuesta menos al día: 120 cada tren y 25 cada estación.

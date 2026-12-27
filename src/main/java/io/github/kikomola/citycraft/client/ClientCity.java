@@ -67,6 +67,7 @@ public final class ClientCity {
     private final MetroTool metroTool;
     private final TrainTool trainTool;
     private final BoatTool boatTool;
+    private final PlaneTool planeTool;
     private final SunLight sun;
     private final Soundscape sounds;
     private City city;
@@ -141,6 +142,7 @@ public final class ClientCity {
         metroTool = new MetroTool(this);
         trainTool = new TrainTool(this);
         boatTool = new BoatTool(this);
+        planeTool = new PlaneTool(this);
         sun = new SunLight(this);
         sounds = new Soundscape(this);
         count();
@@ -442,6 +444,10 @@ public final class ClientCity {
 
     public TramTool tramTool() {
         return tramTool;
+    }
+
+    public PlaneTool planeTool() {
+        return planeTool;
     }
 
     public BoatTool boatTool() {

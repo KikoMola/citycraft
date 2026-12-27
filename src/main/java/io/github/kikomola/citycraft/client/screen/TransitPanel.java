@@ -1,9 +1,12 @@
 package io.github.kikomola.citycraft.client.screen;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+
+import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.client.BoatTool;
 import io.github.kikomola.citycraft.client.BusTool;
@@ -12,7 +15,10 @@ import io.github.kikomola.citycraft.client.MetroTool;
 import io.github.kikomola.citycraft.client.TrainTool;
 import io.github.kikomola.citycraft.client.TransitTool;
 import io.github.kikomola.citycraft.core.Accounts;
+import io.github.kikomola.citycraft.core.Airport;
 import io.github.kikomola.citycraft.core.Boats;
+import io.github.kikomola.citycraft.core.Building;
+import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.Traffic;
@@ -35,8 +41,8 @@ final class TransitPanel {
     private static final String[] NAMES = {"vehicles", "riders", "income"};
     private static final int FARE = 67;
 
-    /** Una linea, sea de lo que sea. @param index cual es de las suyas */
-    record Row(Transit.Mode mode, int index, Component name, int color, int vehicles, int riders, boolean works) {
+    /** Una linea, sea de lo que sea. @param mode si es {@code null}, es un aeropuerto; @param index cual es de las suyas */
+    record Row(@Nullable Transit.Mode mode, int index, Component name, int color, int vehicles, int riders, boolean works) {
     }
 
     private final List<UiButton> rows = new ArrayList<>();
@@ -103,6 +109,8 @@ final class TransitPanel {
             Component name = line.name().isEmpty() ? Component.translatable("citycraft.boat.name", i + 1) : Component.literal(line.name());
             all.add(new Row(Transit.Mode.FERRY, i, name, BoatTool.color(boats, i), line.trains(), i < traffic.ferryRiders().size() ? traffic.ferryRiders().get(i) : 0, Boats.route(now.utilities(), boats.lines().get(i)) != null));
         }
+        now.utilities().buildings().stream().filter(building -> building.kind().isAirport()).sorted(Comparator.comparingInt(Building::key)).forEach(building ->
+                all.add(new Row(null, -1, Component.translatable("citycraft.build." + building.kind().id()), 0xB79CF0, building.kind() == BuildingKind.AIRPORT ? 4 : 3, traffic.flyers().getOrDefault(building.key(), 0), Airport.isOpen(now, building))));
         return all;
     }
 
@@ -137,6 +145,10 @@ final class TransitPanel {
         List<Row> all = list(city);
         if (from + row < all.size()) {
             Row line = all.get(from + row);
+            if (line.mode == null) {
+                city.transitTool().setPage(TransitTool.Page.PLANE);
+                return;
+            }
             city.transitTool().setPage(TransitTool.Page.valueOf(line.mode.name()));
             switch (line.mode) {
                 case BUS -> city.busTool().choose(line.index);
@@ -179,7 +191,7 @@ final class TransitPanel {
         Row line = all.get(from + row);
         g.fill(left + 4, top + 3, left + 11, top + 10, 0xFF000000 | line.color);
         g.drawString(Ui.font(), Ui.fit(line.name, 118), left + 16, top + 3, line.works ? Ui.TEXT : Ui.BAD, false);
-        int fare = ClientCity.current().city().transit().fare(line.mode);
+        int fare = line.mode == null ? Airport.FEE : ClientCity.current().city().transit().fare(line.mode);
         String[] figures = {Ui.number(line.vehicles), Ui.number(line.riders), Ui.number(line.riders * 2L * fare / 100)};
         for (int i = 0; i < figures.length; i++) {
             g.drawString(Ui.font(), figures[i], x + COLUMNS[i] - Ui.font().width(figures[i]), top + 3, i == 2 ? Ui.MONEY : Ui.TEXT, false);

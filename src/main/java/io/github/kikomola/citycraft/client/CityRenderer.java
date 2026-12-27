@@ -185,6 +185,13 @@ final class CityRenderer {
             boatLines(ribbon, city);
             return;
         }
+        if (city.planeTool().isOpen()) {
+            BuildingDraft draft = city.planeTool().draft();
+            if (draft != null) {
+                ribbon.lot(draft.building(), 0xA0000000 | (draft.problem() == null ? GOOD : BAD));
+            }
+            return;
+        }
         if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
             tramLines(ribbon, city);
             metroLines(ribbon, city);

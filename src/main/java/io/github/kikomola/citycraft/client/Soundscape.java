@@ -113,6 +113,10 @@ final class Soundscape {
             // Una bocina, a lo lejos.
             play(SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), 0.12 * now.traffic(), between(1.1, 1.5));
         }
+        double roar = city.people().roar(city.camera().x(), city.camera().z(), 160 + city.camera().distance());
+        if (roar > 0.1 && ticks % 9 == 0) {
+            play(SoundEvents.FIRECHARGE_USE, 0.32 * roar, 0.5);
+        }
         if (now.fire() > 0) {
             if (ticks % 25 == 0) {
                 play(SoundEvents.FIRE_AMBIENT, 0.5 * now.fire(), between(0.8, 1.1));
