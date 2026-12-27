@@ -31,16 +31,17 @@ import javax.annotation.Nullable;
  * @param fires      los edificios en llamas, por su clave, con los turnos que llevan
  * @param districts  los barrios
  * @param industry   lo que se ha decidido fabricar y lo que hay en los almacenes
+ * @param transit    lo que cuesta ir en transporte publico
  */
 public record City(long step, long money, int population, RoadNetwork roads, Utilities utilities, Zones zones, Map<Integer, Life> life,
                    Budget budget, int jam, List<BusLine> lines, Map<Integer, Integer> fill, int studies,
-                   Map<Integer, Boolean> stations, Map<Integer, Integer> fires, Districts districts, Industry industry) {
+                   Map<Integer, Boolean> stations, Map<Integer, Integer> fires, Districts districts, Industry industry, Transit transit) {
     public static final int EDUCATED = 1_000;
     public static final long STARTING_MONEY = 70_000;
 
     /** Una ciudad recien fundada, solo con la autopista que la une con el resto del mundo. */
     public static City found(Terrain terrain) {
-        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START, 0, List.of(), Map.of(), 0, Map.of(), Map.of(), Districts.EMPTY, Industry.NONE);
+        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START, 0, List.of(), Map.of(), 0, Map.of(), Map.of(), Districts.EMPTY, Industry.NONE, Transit.START);
     }
 
     public Calendar date() {
@@ -49,42 +50,42 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Una ciudad sin zonas ni vecinos. */
     public City(long step, long money, int population, RoadNetwork roads, Utilities utilities) {
-        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START, 0, List.of(), Map.of(), 0, Map.of(), Map.of(), Districts.EMPTY, Industry.NONE);
+        this(step, money, population, roads, utilities, Zones.EMPTY, Map.of(), Budget.START, 0, List.of(), Map.of(), 0, Map.of(), Map.of(), Districts.EMPTY, Industry.NONE, Transit.FREE);
     }
 
     /** Pasa un instante, sin que ocurra nada mas: de eso se encarga {@link Simulation}. */
     City next() {
-        return new City(step + 1, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, industry);
+        return new City(step + 1, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, industry, transit);
     }
 
     City with(Utilities now, Map<Integer, Life> lives, int people) {
-        return new City(step, money, people, roads, now, zones, lives, budget, jam, lines, fill, studies, stations, fires, districts, industry);
+        return new City(step, money, people, roads, now, zones, lives, budget, jam, lines, fill, studies, stations, fires, districts, industry, transit);
     }
 
     /** Con otras cifras. */
     public City with(long nowStep, long nowMoney, int people, Budget nowBudget) {
-        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget, jam, lines, fill, studies, stations, fires, districts, industry);
+        return new City(nowStep, nowMoney, people, roads, utilities, zones, life, nowBudget, jam, lines, fill, studies, stations, fires, districts, industry, transit);
     }
 
     /** Con otras obras. */
     public City with(RoadNetwork network, Utilities now) {
-        return new City(step, money, population, network, now, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, industry);
+        return new City(step, money, population, network, now, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, industry, transit);
     }
 
     public City withJam(int nowJam) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, nowJam, lines, fill, studies, stations, fires, districts, industry);
+        return new City(step, money, population, roads, utilities, zones, life, budget, nowJam, lines, fill, studies, stations, fires, districts, industry, transit);
     }
 
     public City with(Zones painted) {
-        return new City(step, money, population, roads, utilities, painted, life, budget, jam, lines, fill, studies, stations, fires, districts, industry);
+        return new City(step, money, population, roads, utilities, painted, life, budget, jam, lines, fill, studies, stations, fires, districts, industry, transit);
     }
 
     public City withFill(Map<Integer, Integer> nowFill) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, Map.copyOf(nowFill), studies, stations, fires, districts, industry);
+        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, Map.copyOf(nowFill), studies, stations, fires, districts, industry, transit);
     }
 
     public City withStations(Map<Integer, Boolean> nowStations) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, Map.copyOf(nowStations), fires, districts, industry);
+        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, Map.copyOf(nowStations), fires, districts, industry, transit);
     }
 
     /** Pone una estacion de tranvia, o cambia la que hay. Devuelve la misma ciudad si no se puede. @param end si es un final */
@@ -122,11 +123,11 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     public City withFires(Map<Integer, Integer> nowFires) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, Map.copyOf(nowFires), districts, industry);
+        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, Map.copyOf(nowFires), districts, industry, transit);
     }
 
     public City with(Districts painted) {
-        return painted == districts ? this : new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, painted, industry);
+        return painted == districts ? this : new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, painted, industry, transit);
     }
 
     /** Pinta de un barrio las celdas de un rectangulo. Devuelve la misma ciudad si no cambia ninguna. */
@@ -145,7 +146,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     public City with(Industry now) {
-        return now == industry ? this : new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, now);
+        return now == industry ? this : new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, now, transit);
     }
 
     public City removeDistrict(int id) {
@@ -153,7 +154,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     public City withStudies(int nowStudies) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, nowStudies, stations, fires, districts, industry);
+        return new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, nowStudies, stations, fires, districts, industry, transit);
     }
 
     /** Lo lleno que esta un edificio, de 0 a 1. */
@@ -196,13 +197,41 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     public City withLines(List<BusLine> nowLines) {
-        return new City(step, money, population, roads, utilities, zones, life, budget, jam, List.copyOf(nowLines), fill, studies, stations, fires, districts, industry);
+        return new City(step, money, population, roads, utilities, zones, life, budget, jam, List.copyOf(nowLines), fill, studies, stations, fires, districts, industry, transit);
+    }
+
+    public City with(Transit now) {
+        return now == transit ? this : new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, industry, now);
+    }
+
+    /** Cambia el precio de un billete. Devuelve la misma ciudad si no vale. */
+    public City fare(Transit.Mode mode, int fare) {
+        return with(transit.with(mode, fare));
+    }
+
+    /** Apunta como va el trafico: los atascos y lo que se saca de los billetes. */
+    City with(Traffic traffic) {
+        return withJam(traffic.jam()).with(transit.with(traffic.income()));
+    }
+
+    /** Cambia como es una linea, pero no sus paradas. Devuelve la misma ciudad si no vale. */
+    public City changeLine(int index, String name, int color, int buses) {
+        if (index < 0 || index >= lines.size()) {
+            return this;
+        }
+        BusLine now = new BusLine(lines.get(index).stops(), name, color, buses);
+        if (!now.isFine() || now.equals(lines.get(index))) {
+            return this;
+        }
+        List<BusLine> all = new ArrayList<>(lines);
+        all.set(index, now);
+        return withLines(all);
     }
 
     /** Pone una linea de autobus. Devuelve la misma ciudad si no se puede. */
     public City addLine(BusLine line) {
         long cost = BusLine.cost(line.stops().size());
-        if (lines.size() >= BusLine.MOST_LINES || !line.isValid(roads) || cost > money) {
+        if (lines.size() >= BusLine.MOST_LINES || !line.isFine() || !line.isValid(roads) || cost > money) {
             return this;
         }
         List<BusLine> more = new ArrayList<>(lines);
@@ -236,7 +265,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     }
 
     private City pay(long cost, RoadNetwork network, Utilities now) {
-        return new City(step, money - cost, population, network, now, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, industry);
+        return new City(step, money - cost, population, network, now, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, industry, transit);
     }
 
     /** Reserva las celdas de un rectangulo. Devuelve la misma ciudad si no cambia ninguna. @param zone {@code null} para quitarla */

@@ -78,6 +78,13 @@ final class CityRenderer {
 
     static void tool(ClientCity city, Vec3 eye) {
         if (city.tool() == null) {
+            if (city.view() == View.TRANSIT) {
+                MultiBufferSource.BufferSource all = Minecraft.getInstance().renderBuffers().bufferSource();
+                Ribbon ribbon = new Ribbon(all.getBuffer(RenderType.debugQuads()), city.landscape(), eye);
+                tramLines(ribbon, city);
+                lines(ribbon, city);
+                all.endBatch(RenderType.debugQuads());
+            }
             return;
         }
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
@@ -160,13 +167,16 @@ final class CityRenderer {
             tramLines(ribbon, city);
             return;
         }
+        if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
+            tramLines(ribbon, city);
+        }
         BusTool tool = city.busTool();
         List<Traffic.Line> lines = city.traffic().lines();
         for (int i = 0; i < Math.min(lines.size(), city.city().lines().size()); i++) {
             boolean faint = tool.chosen() >= 0 ? tool.chosen() != i : !tool.stops().isEmpty();
-            line(ribbon, lines.get(i).route(), city.city().lines().get(i).stops(), (faint ? 0x50000000 : 0xE0000000) | BusTool.COLORS[i], i * 0.25 - 0.8);
+            line(ribbon, lines.get(i).route(), city.city().lines().get(i).stops(), (faint ? 0x50000000 : 0xE0000000) | BusTool.color(city.city(), i), i % 8 * 0.25 - 0.8);
         }
-        line(ribbon, tool.route(), tool.stops(), 0xE0000000 | BusTool.COLORS[Math.min(lines.size(), BusTool.COLORS.length - 1)], 0);
+        line(ribbon, tool.route(), tool.stops(), 0xE0000000 | BusTool.COLORS[lines.size() % BusTool.COLORS.length], 0);
         if (tool.hover() >= 0) {
             ribbon.cell(Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()), 0x90FFFFFF);
             reached(ribbon, city, tool.hover());

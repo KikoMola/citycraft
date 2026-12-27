@@ -6,10 +6,16 @@ import java.util.List;
  * Una linea de autobus, que da vueltas por sus paradas.
  *
  * @param stops las celdas de calle en las que para, en orden
+ * @param name  como se llama, o nada si no se le ha puesto nombre
+ * @param color cual de sus colores lleva, o -1 si el que le toque
+ * @param buses cuantos autobuses tiene
  */
-public record BusLine(List<Integer> stops) {
-    public static final int MOST_LINES = 8;
-    public static final int MOST_STOPS = 12;
+public record BusLine(List<Integer> stops, String name, int color, int buses) {
+    public static final int MOST_LINES = 16;
+    public static final int MOST_STOPS = 16;
+    public static final int MOST_BUSES = 12;
+    public static final int NAME_LENGTH = 20;
+    public static final int COLORS = 16;
     /** Lo que cuesta poner una parada. */
     public static final int STOP_COST = 150;
     /** Lo que cuesta al dia cada autobus. */
@@ -23,9 +29,14 @@ public record BusLine(List<Integer> stops) {
         stops = List.copyOf(stops);
     }
 
-    /** Uno por cada dos paradas. */
-    public int buses() {
-        return (stops.size() + 1) / 2;
+    /** Una nueva, con un autobus por cada dos paradas. */
+    public BusLine(List<Integer> stops) {
+        this(stops, "", -1, Math.max(1, (stops.size() + 1) / 2));
+    }
+
+    /** Si vale lo que no son sus paradas. */
+    boolean isFine() {
+        return name.length() <= NAME_LENGTH && name.equals(name.strip()) && color >= -1 && color < COLORS && buses >= 1 && buses <= MOST_BUSES;
     }
 
     public int upkeep() {

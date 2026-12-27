@@ -19,6 +19,13 @@
 - Los atascos dependen de los cruces: manda el carril más lleno, y la cola llega hasta varios tramos más atrás. Un
   semáforo frena a todos por igual, y un ceda o un stop, solo a quien lo tiene.
 - Tres enlaces de autopista ya hechos: diamante, en T y trébol. Se giran con C y se ajustan a la autopista que haya.
+- Transbordos: la gente combina hasta tres líneas, andando un poco entre paradas. Cuanto antes se llega, más se sube.
+- Billetes: se elige el precio del autobús y el del tranvía. Si es caro, vuelven al coche. En una ciudad nueva cuestan
+  0,50; en las de antes siguen siendo gratis.
+- Panel de líneas, en la tercera pestaña de Transporte, con los vehículos, los viajeros y los ingresos de cada una. Y una
+  vista de Transporte con todas sobre el mapa.
+- A cada línea de autobús se le pone nombre y color, y se le quitan o añaden autobuses: con más, se espera menos.
+- Hasta 16 líneas de autobús de 16 paradas, en lugar de 8 de 12.
 - Las calles sin nada al lado ya no cuentan como sitios sin luz ni sin agua.
 - El panel de un barrio cuenta también a los vecinos de las casas nuevas, y su nombre ya no tapa la barra de abajo.
 

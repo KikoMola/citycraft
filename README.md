@@ -31,7 +31,7 @@ en tranvía, sacar lo que hay en el terreno, fabricar con ello y venderlo, y hac
 | Presupuesto | M, o clic en el dinero |
 | Objetivos | O, o clic en los vecinos |
 | Vistas: tráfico, valor del suelo, contaminación… | T |
-| Autobús y tranvía | U, y clic en cada parada o estación; la vía se traza en Carreteras |
+| Autobús y tranvía | U, y clic en cada parada o estación; la vía se traza en Carreteras, y las líneas y los billetes, en la última pestaña |
 | Sol y sombras | L |
 | Quitar los paneles | F1 |
 | Demoler | B, y clic o arrastrar |

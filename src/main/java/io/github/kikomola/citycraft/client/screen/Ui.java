@@ -215,6 +215,7 @@ final class Ui {
     static final String[] DIAMOND = {"      ##      ", "     ####     ", "    # ## #    ", "   #  ##  #   ", "  #   ##   #  ", "##############", "##############", "  #   ##   #  ", "   #  ##  #   ", "    # ## #    ", "     ####     ", "      ##      "};
     static final String[] TRUMPET = {"    ##        ", "    ##        ", "   ####       ", "  # ## #      ", " #  ##  #     ", " #  ##   #    ", "##############", "##############", " #  ##   #    ", " #  ##  #     ", "  # ## #      ", "   ####       ", "    ##        "};
     static final String[] CLOVER = {"      ##      ", "  ### ## ###  ", " #   #### #  #", " #    ##  #  #", "  ### ## ###  ", "##############", "##############", "  ### ## ###  ", " #   #### #  #", " #    ##  #  #", "  ### ## ###  ", "      ##      "};
+    static final String[] LIST = {"##  #######", "##  #######", "           ", "           ", "##  #######", "##  #######", "           ", "           ", "##  #######", "##  #######"};
     static final String[] PLAIN = {"#       #", "#   #   #", "#   #   #", "#       #", "#       #", "#   #   #", "#   #   #", "#       #", "#       #"};
     static final String[] PARKING = {"###########", "#         #", "#  ####   #", "#  #   #  #", "#  #   #  #", "#  ####   #", "#  #      #", "#  #      #", "#  #      #", "#         #", "###########"};
     static final String[] BUS = {" ######### ", "###########", "#   # #   #", "#   # #   #", "#   # #   #", "###########", "###########", "#  #####  #", "###########", " ##     ## ", " ##     ## "};
@@ -237,9 +238,13 @@ final class Ui {
 
     /** Con un decimal. */
     static String decimal(double value) {
+        return decimal(value, 1);
+    }
+
+    static String decimal(double value, int digits) {
         NumberFormat format = NumberFormat.getNumberInstance(locale());
-        format.setMaximumFractionDigits(1);
-        format.setMinimumFractionDigits(1);
+        format.setMaximumFractionDigits(digits);
+        format.setMinimumFractionDigits(digits);
         return format.format(value);
     }
 

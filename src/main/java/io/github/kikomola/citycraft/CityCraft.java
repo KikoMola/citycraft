@@ -44,6 +44,9 @@ public class CityCraft {
         registrar.playToClient(Payloads.RoadChange.TYPE, Payloads.RoadChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.UtilityChange.TYPE, Payloads.UtilityChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.ZoneChange.TYPE, Payloads.ZoneChange.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToClient(Payloads.TransitChange.TYPE, Payloads.TransitChange.CODEC, (message, context) -> clientReceiver.accept(message));
+        registrar.playToServer(Payloads.SetFare.TYPE, Payloads.SetFare.CODEC, GameEvents::handleFare);
+        registrar.playToServer(Payloads.ChangeLine.TYPE, Payloads.ChangeLine.CODEC, GameEvents::handleChangeLine);
         registrar.playToClient(Payloads.LineChange.TYPE, Payloads.LineChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.SlowChange.TYPE, Payloads.SlowChange.CODEC, (message, context) -> clientReceiver.accept(message));
         registrar.playToClient(Payloads.StationChange.TYPE, Payloads.StationChange.CODEC, (message, context) -> clientReceiver.accept(message));

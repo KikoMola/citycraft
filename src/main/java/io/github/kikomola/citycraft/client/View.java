@@ -10,7 +10,7 @@ import io.github.kikomola.citycraft.core.Service;
 
 /** Las vistas que ensenan un dato sobre el mapa, en el orden de sus botones. */
 public enum View {
-    TRAFFIC, VALUE, POLLUTION, POWER(Tool.POWER), WATER(Tool.WATER), GARBAGE(Service.GARBAGE), POLICE(Service.POLICE),
+    TRAFFIC, TRANSIT, VALUE, POLLUTION, POWER(Tool.POWER), WATER(Tool.WATER), GARBAGE(Service.GARBAGE), POLICE(Service.POLICE),
     HEALTH(Service.HEALTH), BURIAL(Service.BURIAL),
     EDUCATION(Service.NURSERY, Service.PRIMARY, Service.SECONDARY, Service.UNIVERSITY), FIRE(Service.FIRE), LEISURE(Service.LEISURE), RESOURCES, UNDERGROUND;
 

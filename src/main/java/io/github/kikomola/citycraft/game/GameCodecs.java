@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.citycraft.core.Budget;
@@ -37,6 +38,7 @@ import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Span;
 import io.github.kikomola.citycraft.core.Speed;
+import io.github.kikomola.citycraft.core.Transit;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.core.Zones;
@@ -108,7 +110,19 @@ public final class GameCodecs {
             numbers -> IntStream.range(0, numbers.size() / 2).boxed().collect(Collectors.toMap(i -> numbers.get(2 * i), i -> numbers.get(2 * i + 1), (one, other) -> one)),
             fill -> fill.entrySet().stream().sorted(Map.Entry.comparingByKey()).flatMap(entry -> Stream.of(entry.getKey(), entry.getValue())).toList());
 
-    public static final Codec<List<BusLine>> BUS_LINES = NUMBERS.xmap(BusLine::new, BusLine::stops).listOf();
+    /** Antes de la 0.4 una linea era solo sus paradas. */
+    private static final Codec<BusLine> BUS_LINE = Codec.withAlternative(RecordCodecBuilder.<BusLine>create(i -> i.group(
+            NUMBERS.fieldOf("stops").forGetter(BusLine::stops),
+            Codec.STRING.optionalFieldOf("name", "").forGetter(BusLine::name),
+            Codec.INT.optionalFieldOf("color", -1).forGetter(BusLine::color),
+            Codec.INT.fieldOf("buses").forGetter(BusLine::buses)
+    ).apply(i, BusLine::new)), NUMBERS, BusLine::new);
+    public static final Codec<List<BusLine>> BUS_LINES = BUS_LINE.listOf();
+    public static final Codec<Transit.Mode> RIDE = byId(Transit.Mode.values(), Transit.Mode::id);
+    public static final Codec<Transit> TRANSIT = RecordCodecBuilder.create(i -> i.group(
+            Codec.unboundedMap(RIDE, Codec.intRange(0, Transit.MOST_FARE)).optionalFieldOf("fares", Map.of()).forGetter(Transit::fares),
+            Codec.INT.optionalFieldOf("income", 0).forGetter(Transit::income)
+    ).apply(i, Transit::new));
     private static final Codec<Integer> TAX = Codec.intRange(0, Budget.MAX_TAX);
     public static final Codec<Loan> LOAN = byId(Loan.values(), Loan::id);
     public static final Codec<Zone.Group> ZONE_GROUP = byId(Zone.Group.values(), group -> group.name().toLowerCase(Locale.ROOT));
@@ -156,6 +170,14 @@ public final class GameCodecs {
                 : DataResult.error(() -> "Barrio desconocido: " + text);
     }
 
+    /** Lo que ya no cabe suelto, que un registro no pasa de dieciseis partes. */
+    private record Rest(Industry industry, Transit transit) {
+        private static final MapCodec<Rest> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                INDUSTRY.optionalFieldOf("industry", Industry.NONE).forGetter(Rest::industry),
+                TRANSIT.optionalFieldOf("transit", Transit.FREE).forGetter(Rest::transit)
+        ).apply(i, Rest::new));
+    }
+
     public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.fieldOf("step").forGetter(City::step),
             Codec.LONG.fieldOf("money").forGetter(City::money),
@@ -172,8 +194,9 @@ public final class GameCodecs {
             STATIONS.optionalFieldOf("stations", Map.of()).forGetter(City::stations),
             FILL.optionalFieldOf("fires", Map.of()).forGetter(City::fires),
             DISTRICTS.optionalFieldOf("districts", Districts.EMPTY).forGetter(City::districts),
-            INDUSTRY.optionalFieldOf("industry", Industry.NONE).forGetter(City::industry)
-    ).apply(i, City::new));
+            Rest.CODEC.forGetter(city -> new Rest(city.industry(), city.transit()))
+    ).apply(i, (step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, rest) ->
+            new City(step, money, population, roads, utilities, zones, life, budget, jam, lines, fill, studies, stations, fires, districts, rest.industry, rest.transit)));
 
     private GameCodecs() {
     }
