@@ -22,13 +22,14 @@ import java.util.Set;
  * @param covered celdas de las redes con central
  * @param loose   celdas de las zonas que no estan unidas a ninguna
  * @param served  celdas de calle y edificios, por su clave, con corriente
+ * @param dark    cuantos de los sitios que la piden no la tienen, sin contar las calles que no tienen nada cerca
  * @param places  cuantas calles y edificios la piden
  * @param supply  kilovatios que dan las centrales
  * @param demand  kilovatios que se piden, lleguen o no
  * @param idle    los postes que no estan unidos a ninguna central
  * @param spare   lo que sobra en la red de cada sitio que la pide, o menos de cero si no llega para todos
  */
-public record PowerStatus(Set<Integer> covered, Set<Integer> loose, Set<Integer> served, int places, int supply, int demand, Set<Integer> idle, Map<Integer, Integer> spare) {
+public record PowerStatus(Set<Integer> covered, Set<Integer> loose, Set<Integer> served, int dark, int places, int supply, int demand, Set<Integer> idle, Map<Integer, Integer> spare) {
     /** Lo que mide la zona de un poste, y la de una central desde su borde, en celdas. */
     public static final int REACH = 4;
     /** La de cualquier otro edificio. */
@@ -36,9 +37,16 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> loose, Set<Integer>
     /** Kilovatios de las farolas de una celda de calle. */
     public static final int STREET = 5;
 
-    /** Cuantos sitios que piden corriente no la tienen. */
-    public int dark() {
-        return places - served.size();
+    /**
+     * Cuantos sitios que piden algo no lo tienen. Una calle por la que aun no hay nada no le falta a nadie: si contara, el
+     * enlace de la autopista saldria siempre.
+     *
+     * @param joined los que estan en una red, aunque no llegue para ellos
+     */
+    static int missing(Set<Integer> needs, Set<Integer> served, Set<Integer> joined, Utilities utilities) {
+        Set<Integer> near = new HashSet<>();
+        utilities.buildings().forEach(building -> near.addAll(around(building.x(), building.z(), building.width(), building.depth())));
+        return (int) needs.stream().filter(place -> !served.contains(place) && (near.isEmpty() || near.contains(place) || joined.contains(place))).count();
     }
 
     /** Lo que sobra donde esta un sitio que ya la pide. */
@@ -131,7 +139,7 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> loose, Set<Integer>
             idle.removeAll(area);
             loose.removeAll(area);
         }
-        return new PowerStatus(covered, loose, served, needs.size(), supply, needs.values().stream().mapToInt(Integer::intValue).sum(), idle, spare);
+        return new PowerStatus(covered, loose, served, missing(needs.keySet(), served, spare.keySet(), utilities), needs.size(), supply, needs.values().stream().mapToInt(Integer::intValue).sum(), idle, spare);
     }
 
     /** Las celdas de unas zonas a las que se llega, de una en una o por un cable, con los pasos que hay que dar. */

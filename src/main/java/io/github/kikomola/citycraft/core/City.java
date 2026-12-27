@@ -258,6 +258,19 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return draft.isValid() ? pay(draft.cost(), roads.with(draft.roads(), draft.levels()), utilities).withoutLostStations() : this;
     }
 
+    /** Cambia de clase una carretera. Devuelve la misma ciudad si no se puede. */
+    public City upgrade(Terrain terrain, RoadUpgrade.Order order) {
+        RoadUpgrade upgrade = RoadUpgrade.of(terrain, this, order);
+        if (upgrade == null || upgrade.problem() != null) {
+            return this;
+        }
+        Utilities left = utilities;
+        for (Building building : upgrade.razed()) {
+            left = left.without(building.key());
+        }
+        return pay(upgrade.cost(), roads.with(upgrade.roads(), Map.of()), left).withoutLostStations();
+    }
+
     /** Coloca una rotonda alrededor de una celda. Devuelve la misma ciudad si no se puede. */
     public City roundabout(Terrain terrain, RoadType type, int x, int z) {
         if (type.ring == 0) {
@@ -272,7 +285,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     public static long refund(Road road) {
         // Una rotonda se quita entera.
         int count = road.type().ring > 0 ? new Roundabout(0, 0, road.type()).nodes().size() : 1;
-        return road.type() == RoadType.HIGHWAY ? 0 : (long) road.type().cost * count / 2;
+        return road.type().base == RoadType.HIGHWAY ? (road.type().cost - RoadType.HIGHWAY.cost) / 2 : (long) road.type().cost * count / 2;
     }
 
     /** Lo de fuera del mapa no se toca. */

@@ -19,6 +19,7 @@ import javax.annotation.Nullable;
  * engancha a la calle por la que pasa al lado: quien la traza hasta la acera no ve que le falte nada.
  *
  * @param served  celdas de calle y edificios, por su clave, con agua
+ * @param dry     cuantos de los sitios que la piden no la tienen, sin contar las calles que no tienen nada cerca
  * @param places  cuantas calles y edificios la piden
  * @param supply  lo que sacan las bombas que funcionan
  * @param drained lo que tragan los desagues que funcionan
@@ -27,7 +28,7 @@ import javax.annotation.Nullable;
  * @param apart   bombas y desagues que funcionan, pero que no estan unidos a nadie que saque o que trague
  * @param spare   lo que sobra en la red de cada sitio que la pide, o menos de cero si no llega para todos
  */
-public record WaterStatus(Set<Integer> served, int places, int supply, int drained, int demand, int stopped, int apart, Map<Integer, Integer> spare) {
+public record WaterStatus(Set<Integer> served, int dry, int places, int supply, int drained, int demand, int stopped, int apart, Map<Integer, Integer> spare) {
     /** Metros cubicos al dia que gasta una celda de calle. */
     public static final int STREET = 2;
 
@@ -102,7 +103,7 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
                 }
             }
         }
-        return new WaterStatus(served, needs.size(), flow(pumps, null), flow(drains, null),
+        return new WaterStatus(served, PowerStatus.missing(needs.keySet(), served, spare.keySet(), utilities), needs.size(), flow(pumps, null), flow(drains, null),
                 needs.values().stream().mapToInt(Integer::intValue).sum(), stopped,
                 (int) Stream.concat(pumps.stream(), drains.stream()).filter(building -> !joined.contains(building.key())).count(), spare);
     }
@@ -171,10 +172,5 @@ public record WaterStatus(Set<Integer> served, int places, int supply, int drain
             }
         }
         return hops;
-    }
-
-    /** Cuantos sitios que piden agua no la tienen. */
-    public int dry() {
-        return places - served.size();
     }
 }

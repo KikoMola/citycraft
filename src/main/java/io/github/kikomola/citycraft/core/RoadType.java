@@ -39,11 +39,24 @@ public enum RoadType {
     /** Una calle con una sola via a la derecha, segun se traza, y aparcamiento a la izquierda. */
     STREET_TRAM_SIDE(STREET, Extra.TRAM_SIDE, 160, 0, 3, 3, 6, 9, 12),
     /** Las rotondas prefabricadas: solo cambia lo que llevan en medio. Las grandes tienen dos carriles. */
-    ROUNDABOUT_FLOWERS(2, 1, 150), ROUNDABOUT_OBELISK(2, 1, 200), ROUNDABOUT_FOUNTAIN(3, 2, 300), ROUNDABOUT_TREES(3, 2, 250);
+    ROUNDABOUT_FLOWERS(2, 1, 150), ROUNDABOUT_OBELISK(2, 1, 200), ROUNDABOUT_FOUNTAIN(3, 2, 300), ROUNDABOUT_TREES(3, 2, 250),
+    /** Un camino sin asfaltar: barato y lento. */
+    DIRT_ROAD(1, 1, true, true, 15, 0, 3, 3, 4, 2),
+    /** Solo para ir a pie. Se cruza en coche lo justo para llegar a una puerta. */
+    PEDESTRIAN(1, 1, true, true, 60, 0, 0, 4, 4, 2),
+    /** Tres carriles por sentido, con mediana. */
+    BOULEVARD(3, 3, true, true, 190, 1, 10, 12, 12, 2),
+    /** Dos carriles rapidos de un solo sentido, que caben en una celda. */
+    HIGHWAY_ONE_WAY(2, 0, false, true, 110, 0, 4, 4, 4, 2),
+    /** Una calle y una avenida con un carril bici por sentido, junto a la acera. */
+    STREET_BIKE(STREET, Extra.BIKE, 60, 3, 3, 5, 9, 12),
+    AVENUE_BIKE(AVENUE, Extra.BIKE, 150, 7, 7, 9, 12, 12),
+    /** Una autopista que apenas se oye. */
+    HIGHWAY_WALLS(HIGHWAY, Extra.WALLS, 300, 12, 11, 12, 12, 12);
 
     /** Lo que puede llevar una carretera ademas de sus carriles. */
     public enum Extra {
-        NONE, PARKING, BUS, TRAM, TRAM_SIDE;
+        NONE, PARKING, BUS, TRAM, TRAM_SIDE, BIKE, WALLS;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -118,7 +131,7 @@ public enum RoadType {
     RoadType(RoadType base, Extra extra, int cost, int median, int asphalt, int extraFrom, int extraTo, int sidewalk, int half) {
         this.ahead = base.ahead;
         this.back = base.back;
-        this.street = true;
+        this.street = base.street;
         this.buildable = true;
         this.cost = cost;
         this.median = median;
@@ -150,8 +163,10 @@ public enum RoadType {
             return 1.1;
         }
         return switch (base) {
-            case HIGHWAY -> 2.6;
-            case AVENUE -> 1.5;
+            case HIGHWAY, HIGHWAY_ONE_WAY -> 2.6;
+            case AVENUE, BOULEVARD -> 1.5;
+            case DIRT_ROAD -> 0.65;
+            case PEDESTRIAN -> 0.2;
             case RAMP -> 1.3;
             default -> 1;
         };
@@ -160,7 +175,13 @@ public enum RoadType {
     /** Viajes al dia que caben. @param along en el sentido del trazado, o en el contrario */
     public int capacity(boolean along) {
         int lanes = along ? ahead - (extra == Extra.BUS && isOneWay() ? 1 : 0) : back;
-        return lanes * (ring > 0 ? 300 : base == HIGHWAY ? 260 : base == AVENUE ? 170 : base == RAMP ? 200 : 140);
+        return lanes * (ring > 0 ? 300 : switch (base) {
+            case HIGHWAY, HIGHWAY_ONE_WAY -> 260;
+            case RAMP -> 200;
+            case AVENUE, BOULEVARD -> 170;
+            case DIRT_ROAD -> 70;
+            default -> 140;
+        });
     }
 
     private static final double[][] LANES = {{1.5}, {2.5, 5.5}, {0}, {-1.5, 1.5}, {4, 7, 10}};
@@ -176,6 +197,9 @@ public enum RoadType {
             case RAMP -> LANES[2];
             case AVENUE_TRAM -> new double[] {5.5, 8.5};
             case STREET_TRAM -> new double[] {3.5};
+            case DIRT_ROAD, PEDESTRIAN -> LANES[0];
+            case BOULEVARD -> new double[] {2.5, 5.5, 8.5};
+            case HIGHWAY_ONE_WAY -> new double[] {-1.8, 1.8};
             default -> LANES[base.ordinal()];
         };
     }
@@ -190,9 +214,29 @@ public enum RoadType {
         return back == 0;
     }
 
+    /** Si por ella se va deprisa y sin cruces: las autopistas, pero no sus rampas. */
+    public boolean isHighway() {
+        return base == HIGHWAY || this == HIGHWAY_ONE_WAY;
+    }
+
+    /** Si es ancha y con mediana: donde se le une otra calle hay semaforos. */
+    public boolean isAvenue() {
+        return base == AVENUE || this == BOULEVARD;
+    }
+
+    /** Si circulan coches y autobuses. */
+    public boolean hasCars() {
+        return this != PEDESTRIAN;
+    }
+
+    /** Si para quien circula es la misma carretera que otra, y donde se unen no hay un cruce. */
+    boolean continues(RoadType other) {
+        return this == other || base == HIGHWAY && other.base == HIGHWAY;
+    }
+
     /** Lo que hay que cruzar a pie en una esquina: alli no se aparca, y la acera avanza. */
     public int crossing() {
-        return extra == Extra.BUS || extra == Extra.TRAM_SIDE ? Math.max(asphalt, extraTo) : asphalt;
+        return extra == Extra.BUS || extra == Extra.TRAM_SIDE || extra == Extra.BIKE ? Math.max(asphalt, extraTo) : asphalt;
     }
 
     /** Si por ella pasa el tranvia. */

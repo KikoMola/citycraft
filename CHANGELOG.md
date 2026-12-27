@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 0.4.0
+
+- Mejorar lo ya hecho: con esta pestaña de Carreteras se cambia de clase una vía entera, de un cruce al siguiente, con un
+  clic o arrastrando. Vale también para estrecharla. Solo se paga la diferencia, y antes se ve lo que habrá que derribar.
+- A una calle de un solo sentido se le da la vuelta con un clic.
+- Siete carreteras nuevas: camino de tierra, calle peatonal, avenida de tres carriles por sentido, autopista de un solo
+  sentido, autopista con pantallas contra el ruido, y calle y avenida con carril bici.
+- Con carril bici, parte de los vecinos que van al trabajo deja el coche. Por la calle peatonal no pasan coches ni
+  autobuses, y las dos suben el valor del suelo.
+- Las calles sin nada al lado ya no cuentan como sitios sin luz ni sin agua.
+- El panel de un barrio cuenta también a los vecinos de las casas nuevas, y su nombre ya no tapa la barra de abajo.
+
 ## 0.3.1
 
 - Los edificios se levantan en vez de aparecer de golpe: una excavadora allana el solar, se echan los cimientos y la

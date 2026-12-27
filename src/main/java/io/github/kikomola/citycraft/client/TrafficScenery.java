@@ -80,6 +80,9 @@ final class TrafficScenery implements AutoCloseable {
     @Nullable
     private CompletableFuture<Traffic> pending;
     private List<Way> ways = List.of();
+    /** Las calles cercanas con carril bici, y las peatonales. */
+    private List<Road> lanes = List.of();
+    private List<Road> walks = List.of();
     /** Los cruces cercanos con semaforos. */
     private int[] lit = {};
     /** Los vehiculos de los servicios que hay. */
@@ -173,8 +176,13 @@ final class TrafficScenery implements AutoCloseable {
         RoadNetwork network = city.city().roads();
         cars.removeIf(car -> !car.isOn(network) || isFar(car));
         walkers.removeIf(walker -> !walker.isOn(network) || isFar(walker) || city.camera().distance() > WALKERS_FROM * 1.2);
-        if (ways.isEmpty()) {
+        if (ways.isEmpty() && walks.isEmpty()) {
             return;
+        }
+        if (!lanes.isEmpty() && cars.size() < MOST_CARS && random.nextInt(3) == 0 && cars.stream().filter(car -> car.kind == Vehicle.BIKE).count() < Math.min(2 + lanes.size() / 2, traffic.cyclists() / 3 + 1)) {
+            Bike bike = new Bike(lanes.get(random.nextInt(lanes.size())), random.nextBoolean(), random.nextDouble());
+            bike.plan(network);
+            cars.add(bike);
         }
         for (int i = 0; i < 4 && cars.size() < Math.min(MOST_CARS, wantedCars); i++) {
             Way way = pick(false);
@@ -230,9 +238,16 @@ final class TrafficScenery implements AutoCloseable {
         List<Way> near = new ArrayList<>();
         wantedCars = 0;
         double reach = reach();
+        List<Road> cycled = new ArrayList<>();
+        List<Road> walked = new ArrayList<>();
         for (Road road : city.city().roads().roads()) {
             if (Math.hypot(road.worldX(0.5) - city.camera().x(), road.worldZ(0.5) - city.camera().z()) > reach) {
                 continue;
+            }
+            if (road.type().extra == RoadType.Extra.BIKE && traffic.cyclists() > 0) {
+                cycled.add(road);
+            } else if (road.type() == RoadType.PEDESTRIAN && !road.isOver()) {
+                walked.add(road);
             }
             for (boolean forward : new boolean[] {true, false}) {
                 if (traffic.load(road, forward) > 0) {
@@ -243,12 +258,17 @@ final class TrafficScenery implements AutoCloseable {
             }
         }
         ways = near;
+        lanes = cycled;
+        walks = walked;
         lit = city.city().roads().roads().stream().flatMapToInt(road -> IntStream.of(road.start(), road.end())).distinct()
                 .filter(node -> city.city().roads().hasLights(node) && Math.hypot(Grid.center(Road.nodeX(node)) - city.camera().x(), Grid.center(Road.nodeZ(node)) - city.camera().z()) < reach).toArray();
     }
 
     @Nullable
     private Way pick(boolean onFoot) {
+        if (onFoot && !walks.isEmpty() && random.nextInt(3) > 0) {
+            return new Way(walks.get(random.nextInt(walks.size())), true, 0); // donde mas gente pasea
+        }
         double roll = random.nextDouble() * wantedCars;
         for (Way way : ways) {
             roll -= way.weight;
@@ -308,7 +328,7 @@ final class TrafficScenery implements AutoCloseable {
             if (next.type() == road.type() && next.direction() == road.direction()) {
                 return side;
             }
-            boolean toHighway = next.type() == RoadType.HIGHWAY;
+            boolean toHighway = next.type().isHighway();
             return lanes[toHighway ? lanes.length - 1 : random.nextInt(lanes.length)];
         }
 
@@ -317,6 +337,35 @@ final class TrafficScenery implements AutoCloseable {
             double wanted = DRIVE * road.type().speed() * pace * (1 - 0.7 * Math.min(1, full)) * (1 - 0.5 * turning());
             wanted = Math.min(wanted, Math.max(0, room) * 2.5);
             speed += (wanted - speed) * Math.min(1, seconds * (wanted < speed ? 8 : 2));
+            stuck = pace > 0 && speed < 0.3 ? stuck + seconds : 0;
+        }
+    }
+
+    /** Una bici, que no sale de los carriles bici. */
+    private final class Bike extends Car {
+        Bike(Road road, boolean forward, double done) {
+            super(road, forward, done, Vehicle.BIKE, Vehicle.paint(random.nextInt(1000)));
+            side = middle(road);
+        }
+
+        private static double middle(Road road) {
+            return (road.type().extraFrom + road.type().extraTo) / 2.0;
+        }
+
+        @Override
+        void choose(RoadNetwork network) {
+            List<Road> on = network.at(node()).stream().filter(other -> other.type().extra == RoadType.Extra.BIKE && other.key() != road.key()).toList();
+            next = on.isEmpty() ? null : on.get(random.nextInt(on.size()));
+            if (next != null) {
+                nextForward = next.start() == node();
+                nextSide = middle(next);
+            }
+        }
+
+        @Override
+        void drive(double seconds, double pace, double room) {
+            double wanted = Math.min(4.2 * pace * (1 - 0.4 * turning()), Math.max(0, room) * 2.5);
+            speed += (wanted - speed) * Math.min(1, seconds * 4);
             stuck = pace > 0 && speed < 0.3 ? stuck + seconds : 0;
         }
     }
@@ -380,7 +429,7 @@ final class TrafficScenery implements AutoCloseable {
 
         Walker(ClientLevel level, Road road, boolean forward) {
             super(road, forward, random.nextDouble());
-            side = kerb(road);
+            side = road.type() == RoadType.PEDESTRIAN ? 0.8 + 1.8 * random.nextDouble() : kerb(road);
             villager = EntityType.VILLAGER.create(level);
             if (villager != null) {
                 villager.setVillagerData(new VillagerData(BuiltInRegistries.VILLAGER_TYPE.getRandom(random).orElseThrow().value(),
@@ -530,7 +579,7 @@ final class TrafficScenery implements AutoCloseable {
         List<Car> all = new ArrayList<>(cars);
         all.addAll(buses);
         for (Car car : all) {
-            if (!isFar(car)) {
+            if (!isFar(car) && car.kind != Vehicle.BIKE) {
                 Vehicle.lights(out, car.position().subtract(eye), car.heading(), car.slope(), car.kind.length / 2, night, true);
             }
         }

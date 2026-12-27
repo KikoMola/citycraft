@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  * por el camino mas corto. No se guarda: sale de lo construido y de los vecinos.
  */
 public final class Traffic {
-    public static final Traffic NONE = new Traffic(Map.of(), 0, 0, List.of(), Trams.NONE, List.of(), RoadNetwork.EMPTY);
+    public static final Traffic NONE = new Traffic(Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), RoadNetwork.EMPTY);
     /** Viajes al dia, de ida, por cada cien vecinos. */
     private static final int TRIPS = 60;
     /** De ellos, los que van fuera de la ciudad. */
@@ -35,6 +35,7 @@ public final class Traffic {
     private final Map<Integer, Integer> loads;
     private final int trips;
     private final int jam;
+    private final int cyclists;
     private final List<Line> lines;
     private final Trams trams;
     private final List<Integer> tramRiders;
@@ -70,10 +71,11 @@ public final class Traffic {
     public record Line(@Nullable Route route, int riders) {
     }
 
-    private Traffic(Map<Integer, Integer> loads, int trips, int jam, List<Line> lines, Trams trams, List<Integer> tramRiders, RoadNetwork network) {
+    private Traffic(Map<Integer, Integer> loads, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, RoadNetwork network) {
         this.loads = loads;
         this.trips = trips;
         this.jam = jam;
+        this.cyclists = cyclists;
         this.lines = lines;
         this.trams = trams;
         this.tramRiders = tramRiders;
@@ -108,6 +110,11 @@ public final class Traffic {
     /** Cuanta de la gente que se mueve lo hace en un atasco, de 0 a 100. */
     public int jam() {
         return jam;
+    }
+
+    /** Los que van al dia en bici, de ida, en lugar de en coche. */
+    public int cyclists() {
+        return cyclists;
     }
 
     private static int way(Road road, boolean forward) {
@@ -192,6 +199,7 @@ public final class Traffic {
         Road border = graph.border();
         Tree outside = border == null ? null : graph.tree(border);
         long total = 0;
+        long bikes = 0;
         for (Building home : homes) {
             Road door = graph.access(home);
             if (door == null) {
@@ -205,6 +213,9 @@ public final class Traffic {
                 int place = (int) Math.floorMod(Noise.hash(home.key(), i, 21), (long) trees.size());
                 long going = (people - abroad) / CHOICES;
                 going -= board(rides, riders, home, places.get(place), going);
+                long pedalling = graph.cycles(trees.get(place), door, going);
+                bikes += pedalling;
+                going -= pedalling;
                 total += graph.travel(trees.get(place), door, going, load);
             }
         }
@@ -237,8 +248,8 @@ public final class Traffic {
         for (int i = routes.size(); i < riders.length; i++) {
             aboard.add((int) (riders[i] / 100));
         }
-        Traffic traffic = new Traffic(loads, (int) (total / 100), 0, lines, trams, aboard, city.roads());
-        return new Traffic(loads, traffic.trips, traffic.countJam(graph), lines, trams, aboard, city.roads());
+        Traffic traffic = new Traffic(loads, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, city.roads());
+        return new Traffic(loads, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, city.roads());
     }
 
     /** De cada cien, los que cogen el autobus si les va bien, y los que suma que vaya siempre por su carril. */
@@ -246,6 +257,10 @@ public final class Traffic {
     private static final int BUS_LANE_SHARE = 30;
     /** Las celdas que ya no compensa ir andando. */
     private static final int WALK = 8;
+
+    /** De cada cien que no cogen nada de eso, los que van en bici si todo el camino tiene carril, y hasta cuantas celdas. */
+    private static final int BIKE_SHARE = 35;
+    private static final int BIKE_REACH = 45;
 
     /** De cada cien, los que cogen el tranvia si les va bien. Va siempre por su via. */
     private static final int TRAM_SHARE = 68;
@@ -352,6 +367,11 @@ public final class Traffic {
             return (int) (roads[way].length() * 100 / roads[way].type().speed());
         }
 
+        /** Si puede pasar un autobus. */
+        private boolean isOpen(int way) {
+            return roads[way].type().hasCars();
+        }
+
         /** Lo que le cuesta a un autobus, que se desvia un poco con tal de ir por su carril. */
         private int busCost(int way) {
             return roads[way].type().extra == RoadType.Extra.BUS ? cost(way) * 2 / 5 : cost(way);
@@ -385,7 +405,7 @@ public final class Traffic {
             Arrays.fill(steps, -1);
             PriorityQueue<Long> queue = new PriorityQueue<>();
             for (int way : leaving.getOrDefault(from, List.of())) {
-                if (last < 0 || turns(network, roads[last], forward[last], roads[way], forward[way])) {
+                if (isOpen(way) && (last < 0 || turns(network, roads[last], forward[last], roads[way], forward[way]))) {
                     costs[way] = busCost(way);
                     queue.add((long) costs[way] << 32 | way);
                 }
@@ -406,7 +426,7 @@ public final class Traffic {
                 }
                 for (int other : leaving.getOrDefault(node, List.of())) {
                     int cost = costs[way] + busCost(other);
-                    if (cost < costs[other] && turns(network, roads[way], forward[way], roads[other], forward[other])) {
+                    if (isOpen(other) && cost < costs[other] && turns(network, roads[way], forward[way], roads[other], forward[other])) {
                         costs[other] = cost;
                         steps[other] = way;
                         queue.add((long) cost << 32 | other);
@@ -496,7 +516,21 @@ public final class Traffic {
             return went ? trips : 0;
         }
 
-        private boolean follow(int[] costs, int[] steps, Road door, long trips, long[] load) {
+        /** De unos viajes, los que se hacen en bici: tantos mas cuanto mas carril bici hay por el camino, si no queda lejos. */
+        long cycles(Tree tree, Road door, long trips) {
+            int best = start(tree.costTo, door);
+            double ride = 0;
+            double all = 0;
+            for (int way = best; way >= 0; way = tree.next[way]) {
+                double length = roads[way].length() / Grid.CELL;
+                all += length;
+                ride += roads[way].type().extra == RoadType.Extra.BIKE || !roads[way].type().hasCars() ? length : 0;
+            }
+            return all == 0 || all > BIKE_REACH || ride == 0 ? 0 : (long) (trips * BIKE_SHARE * ride / all / 100);
+        }
+
+        /** Por que sentido se sale de una puerta, o -1 si no se puede. */
+        private int start(int[] costs, Road door) {
             int best = -1;
             for (boolean ahead : new boolean[] {true, false}) {
                 Integer way = index.get(way(door, ahead));
@@ -504,8 +538,14 @@ public final class Traffic {
                     best = way;
                 }
             }
+            return best;
+        }
+
+        private boolean follow(int[] costs, int[] steps, Road door, long trips, long[] load) {
+            int best = start(costs, door);
             for (int way = best; way >= 0; way = steps[way]) {
-                load[way] += trips;
+                // Por una calle peatonal se va andando hasta donde esta el coche.
+                load[way] += roads[way].type().hasCars() ? trips : 0;
             }
             return best >= 0;
         }

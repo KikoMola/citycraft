@@ -29,7 +29,9 @@ public final class Landscape {
     private static final int PYLON_ROOM = 4;
 
     public enum Paving {
-        ASPHALT, TRAM, BUS, PARKING, SIDEWALK, MEDIAN, VERGE,
+        ASPHALT, TRAM, BUS, BIKE, PARKING, DIRT, SIDEWALK, PLAZA, MEDIAN, VERGE,
+        /** La pantalla que quita el ruido a una autopista. */
+        WALL,
         /** El solar de un edificio. */
         LOT
     }
@@ -384,7 +386,8 @@ public final class Landscape {
         }
 
         int deck() {
-            return (int) Math.round((height() + 1) * 2);
+            // Un camino de tierra no tiene losas: sube de bloque en bloque.
+            return paving == Paving.DIRT ? 2 * (int) Math.round(height() + 1) : (int) Math.round((height() + 1) * 2);
         }
     }
 
@@ -407,11 +410,17 @@ public final class Landscape {
         if (type.extra != RoadType.Extra.NONE && distance < type.sidewalk) {
             double side = ((pz - road.worldZ(0)) * (road.worldX(1) - road.worldX(0)) - (px - road.worldX(0)) * (road.worldZ(1) - road.worldZ(0))) / road.length();
             RoadType.Extra here = type.at(road.reversed() ? -side : side);
+            if (here == RoadType.Extra.WALLS) {
+                return opens(road.start(), px, pz) || opens(road.end(), px, pz) ? Paving.ASPHALT : Paving.WALL;
+            }
             if (here != RoadType.Extra.NONE) {
-                return here == RoadType.Extra.BUS ? Paving.BUS : here == RoadType.Extra.TRAM ? Paving.TRAM : hasParking(road) ? Paving.PARKING : Paving.SIDEWALK;
+                return here == RoadType.Extra.BIKE ? Paving.BIKE : here == RoadType.Extra.BUS ? Paving.BUS : here == RoadType.Extra.TRAM ? Paving.TRAM : hasParking(road) ? Paving.PARKING : Paving.SIDEWALK;
             }
         }
-        return distance < type.asphalt ? Paving.ASPHALT : distance < type.sidewalk ? Paving.SIDEWALK : distance < type.half ? Paving.VERGE : null;
+        if (type == RoadType.PEDESTRIAN) {
+            return Paving.PLAZA;
+        }
+        return distance < type.asphalt ? type == RoadType.DIRT_ROAD ? Paving.DIRT : Paving.ASPHALT : distance < type.sidewalk ? Paving.SIDEWALK : distance < type.half ? Paving.VERGE : null;
     }
 
     /** Junto a un cruce no se aparca. */
@@ -488,6 +497,21 @@ public final class Landscape {
         return new HashSet<>(regions.getOrDefault(region(chunkX, chunkZ), List.of()));
     }
 
+    /** El macetero de una calle peatonal, en el lado que no lleva farola, o {@code null}. */
+    @Nullable
+    public Lamp planter(Road road) {
+        if (road.type() != RoadType.PEDESTRIAN || road.isOver() || road.isDiagonal() || (road.x() + road.z()) % 2 == 0 || network.isJunction(road.start()) || network.isJunction(road.end())) {
+            return null;
+        }
+        double side = Math.floorDiv(road.x() + road.z(), 2) % 2 == 0 ? 3.5 : -3.5;
+        double dx = (road.worldX(1) - road.worldX(0)) / road.length();
+        double dz = (road.worldZ(1) - road.worldZ(0)) / road.length();
+        int x = (int) Math.floor(road.worldX(0.5) - dz * side);
+        int z = (int) Math.floor(road.worldZ(0.5) + dx * side);
+        Column column = column(x, z);
+        return column.paving() != Paving.PLAZA || column.bridge() || column.deck() % 2 != 0 ? null : new Lamp(x, z, false);
+    }
+
     private List<Building> lotsNear(int x, int z) {
         return lots.isEmpty() ? List.of() : buildingsNear(Math.floorDiv(x, REGION), Math.floorDiv(z, REGION));
     }
@@ -534,6 +558,6 @@ public final class Landscape {
             z = (int) Math.floor(ring.centerZ() + (road.worldZ(0.5) - ring.centerZ()) * away);
         }
         Column column = column(x, z);
-        return column.paving() != Paving.SIDEWALK || column.edge() ? null : new Lamp(x, z, power.served().contains(road.start()));
+        return column.paving() != Paving.SIDEWALK && column.paving() != Paving.PLAZA || column.edge() ? null : new Lamp(x, z, power.served().contains(road.start()));
     }
 }

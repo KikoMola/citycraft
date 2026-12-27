@@ -56,6 +56,7 @@ import io.github.kikomola.citycraft.core.Resource;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.RoadUpgrade;
 import io.github.kikomola.citycraft.core.RoundaboutDraft;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Stall;
@@ -89,7 +90,9 @@ public class CityScreen extends Screen {
     private static final int TOP_BUTTON = 18;
     private static final int ROAD = 34;
     private static final int ROAD_HEIGHT = 22;
-    private static final int ROAD_PANEL = 56;
+    private static final int ROAD_PANEL = 81;
+    /** Lo que puede llevar una carretera, en el orden de sus botones. */
+    private static final List<RoadType.Extra> EXTRAS = List.of(RoadType.Extra.NONE, RoadType.Extra.PARKING, RoadType.Extra.BIKE, RoadType.Extra.BUS, RoadType.Extra.TRAM, RoadType.Extra.TRAM_SIDE, RoadType.Extra.WALLS);
     private static final int POWER = 34;
     private static final int ZONE = 26;
     private static final int LINE = 21;
@@ -427,53 +430,62 @@ public class CityScreen extends Screen {
     }
 
     private void roadButtons(RoadTool tool) {
-        int x = roadPanelX() + 6;
+        int left = roadPanelX() + 6;
         int y = roadPanelY() + 28;
-        for (RoadType type : RoadTool.TYPES) {
-            UiButton button = UiButton.icon(x, y, ROAD, ROAD_HEIGHT, Component.translatable("citycraft.road." + type.id()),
+        for (int i = 0; i < RoadTool.TYPES.size(); i++) {
+            RoadType type = RoadTool.TYPES.get(i);
+            UiButton button = UiButton.icon(left + i * (ROAD + 3), y, ROAD, ROAD_HEIGHT, Component.translatable("citycraft.road." + type.id()),
                     (g, fx, fy, w, h, color) -> roadIcon(g, type, fx + 3, fy + h / 2, w - 6), () -> tool.setType(type));
             button.setTooltip(Tooltip.create(Component.translatable("citycraft.road." + type.id() + ".desc")));
             roads.put(type, addRenderableWidget(button));
-            x += ROAD + 3;
         }
-        for (int i = 0; i < 2; i++) {
-            boolean ring = i == 1;
-            UiButton tab = UiButton.icon(roadPanelX() + 6 + i * (TAB + 3), roadPanelY() - TAB - 1, TAB, TAB, Component.translatable(ring ? "citycraft.roundabouts" : "citycraft.tool.roads"),
+        for (RoadTool.Page page : RoadTool.Page.values()) {
+            UiButton tab = UiButton.icon(left + page.ordinal() * (TAB + 3), roadPanelY() - TAB - 1, TAB, TAB, Component.translatable(page.key()),
                     (g, fx, fy, w, h, color) -> {
-                        if (ring) {
-                            ringIcon(g, RoadType.ROUNDABOUT_TREES, fx + w / 2, fy + h / 2, 7);
-                        } else {
-                            roadIcon(g, RoadType.STREET, fx + 3, fy + h / 2, w - 6);
+                        switch (page) {
+                            case TRACE -> roadIcon(g, RoadType.STREET, fx + 3, fy + h / 2, w - 6);
+                            case UPGRADE -> Ui.icon(g, Ui.UPGRADE, fx + (w - Ui.UPGRADE[0].length()) / 2, fy + (h - Ui.UPGRADE.length) / 2, color);
+                            case RINGS -> ringIcon(g, RoadType.ROUNDABOUT_TREES, fx + w / 2, fy + h / 2, 7);
                         }
-                    }, () -> tool.setRings(ring));
+                    }, () -> tool.setPage(page));
             tab.setTooltip(Tooltip.create(tab.getMessage()));
             ways.add(addRenderableWidget(tab));
         }
         for (int i = 0; i < RoadTool.RINGS.size(); i++) {
             RoadType type = RoadTool.RINGS.get(i);
-            UiButton button = UiButton.icon(roadPanelX() + 6 + i * (ROAD + 3), y, ROAD, ROAD_HEIGHT, Component.translatable("citycraft.road." + type.id()),
+            UiButton button = UiButton.icon(left + i * (ROAD + 3), y, ROAD, ROAD_HEIGHT, Component.translatable("citycraft.road." + type.id()),
                     (g, fx, fy, w, h, color) -> ringIcon(g, type, fx + w / 2, fy + h / 2, type.ring == 2 ? 7 : 9), () -> tool.setRing(type));
             button.setTooltip(Tooltip.create(button.getMessage()));
             rings.put(type, addRenderableWidget(button));
         }
-        x += 6;
-        for (RoadType.Extra extra : RoadType.Extra.values()) {
+        int x = left;
+        y += ROAD_HEIGHT + 3;
+        for (RoadType.Extra extra : EXTRAS) {
             String[] glyph = switch (extra) {
                 case NONE -> Ui.PLAIN;
                 case PARKING -> Ui.PARKING;
                 case BUS -> Ui.BUS;
+                case BIKE -> Ui.BIKE;
                 case TRAM -> Ui.TRACK;
                 case TRAM_SIDE -> Ui.TRACK_SIDE;
+                case WALLS -> Ui.WALLS;
+            };
+            int tint = switch (extra) {
+                case NONE -> Ui.TEXT;
+                case PARKING, WALLS -> 0xFF6CC8F5;
+                case BUS -> 0xFFF08A6C;
+                case BIKE -> 0xFF7FD08A;
+                case TRAM, TRAM_SIDE -> 0xFFE8604C;
             };
             UiButton button = UiButton.icon(x, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.extra." + extra.id()),
                     (g, fx, fy, w, h, color) -> Ui.icon(g, glyph, fx + (w - glyph[0].length()) / 2, fy + (h - glyph.length) / 2,
-                            tool.type().with(extra) == null ? 0xFF6A7888 : extra == RoadType.Extra.PARKING ? 0xFF6CC8F5 : extra == RoadType.Extra.BUS ? 0xFFF08A6C : extra == RoadType.Extra.NONE ? color : 0xFFE8604C),
+                            tool.type().with(extra) == null ? 0xFF6A7888 : extra == RoadType.Extra.NONE ? color : tint),
                     () -> tool.setExtra(extra));
             button.setTooltip(Tooltip.create(button.getMessage()));
             extras.put(extra, addRenderableWidget(button));
             x += ROAD_HEIGHT + 3;
         }
-        x += 6;
+        x = roadPanelX() + roadPanelWidth() - 6 - 3 * ROAD_HEIGHT - 6;
         straight = addRenderableWidget(UiButton.icon(x, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.straight"),
                 UiButton.glyph(Ui.STRAIGHT), () -> tool.setCorner(false)));
         corner = addRenderableWidget(UiButton.icon(x + ROAD_HEIGHT + 3, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.corner"),
@@ -673,8 +685,16 @@ public class CityScreen extends Screen {
             g.drawString(font, name, x + UTILITY_PANEL_WIDTH - 8 - font.width(name), y + 7, district.branch() == null ? Ui.MUTED : Ui.TEXT, false);
             return;
         }
-        int people = city.city().utilities().buildings().stream().filter(building -> city.city().districts().at(building.key()) == tool.chosen() && city.city().life().containsKey(building.key()))
-                .mapToInt(building -> Math.max(0, city.city().life().get(building.key()).people())).sum();
+        // Lo que pasa dentro de cada edificio solo lo sabe el servidor: aqui se reparten los vecinos entre las viviendas.
+        int housing = 0;
+        int here = 0;
+        for (Building building : city.city().utilities().buildings()) {
+            if (building.kind().zone != null && building.kind().zone.group == Zone.Group.HOMES && !building.abandoned()) {
+                housing += building.room();
+                here += city.city().districts().at(building.key()) == tool.chosen() ? building.room() : 0;
+            }
+        }
+        int people = housing == 0 ? 0 : (int) Math.round((double) city.city().population() * here / housing);
         figure(g, "district.people", people, x + UTILITY_PANEL_WIDTH - 8, y + 7, 1, false);
     }
 
@@ -704,6 +724,9 @@ public class CityScreen extends Screen {
             int w = font.width(name) + 12;
             int x = Math.round(at.x * width) - w / 2;
             int y = Math.round(at.y * height) - 8;
+            if (y + 15 > height - BAR) {
+                return;
+            }
             Ui.box(g, x, y, w, 15, Ui.PANEL, 0xFF000000 | DistrictTool.color(id));
             g.drawString(font, name, x + 6, y + 4, Ui.TEXT, false);
         });
@@ -748,7 +771,7 @@ public class CityScreen extends Screen {
     }
 
     private static int roadPanelWidth() {
-        return RoadTool.TYPES.size() * (ROAD + 3) + 6 + RoadType.Extra.values().length * (ROAD_HEIGHT + 3) + 6 + 3 * (ROAD_HEIGHT + 3) + 9;
+        return RoadTool.TYPES.size() * (ROAD + 3) + 9;
     }
 
     private int roadPanelX() {
@@ -859,22 +882,23 @@ public class CityScreen extends Screen {
         repay.setMessage(Component.translatable("citycraft.budget.repay", Ui.number(city.city().budget().owed())));
         RoadTool road = city.roadTool();
         roads.forEach((type, button) -> {
-            button.visible = city.tool() == Tool.ROADS && !road.rings();
+            button.visible = city.tool() == Tool.ROADS && road.page() != RoadTool.Page.RINGS;
+            button.active = road.page() == RoadTool.Page.TRACE || type != RoadType.RAMP;
             button.setSelected(type == road.type().base);
         });
         extras.forEach((extra, button) -> {
-            button.visible = city.tool() == Tool.ROADS && !road.rings();
+            button.visible = city.tool() == Tool.ROADS && road.page() != RoadTool.Page.RINGS;
             button.active = road.type().with(extra) != null;
             button.setSelected(extra == road.type().extra);
         });
         over.setSelected(road.over());
-        over.visible = straight.visible = corner.visible = city.tool() == Tool.ROADS && !road.rings();
+        over.visible = straight.visible = corner.visible = city.tool() == Tool.ROADS && road.page() == RoadTool.Page.TRACE;
         for (int i = 0; i < ways.size(); i++) {
             ways.get(i).visible = city.tool() == Tool.ROADS;
-            ways.get(i).setSelected(road.rings() == (i == 1));
+            ways.get(i).setSelected(road.page().ordinal() == i);
         }
         rings.forEach((type, button) -> {
-            button.visible = city.tool() == Tool.ROADS && road.rings();
+            button.visible = city.tool() == Tool.ROADS && road.page() == RoadTool.Page.RINGS;
             button.setSelected(type == road.ring());
         });
         straight.setSelected(!road.corner());
@@ -1061,10 +1085,14 @@ public class CityScreen extends Screen {
         int y = roadPanelY();
         int w = roadPanelWidth();
         Ui.panel(g, x, y, w, ROAD_PANEL);
-        RoadType type = tool.rings() ? tool.ring() : tool.type();
+        RoadType type = tool.page() == RoadTool.Page.RINGS ? tool.ring() : tool.type();
         String key = "citycraft.road." + type.id();
         Ui.heading(g, Component.translatable(key), x + 8, y + 6);
         g.drawString(font, Component.translatable(key + ".desc"), x + 8, y + 17, Ui.MUTED, false);
+        if (tool.page() == RoadTool.Page.UPGRADE) {
+            Component how = Component.translatable("citycraft.roads.upgrade.how");
+            g.drawString(font, how, x + 6 + EXTRAS.size() * (ROAD_HEIGHT + 3) + 6, y + 28 + ROAD_HEIGHT + 10, Ui.MUTED, false);
+        }
         String cost = Ui.number(type.ring > 0 ? 2 * City.refund(new Road(0, 0, 0, type, false, 0)) : type.cost);
         money(g, cost, x + w - 8 - font.width(cost), y + 6, Ui.MONEY);
     }
@@ -1382,6 +1410,7 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable(view.key()), 12, y, Ui.TEXT, false);
         List<Component> figures = switch (view) {
             case TRAFFIC -> List.of(Component.translatable("citycraft.traffic.trips", Ui.number(city.traffic().trips())),
+                    Component.translatable("citycraft.traffic.cyclists", Ui.number(city.traffic().cyclists())),
                     Component.translatable("citycraft.traffic.jam", city.traffic().jam()));
             case VALUE -> List.of(Component.translatable("citycraft.view.average", city.land().averageValue()));
             case POLLUTION -> List.of(Component.translatable("citycraft.view.homes", city.land().averagePollution()));
@@ -1650,6 +1679,12 @@ public class CityScreen extends Screen {
             RoundaboutDraft ring = city.roadTool().ringDraft();
             amount = Ui.number(ring.cost());
             problem = ring.problem() == null ? null : Component.translatable("citycraft.problem." + ring.problem().id());
+        } else if (city.tool() == Tool.ROADS && city.roadTool().upgrade() != null) {
+            RoadUpgrade upgrade = city.roadTool().upgrade();
+            boolean turns = city.roadTool().target().type() == city.roadTool().type();
+            amount = turns || upgrade.problem() == RoadDraft.Problem.KIND ? null : Ui.number(upgrade.cost());
+            note = turns ? Component.translatable("citycraft.roads.turn") : upgrade.razed().isEmpty() ? null : Component.translatable("citycraft.roads.razed", upgrade.razed().size());
+            problem = upgrade.problem() == null ? null : Component.translatable("citycraft.problem." + upgrade.problem().id());
         } else if (city.tool() == Tool.ROADS && city.roadTool().draft() != null) {
             RoadDraft draft = city.roadTool().draft();
             amount = draft.roads().isEmpty() ? null : Ui.number(draft.cost());
@@ -1685,7 +1720,7 @@ public class CityScreen extends Screen {
             amount = City.canDemolish(road) ? "+" + Ui.number(City.refund(road)) : null;
             problem = City.canDemolish(road) ? null : Component.translatable("citycraft.problem.keep_highway");
         }
-        if (amount == null && problem == null) {
+        if (amount == null && problem == null && note == null) {
             return;
         }
         int inner = Math.max(note == null ? 0 : font.width(note), Math.max(amount == null ? 0 : font.width(amount) + 14, problem == null ? 0 : font.width(problem)));
@@ -1727,6 +1762,40 @@ public class CityScreen extends Screen {
     }
 
     private static void roadIcon(GuiGraphics g, RoadType type, int x, int centerY, int w) {
+        if (type == RoadType.DIRT_ROAD || type == RoadType.PEDESTRIAN) {
+            boolean dirt = type == RoadType.DIRT_ROAD;
+            g.fill(x, centerY - 5, x + w, centerY + 5, dirt ? 0xFF94703F : 0xFF9A6C57);
+            for (int i = 0; i < w - 2; i += 4) {
+                g.fill(x + i + 1, centerY - 4 + i * 5 % 8, x + i + 3, centerY - 3 + i * 5 % 8, dirt ? 0xFF7A5A30 : 0xFFB98A74);
+            }
+            if (!dirt) {
+                g.fill(x + 6, centerY - 4, x + 10, centerY - 1, 0xFF5E9A48);
+                g.fill(x + w - 10, centerY + 1, x + w - 6, centerY + 4, 0xFF5E9A48);
+            }
+            return;
+        }
+        if (type == RoadType.HIGHWAY_ONE_WAY) {
+            g.fill(x, centerY - 5, x + w, centerY + 5, 0xFF3B4048);
+            g.fill(x, centerY - 5, x + w, centerY - 4, 0xFFD9DADB);
+            g.fill(x, centerY + 4, x + w, centerY + 5, 0xFFD9DADB);
+            for (int side = -2; side <= 2; side += 4) {
+                int tip = x + w / 2 + 6;
+                g.fill(x + w / 2 - 7, centerY + side, tip, centerY + side + 1, Ui.TEXT);
+                g.fill(tip - 3, centerY + side - 1, tip - 2, centerY + side + 2, Ui.TEXT);
+            }
+            return;
+        }
+        if (type == RoadType.BOULEVARD) {
+            g.fill(x, centerY - 9, x + w, centerY + 9, 0xFFA9AFB6);
+            g.fill(x, centerY - 8, x + w, centerY + 8, 0xFF3B4048);
+            g.fill(x, centerY - 1, x + w, centerY + 1, 0xFF6C9A48);
+            for (int dash = x + 1; dash < x + w - 2; dash += 6) {
+                for (int side : new int[] {-6, -4, 3, 5}) {
+                    g.fill(dash, centerY + side, dash + 3, centerY + side + 1, 0xFFD9DADB);
+                }
+            }
+            return;
+        }
         if (type == RoadType.HIGHWAY) {
             g.fill(x, centerY - 8, x + w, centerY + 8, 0xFF3B4048);
             g.fill(x, centerY - 1, x + w, centerY + 1, 0xFF6C9A48);

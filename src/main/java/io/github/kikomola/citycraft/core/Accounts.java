@@ -59,7 +59,7 @@ public record Accounts(long homes, long shops, long industry, long offices, long
         // Un empleo sin nadie que lo ocupe no da nada.
         long jobs = Math.max(1, shopJobs + industryJobs + officeJobs);
         long taken = Math.min(jobs, Demand.workers(city.population()));
-        long roads = city.roads().roads().stream().filter(road -> road.type() != RoadType.HIGHWAY).mapToLong(road -> road.type().cost).sum() / ROAD_LIFE;
+        long roads = city.roads().roads().stream().filter(road -> road.type().base != RoadType.HIGHWAY).mapToLong(road -> road.type().cost).sum() / ROAD_LIFE;
         Budget budget = city.budget();
         return new Accounts((long) city.population() * PER_RESIDENT * budget.homes() * homesTaxed / Math.max(1, rooms) / 10_000 * (100 + STUDIED_HOMES * city.studies() / City.EDUCATED) / 100,
                 shopsTaxed * taken * PER_JOB * budget.shops() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100,

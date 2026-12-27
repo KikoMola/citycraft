@@ -93,7 +93,7 @@ public final class RoadNetwork {
     /** Si en un cruce hay semaforos: donde a una avenida se le une otra calle. */
     public boolean hasLights(int node) {
         List<Road> here = at(node);
-        return here.size() > 2 && here.stream().allMatch(road -> road.type().street && road.type().ring == 0) && here.stream().anyMatch(road -> road.type().base == RoadType.AVENUE);
+        return here.size() > 2 && here.stream().allMatch(road -> road.type().street && road.type().ring == 0) && here.stream().anyMatch(road -> road.type().isAvenue());
     }
 
     /** Los tramos que salen de una celda. */
@@ -116,16 +116,16 @@ public final class RoadNetwork {
     /** Lo mismo que {@link #at}, sin las rampas que salen de una autopista: para ella no son un cruce. */
     public List<Road> main(int node) {
         List<Road> here = at(node);
-        if (here.size() < 3 || here.stream().anyMatch(road -> road.type() != RoadType.RAMP && road.type() != RoadType.HIGHWAY)) {
+        if (here.size() < 3 || here.stream().anyMatch(road -> road.type() != RoadType.RAMP && !road.type().isHighway())) {
             return here;
         }
-        List<Road> highway = here.stream().filter(road -> road.type() == RoadType.HIGHWAY).toList();
+        List<Road> highway = here.stream().filter(road -> road.type().isHighway()).toList();
         return highway.size() == 2 ? highway : here;
     }
 
     /** Si una autopista pasa de largo por un nodo. */
     public boolean isHighway(int node) {
-        return at(node).stream().filter(road -> road.type() == RoadType.HIGHWAY).count() > 1;
+        return at(node).stream().filter(road -> road.type().isHighway()).count() > 1;
     }
 
     public boolean hasNode(int node) {
@@ -144,13 +144,13 @@ public final class RoadNetwork {
     /** Si en una celda se cruzan carreteras, o cambia la clase: ahi se interrumpen medianas y lineas. */
     public boolean isJunction(int node) {
         List<Road> here = main(node);
-        return here.size() > 2 || here.size() == 2 && here.get(0).type() != here.get(1).type();
+        return here.size() > 2 || here.size() == 2 && !here.get(0).type().continues(here.get(1).type());
     }
 
     /** Si por una celda la carretera sigue recta y sin cambiar de clase. */
     boolean isThrough(int node) {
         List<Road> here = main(node);
-        return here.size() == 2 && here.get(0).type() == here.get(1).type() && here.get(0).direction() == here.get(1).direction();
+        return here.size() == 2 && here.get(0).type().continues(here.get(1).type()) && here.get(0).direction() == here.get(1).direction();
     }
 
     /** El tramo que pasa por un punto, o {@code null} si no hay ninguno. */

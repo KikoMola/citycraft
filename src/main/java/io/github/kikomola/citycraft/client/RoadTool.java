@@ -1,6 +1,9 @@
 package io.github.kikomola.citycraft.client;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
@@ -11,6 +14,7 @@ import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.RoadUpgrade;
 import io.github.kikomola.citycraft.core.Roundabout;
 import io.github.kikomola.citycraft.core.RoundaboutDraft;
 import io.github.kikomola.citycraft.network.Payloads;
@@ -19,17 +23,27 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Lo que se tiene entre manos al trazar o demoler carreteras. Se puede trazar arrastrando o con dos clics. */
 public final class RoadTool {
-    public static final List<RoadType> TYPES = Stream.of(RoadType.values()).filter(type -> type.buildable && type.base == type).toList();
+    /** Las que se pueden trazar, de menos a mas. */
+    public static final List<RoadType> TYPES = List.of(RoadType.DIRT_ROAD, RoadType.PEDESTRIAN, RoadType.ONE_WAY, RoadType.ONE_WAY_DOUBLE, RoadType.STREET, RoadType.AVENUE, RoadType.BOULEVARD,
+            RoadType.HIGHWAY, RoadType.HIGHWAY_ONE_WAY, RoadType.RAMP);
     /** Las rotondas ya hechas. */
     public static final List<RoadType> RINGS = Stream.of(RoadType.values()).filter(type -> type.ring > 0).toList();
     private static final int NONE = -1;
     /** Desde cuantas celdas se engancha una rotonda a un cruce. */
     private static final double HOOK = 1.6;
 
+    /** Trazar, cambiar lo hecho o colocar rotondas. */
+    public enum Page {
+        TRACE, UPGRADE, RINGS;
+
+        public String key() {
+            return "citycraft.roads." + name().toLowerCase(Locale.ROOT);
+        }
+    }
+
     private final ClientCity city;
     private RoadType type = RoadType.STREET;
-    /** Si se estan colocando rotondas, y cual. */
-    private boolean rings;
+    private Page page = Page.TRACE;
     private RoadType ring = RINGS.getFirst();
     @Nullable
     private RoundaboutDraft ringDraft;
@@ -46,6 +60,19 @@ public final class RoadTool {
     @Nullable
     private Road target;
     private int obstacle = NONE;
+
+    // Lo que se cambiaria de clase, y lo que ya se ha cambiado sin soltar el boton.
+    @Nullable
+    private RoadUpgrade upgrade;
+    @Nullable
+    private RoadUpgrade.Order upgradeOrder;
+    @Nullable
+    private City upgradeCity;
+    private final Set<Integer> brushed = new HashSet<>();
+    private boolean brushing;
+    @Nullable
+    private Vec3 last;
+    private boolean onward;
 
     // El ultimo trazado calculado y de que salio.
     @Nullable
@@ -73,13 +100,39 @@ public final class RoadTool {
         type = type.with(extra) == null ? type : type.with(extra);
     }
 
-    public boolean rings() {
-        return rings;
+    public Page page() {
+        return page;
     }
 
-    public void setRings(boolean wanted) {
+    public void setPage(Page wanted) {
         cancel();
-        rings = wanted;
+        page = wanted;
+    }
+
+    /** Lo que se cambiaria de clase ahora, o {@code null} si no hay nada bajo el raton o ya es asi. */
+    @Nullable
+    public RoadUpgrade upgrade() {
+        Road road = target();
+        if (page != Page.UPGRADE || road == null) {
+            return null;
+        }
+        RoadUpgrade.Order order = new RoadUpgrade.Order(road.key(), type, onward);
+        if (!order.equals(upgradeOrder) || upgradeCity == null || upgradeCity.roads() != city.city().roads() || upgradeCity.utilities() != city.city().utilities() || upgradeCity.money() != city.city().money()) {
+            upgradeOrder = order;
+            upgradeCity = city.city();
+            upgrade = RoadUpgrade.of(city.terrain(), upgradeCity, order);
+        }
+        return upgrade;
+    }
+
+    /** Cambia lo que hay bajo el raton. Al arrastrar, cada carretera una sola vez, y sin dar la vuelta a las que ya son de esa clase. */
+    private void brush(boolean first) {
+        RoadUpgrade wanted = upgrade();
+        if (wanted == null || wanted.problem() != null || wanted.roads().stream().anyMatch(road -> brushed.contains(road.key())) || !first && target.type() == type) {
+            return;
+        }
+        wanted.roads().forEach(road -> brushed.add(road.key()));
+        PacketDistributor.sendToServer(new Payloads.Upgrade(upgradeOrder));
     }
 
     public RoadType ring() {
@@ -93,7 +146,7 @@ public final class RoadTool {
     /** La rotonda que se colocaria ahora, o {@code null}. */
     @Nullable
     public RoundaboutDraft ringDraft() {
-        if (!rings || hover == NONE) {
+        if (page != Page.RINGS || hover == NONE) {
             return null;
         }
         int x = Road.nodeX(hover);
@@ -142,12 +195,29 @@ public final class RoadTool {
 
     /** Dice donde esta el raton. @param point el punto del terreno, o {@code null} si no esta sobre el mapa */
     public void hover(@Nullable Vec3 point) {
-        hover = point == null ? NONE : rings && city.tool() == Tool.ROADS ? center(point) : city.city().roads().snap(point.x, point.z);
+        hover = point == null ? NONE : page == Page.RINGS && city.tool() == Tool.ROADS ? center(point) : city.city().roads().snap(point.x, point.z);
         int cell = point == null ? NONE : Road.node(Grid.cell(point.x), Grid.cell(point.z));
         obstacle = point == null || city.city().utilities().isFree(cell) ? NONE : cell;
         target = point == null || obstacle != NONE ? null : city.city().roads().roadAt(point.x, point.z);
         if (point != null && obstacle == NONE && target == null && city.city().utilities().hasPipe(cell)) {
             obstacle = cell;
+        }
+        if (target != null && page == Page.UPGRADE) {
+            aim(point);
+            if (brushing) {
+                brush(false);
+            }
+        }
+        last = point;
+    }
+
+    /** Hacia donde se circularia: al arrastrar, hacia donde se va; si no, hacia el extremo que queda mas cerca. */
+    private void aim(Vec3 point) {
+        if (!brushing) {
+            onward = target.nearest(point.x, point.z) >= 0.5;
+        } else if (last != null) {
+            double along = (point.x - last.x) * (target.worldX(1) - target.worldX(0)) + (point.z - last.z) * (target.worldZ(1) - target.worldZ(0));
+            onward = along == 0 ? onward : along > 0;
         }
     }
 
@@ -168,13 +238,13 @@ public final class RoadTool {
     }
 
     public boolean isDrawing() {
-        return anchor != NONE;
+        return anchor != NONE || brushing;
     }
 
     /** Lo que se construiria ahora mismo, o {@code null} si no se esta trazando nada. */
     @Nullable
     public RoadDraft draft() {
-        if (rings || anchor == NONE || hover == NONE) {
+        if (page != Page.TRACE || anchor == NONE || hover == NONE) {
             return null;
         }
         RoadOrder order = order();
@@ -191,7 +261,13 @@ public final class RoadTool {
     }
 
     public void press() {
-        if (rings) {
+        if (page == Page.UPGRADE) {
+            brushed.clear();
+            brushing = true;
+            brush(true);
+            return;
+        }
+        if (page == Page.RINGS) {
             RoundaboutDraft wanted = ringDraft();
             if (wanted != null && wanted.problem() == null) {
                 PacketDistributor.sendToServer(new Payloads.PlaceRoundabout(ring, wanted.roundabout().x(), wanted.roundabout().z()));
@@ -205,6 +281,10 @@ public final class RoadTool {
     }
 
     public void release() {
+        if (brushing) {
+            brushing = false;
+            return;
+        }
         if (anchor == NONE || hover == NONE) {
             cancel();
             return;
@@ -230,6 +310,7 @@ public final class RoadTool {
         boolean drawing = anchor != NONE;
         anchor = NONE;
         clicking = false;
+        brushing = false;
         return drawing;
     }
 
