@@ -52,6 +52,8 @@ public final class RoadTool {
     private boolean corner;
     /** Si pasa por encima de las carreteras que encuentre, en lugar de cruzarse con ellas. */
     private boolean over;
+    /** Si va por un tunel. */
+    private boolean under;
     /** La celda bajo el raton y aquella en la que se empezo a trazar. */
     private int hover = NONE;
     private int anchor = NONE;
@@ -183,6 +185,21 @@ public final class RoadTool {
 
     public void setOver(boolean over) {
         this.over = over;
+        under &= !over;
+    }
+
+    public boolean under() {
+        return under;
+    }
+
+    public void setUnder(boolean under) {
+        this.under = under;
+        over &= !under;
+    }
+
+    /** Si se esta trazando un tunel: entonces se ve lo que hay bajo tierra. */
+    boolean digs() {
+        return page == Page.TRACE && under;
     }
 
     public boolean corner() {
@@ -198,6 +215,11 @@ public final class RoadTool {
         hover = point == null ? NONE : page == Page.RINGS && city.tool() == Tool.ROADS ? center(point) : city.city().roads().snap(point.x, point.z);
         int cell = point == null ? NONE : Road.node(Grid.cell(point.x), Grid.cell(point.z));
         obstacle = point == null || city.city().utilities().isFree(cell) ? NONE : cell;
+        if (point != null && city.view() == View.UNDERGROUND && city.tool() == Tool.BULLDOZE) {
+            obstacle = NONE;
+            target = city.city().roads().tunnelAt(point.x, point.z);
+            return;
+        }
         target = point == null || obstacle != NONE ? null : city.city().roads().roadAt(point.x, point.z);
         if (point != null && obstacle == NONE && target == null && city.city().utilities().hasPipe(cell)) {
             obstacle = cell;
@@ -257,7 +279,7 @@ public final class RoadTool {
     }
 
     private RoadOrder order() {
-        return new RoadOrder(type, Road.nodeX(anchor), Road.nodeZ(anchor), Road.nodeX(hover), Road.nodeZ(hover), corner, over);
+        return new RoadOrder(type, Road.nodeX(anchor), Road.nodeZ(anchor), Road.nodeX(hover), Road.nodeZ(hover), corner, over, under);
     }
 
     public void press() {

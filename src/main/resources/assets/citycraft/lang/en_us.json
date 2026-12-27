@@ -760,5 +760,13 @@
   "citycraft.road.highway_walls": "Highway with noise barriers",
   "citycraft.road.highway_walls.desc": "Three lanes each way. Hardly makes a sound",
   "citycraft.road.extra.bike": "With bike lanes",
-  "citycraft.road.extra.walls": "With noise barriers"
+  "citycraft.road.extra.walls": "With noise barriers",
+  "citycraft.road.under": "Tunnel",
+  "citycraft.road.under.desc": "Go under everything",
+  "citycraft.help.under": "Tunnel",
+  "citycraft.help.under.key": "X",
+  "citycraft.problem.short": "No room to go down: make it longer",
+  "citycraft.view.underground": "Underground",
+  "citycraft.view.underground.tunnels": "Blocks of tunnel: %s",
+  "citycraft.view.underground.how": "Bulldozing removes a whole tunnel."
 }

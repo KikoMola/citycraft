@@ -39,7 +39,7 @@ public record WaterStatus(Set<Integer> served, int dry, int places, int supply, 
             if (road.type().street) {
                 // Un paso elevado no lleva farolas ni gasta agua, aunque la deja pasar.
                 for (int node : new int[] {road.start(), road.end()}) {
-                    if (!Road.isUp(node)) {
+                    if (Road.isGround(node)) {
                         needs.put(node, STREET);
                     }
                 }

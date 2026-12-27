@@ -47,6 +47,9 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         Building building = new Building(kind, x, z, Math.max(Terrain.WATER_Y + 1, (int) Math.round((double) sum / (width * depth))), facing, false);
         boolean road = false;
         for (Road other : city.roads().roads()) {
+            if (other.isBuried()) {
+                continue; // por debajo de un edificio puede pasar un tunel
+            }
             double gap = gap(building, other) - other.type().half;
             occupied |= gap < -0.5;
             road |= other.type().street && other.type().ring == 0 && faces(building, other);
@@ -80,7 +83,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
     private static int ahead(RoadNetwork network, Building building) {
         int count = 0;
         for (Road road : network.roads()) {
-            if (!road.type().street || road.type().ring > 0 || road.isOver() || !faces(building, road)) {
+            if (!road.type().street || road.type().ring > 0 || road.isOver() || road.isUnder() || !faces(building, road)) {
                 continue;
             }
             double x = road.worldX(0.5) / Grid.CELL;

@@ -212,6 +212,7 @@ public class CityScreen extends Screen {
     private final Map<RoadType, UiButton> rings = new EnumMap<>(RoadType.class);
     private UiButton corner;
     private UiButton over;
+    private UiButton under;
     /** El puesto de la ciudad cuando se hicieron los botones. */
     private Milestone drawnFor;
     private UiButton help;
@@ -485,7 +486,7 @@ public class CityScreen extends Screen {
             extras.put(extra, addRenderableWidget(button));
             x += ROAD_HEIGHT + 3;
         }
-        x = roadPanelX() + roadPanelWidth() - 6 - 3 * ROAD_HEIGHT - 6;
+        x = roadPanelX() + roadPanelWidth() - 6 - 4 * ROAD_HEIGHT - 9;
         straight = addRenderableWidget(UiButton.icon(x, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.straight"),
                 UiButton.glyph(Ui.STRAIGHT), () -> tool.setCorner(false)));
         corner = addRenderableWidget(UiButton.icon(x + ROAD_HEIGHT + 3, y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.corner"),
@@ -495,6 +496,9 @@ public class CityScreen extends Screen {
                 UiButton.glyph(Ui.OVERPASS), () -> tool.setOver(!tool.over())));
         over.setTooltip(Tooltip.create(Component.translatable("citycraft.hint.key", Component.translatable("citycraft.road.over.desc"), "V")));
         corner.setTooltip(Tooltip.create(corner.getMessage()));
+        under = addRenderableWidget(UiButton.icon(x + 3 * (ROAD_HEIGHT + 3), y, ROAD_HEIGHT, ROAD_HEIGHT, Component.translatable("citycraft.road.under"),
+                UiButton.glyph(Ui.TUNNEL), () -> tool.setUnder(!tool.under())));
+        under.setTooltip(Tooltip.create(Component.translatable("citycraft.hint.key", Component.translatable("citycraft.road.under.desc"), "X")));
     }
 
     private void utilityButtons(UtilityTool tool) {
@@ -892,7 +896,9 @@ public class CityScreen extends Screen {
             button.setSelected(extra == road.type().extra);
         });
         over.setSelected(road.over());
-        over.visible = straight.visible = corner.visible = city.tool() == Tool.ROADS && road.page() == RoadTool.Page.TRACE;
+        under.setSelected(road.under());
+        under.active = road.type() != RoadType.RAMP;
+        under.visible = over.visible = straight.visible = corner.visible = city.tool() == Tool.ROADS && road.page() == RoadTool.Page.TRACE;
         for (int i = 0; i < ways.size(); i++) {
             ways.get(i).visible = city.tool() == Tool.ROADS;
             ways.get(i).setSelected(road.page().ordinal() == i);
@@ -1399,7 +1405,7 @@ public class CityScreen extends Screen {
     }
 
     private int viewPanelHeight() {
-        return 24 + viewRows() * 23 + 52;
+        return 24 + viewRows() * 23 + (ClientCity.current().view() == View.TRAFFIC ? 62 : 52);
     }
 
     /** Las vistas: que ensena la elegida y que quiere decir cada color. */
@@ -1417,6 +1423,7 @@ public class CityScreen extends Screen {
             case POWER -> List.of(Component.translatable("citycraft.power.dark", city.landscape().power().dark()));
             case WATER -> List.of(Component.translatable("citycraft.water.dry", city.landscape().water().dry()));
             case RESOURCES -> List.<Component>of();
+            case UNDERGROUND -> List.of(Component.translatable("citycraft.view.underground.tunnels", Ui.number(city.city().roads().roads().stream().filter(Road::isBuried).count() * Grid.CELL)));
             case EDUCATION -> List.of(Component.translatable("citycraft.view.studies", 100 * city.city().studies() / City.EDUCATED));
             default -> List.of(Component.translatable("citycraft.view.served", Ui.number(city.landscape().coverage().given(view.services.getFirst())),
                     Ui.number(city.landscape().coverage().asked(view.services.getFirst()))));
@@ -1428,7 +1435,11 @@ public class CityScreen extends Screen {
             resources(g, y + 13);
             return;
         }
-        int bar = y + 34;
+        if (view == View.UNDERGROUND) {
+            Ui.paragraph(g, Component.translatable("citycraft.view.underground.how"), 12, y + 24, VIEWS_WIDTH - 16, Ui.MUTED);
+            return;
+        }
+        int bar = y + 14 + 10 * Math.max(2, figures.size());
         for (int i = 0; i < VIEWS_WIDTH - 16; i++) {
             double part = (double) i / (VIEWS_WIDTH - 17);
             int color = switch (view) {
@@ -1469,6 +1480,7 @@ public class CityScreen extends Screen {
             case FIRE -> Ui.icon(g, Ui.HELMET, x + 3, y + 4, 0xFFFF6A4D);
             case LEISURE -> Ui.icon(g, Ui.TREE, x + 3, y + 3, 0xFF7ED957);
             case RESOURCES -> g.renderItem(IndustryPanel.icon(Good.ORE), x, y);
+            case UNDERGROUND -> Ui.icon(g, Ui.TUNNEL, x + 2, y + 3, Ui.TEXT);
         }
     }
 
@@ -1717,7 +1729,7 @@ public class CityScreen extends Screen {
             amount = "+" + Ui.number(city.city().clearRefund(city.roadTool().obstacle()));
         } else if (city.tool() == Tool.BULLDOZE && city.roadTool().target() != null) {
             Road road = city.roadTool().target();
-            amount = City.canDemolish(road) ? "+" + Ui.number(City.refund(road)) : null;
+            amount = !City.canDemolish(road) ? null : "+" + Ui.number(road.isUnder() ? city.city().roads().tunnel(road).stream().mapToLong(City::refund).sum() : City.refund(road));
             problem = City.canDemolish(road) ? null : Component.translatable("citycraft.problem.keep_highway");
         }
         if (amount == null && problem == null && note == null) {
@@ -2105,7 +2117,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "zones", "power", "water", "services", "industry", "bus", "bulldoze", "budget", "goals", "views", "sun", "hide", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "under", "zones", "power", "water", "services", "industry", "bus", "bulldoze", "budget", "goals", "views", "sun", "hide", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         // En una columna si cabe encima de las herramientas, y si no, en dos.
@@ -2211,6 +2223,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_F -> city.toggleTool(Tool.WATER);
             case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
             case GLFW.GLFW_KEY_V -> city.roadTool().setOver(!city.roadTool().over());
+            case GLFW.GLFW_KEY_X -> city.roadTool().setUnder(!city.roadTool().under());
             case GLFW.GLFW_KEY_C -> city.roadTool().setCorner(!city.roadTool().corner());
             case GLFW.GLFW_KEY_T -> city.toggleViews();
             case GLFW.GLFW_KEY_M -> city.toggleBudget();

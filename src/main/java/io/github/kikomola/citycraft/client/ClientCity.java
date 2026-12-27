@@ -511,6 +511,11 @@ public final class ClientCity {
         return districtTool.isSpecialising();
     }
 
+    /** Si se ve lo que hay bajo tierra: con su vista, o al trazar un tunel. */
+    boolean showsUnderground() {
+        return view == View.UNDERGROUND && tool() != Tool.SERVICES || tool() == Tool.ROADS && roadTool.digs();
+    }
+
     /** La capa de una vista de celdas. @param only si solo se quiere uno de sus servicios */
     HeatLayer heat(View wanted, @Nullable Service only) {
         List<Service> services = only == null ? wanted.services : List.of(only);

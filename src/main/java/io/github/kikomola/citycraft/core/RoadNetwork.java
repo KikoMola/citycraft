@@ -113,6 +113,31 @@ public final class RoadNetwork {
         return all;
     }
 
+    /** Los tramos de un tunel que pasan por debajo de una celda. */
+    public List<Road> below(int cell) {
+        return at(cell | Road.DOWN);
+    }
+
+    /** Todo el tunel del que es un tramo, hasta sus bocas. */
+    public List<Road> tunnel(Road road) {
+        List<Road> all = new ArrayList<>(List.of(road));
+        for (int i = 0; i < all.size(); i++) {
+            for (int node : new int[] {all.get(i).start(), all.get(i).end()}) {
+                if (Road.isDown(node)) {
+                    at(node).stream().filter(other -> !all.contains(other)).forEach(all::add);
+                }
+            }
+        }
+        return all;
+    }
+
+    /** El tramo de un tunel que pasa por debajo de un punto, o {@code null}. */
+    @Nullable
+    public Road tunnelAt(double worldX, double worldZ) {
+        return roads.values().stream().filter(Road::isUnder).filter(road -> road.distance(worldX, worldZ) <= road.type().half)
+                .min(java.util.Comparator.<Road>comparingDouble(road -> road.distance(worldX, worldZ)).thenComparingInt(Road::key)).orElse(null);
+    }
+
     /** Lo mismo que {@link #at}, sin las rampas que salen de una autopista: para ella no son un cruce. */
     public List<Road> main(int node) {
         List<Road> here = at(node);
@@ -182,7 +207,7 @@ public final class RoadNetwork {
         }
         int cell = Road.node(Grid.cell(worldX), Grid.cell(worldZ));
         Road road = hasNode(cell) ? null : roadAt(worldX, worldZ);
-        return road == null ? cell : (road.nearest(worldX, worldZ) < 0.5 ? road.start() : road.end()) & ~Road.UP;
+        return road == null ? cell : (road.nearest(worldX, worldZ) < 0.5 ? road.start() : road.end()) & ~(Road.UP | Road.DOWN);
     }
 
     // --- Guardar y mandar ---

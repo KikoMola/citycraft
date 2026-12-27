@@ -118,6 +118,9 @@ final class RoadMarks implements AutoCloseable {
             rails(out, tile);
         }
         for (Road road : city.landscape().network().roads()) {
+            if (road.isBuried()) {
+                continue; // no se ve
+            }
             if (TiledMesh.tileAt(road.worldX(0), road.worldZ(0)) == tile) {
                 Roundabout ring = city.landscape().network().roundabout(road);
                 if (ring != null) {

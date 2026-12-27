@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
@@ -22,6 +23,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         @Nullable Problem problem) {
     /** Cuantas veces mas cuesta un tramo en puente. */
     static final int BRIDGE_FACTOR = 4;
+    private static final int TUNNEL_FACTOR = 6;
     /** Lo mas baja que pasa una calzada sobre el agua. */
     static final int BRIDGE_Y = Terrain.WATER_Y + 3;
     /** A partir de cuantos bloques sobre el suelo se hace un puente y no un terraplen. */
@@ -34,7 +36,9 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     public enum Problem {
         OUTSIDE, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY, WATER,
         /** Una carretera que no se puede cambiar por esa otra. */
-        KIND;
+        KIND,
+        /** Un tunel que no tiene sitio para bajar. */
+        SHORT;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -46,6 +50,9 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         long money = city.money();
         if (!Grid.contains(order.fromX(), order.fromZ()) || !Grid.contains(order.toX(), order.toZ())) {
             return new RoadDraft(List.of(), List.of(), Map.of(), 0, 0, Problem.OUTSIDE);
+        }
+        if (order.under() && order.type() != RoadType.RAMP) {
+            return tunnel(terrain, city, order);
         }
         List<Integer> path = order.path();
         Problem problem = null;
@@ -80,7 +87,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             for (int i = 0; i < path.size() && problem == null; i++) {
                 int node = path.get(i);
                 boolean end = i == 0 || i == path.size() - 1;
-                if (ring.surrounds(node & ~Road.UP) || ring.nodes().contains(node & ~Road.UP) && !(end && ring.ports().contains(node))) {
+                if (ring.surrounds(Road.cell(node)) || ring.nodes().contains(Road.cell(node)) && !(end && ring.ports().contains(node))) {
                     problem = Problem.TOO_CLOSE;
                 }
             }
@@ -103,7 +110,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
                 problem = problem == null ? Problem.CROSSING : problem;
             }
             boolean bridge = isBridge(terrain, road, levels);
-            cost += (long) order.type().cost * (bridge ? BRIDGE_FACTOR : 1);
+            cost += (long) order.type().cost * factor(terrain, road, levels);
             bridges += bridge ? 1 : 0;
             roads.add(road);
         }
@@ -111,6 +118,109 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             problem = blocked(city.utilities(), roads) ? Problem.BLOCKED : tooClose(network, path, roads, levels) ? Problem.TOO_CLOSE : cost > money ? Problem.MONEY : null;
         }
         return new RoadDraft(path, roads, levels, cost, bridges, problem);
+    }
+
+    /** Cuantas veces mas cuesta un tramo de lo que cuesta a ras del suelo. */
+    static int factor(Terrain terrain, Road road, Map<Integer, Integer> levels) {
+        return road.isBuried() ? TUNNEL_FACTOR : !road.isUnder() && isBridge(terrain, road, levels) ? BRIDGE_FACTOR : 1;
+    }
+
+    // --- Tuneles ---
+
+    /**
+     * Un tunel: baja en zanja desde sus extremos, y donde ya le cabe un techo se mete por debajo de todo. Si el terreno sube,
+     * no lo sigue: atraviesa la colina en linea recta.
+     */
+    private static RoadDraft tunnel(Terrain terrain, City city, RoadOrder order) {
+        RoadNetwork network = city.roads();
+        RoadType type = order.type();
+        List<Integer> path = new ArrayList<>(order.path());
+        int last = path.size() - 1;
+        if (last < 1 || path.size() > MAX_LENGTH || path.stream().anyMatch(node -> !Grid.contains(Road.nodeX(node), Road.nodeZ(node)))) {
+            return new RoadDraft(path.subList(0, 1), List.of(), Map.of(path.getFirst(), wanted(terrain, path.getFirst())), 0, 0, last < 1 ? null : Problem.OUTSIDE);
+        }
+        int from = network.hasNode(path.getFirst()) ? network.level(path.getFirst()) : wanted(terrain, path.getFirst());
+        int to = network.hasNode(path.getLast()) ? network.level(path.getLast()) : wanted(terrain, path.getLast());
+        int[] roof = new int[last + 1];
+        int[] deep = new int[last + 1];
+        for (int i = 0; i <= last; i++) {
+            roof[i] = lowest(terrain, city, path.get(i), type.half) - COVER;
+            deep[i] = Math.min(roof[i], (int) Math.round(Noise.lerp((double) i / last, from, to)));
+        }
+        spread(deep, type.maxRise, false);
+        Map<Integer, Integer> levels = new HashMap<>();
+        Problem problem = null;
+        for (int i = 0; i <= last; i++) {
+            int level = Math.max(deep[i], Math.max(from - type.maxRise * i, to - type.maxRise * (last - i)));
+            if (i > 0 && i < last) {
+                int node = path.get(i);
+                if (level <= roof[i]) {
+                    path.set(i, node | Road.DOWN);
+                    for (int dx = -REACH; dx <= REACH && problem == null; dx++) {
+                        for (int dz = -REACH; dz <= REACH; dz++) {
+                            if (network.below(Road.node(Road.nodeX(node) + dx, Road.nodeZ(node) + dz)).stream()
+                                    .anyMatch(other -> other.distance(Grid.center(Road.nodeX(node)), Grid.center(Road.nodeZ(node))) < other.type().half + type.half + 1)) {
+                                problem = Problem.BLOCKED;
+                            }
+                        }
+                    }
+                } else if (network.hasNode(node) && network.level(node) != level) {
+                    problem = Problem.TOO_CLOSE;
+                } else if (terrain.isWater((int) Grid.center(Road.nodeX(node)), (int) Grid.center(Road.nodeZ(node)))) {
+                    problem = Problem.WATER;
+                }
+            }
+            levels.put(path.get(i), level);
+        }
+        List<Road> roads = new ArrayList<>();
+        long cost = 0;
+        for (int i = 0; i < last; i++) {
+            Road road = Road.between(path.get(i), path.get(i + 1), type);
+            roads.add(road);
+            cost += (long) type.cost * factor(terrain, road, levels);
+            if (Math.abs(levels.get(path.get(i)) - levels.get(path.get(i + 1))) > type.maxRise) {
+                problem = Problem.STEEP;
+            }
+        }
+        if (problem == null && roads.stream().noneMatch(Road::isBuried)) {
+            problem = Problem.SHORT;
+        }
+        if (problem == null) {
+            List<Road> open = roads.stream().filter(road -> !road.isBuried()).toList();
+            problem = roads.stream().anyMatch(road -> network.road(road.key()) != null) ? Problem.TOO_CLOSE : blocked(city.utilities(), open) ? Problem.BLOCKED
+                    : tooClose(network, path, open, levels) ? Problem.TOO_CLOSE : cost > city.money() ? Problem.MONEY : null;
+        }
+        return new RoadDraft(path, roads, levels, cost, 0, problem);
+    }
+
+    /** Lo que tiene que haber desde la calzada de un tunel hasta lo de encima: sitio para pasar y un techo. */
+    static final int COVER = 6;
+
+    /** Lo mas bajo que hay encima de donde iria un tunel: el terreno, el fondo del agua, una carretera o un edificio. */
+    private static int lowest(Terrain terrain, City city, int node, int half) {
+        int x = (int) Grid.center(Road.nodeX(node));
+        int z = (int) Grid.center(Road.nodeZ(node));
+        int least = Integer.MAX_VALUE;
+        for (int dx = -half; dx <= half; dx += half / 2) {
+            for (int dz = -half; dz <= half; dz += half / 2) {
+                least = Math.min(least, terrain.groundY(x + dx, z + dz));
+            }
+        }
+        for (int dx = -REACH; dx <= REACH; dx++) {
+            for (int dz = -REACH; dz <= REACH; dz++) {
+                for (Road road : city.roads().around(Road.node(Road.nodeX(node) + dx, Road.nodeZ(node) + dz))) {
+                    if (road.distance(x, z) < road.type().half + half + Grid.CELL) {
+                        least = Math.min(least, Math.min(city.roads().level(road.start()), city.roads().level(road.end())));
+                    }
+                }
+            }
+        }
+        for (Building building : city.utilities().buildings()) {
+            if (building.distance(x, z) < half + Grid.CELL) {
+                least = Math.min(least, building.level());
+            }
+        }
+        return least;
     }
 
     /** Si hay algo que construir y se puede. */
@@ -222,6 +332,10 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
 
     /** Si entre dos tramos que coinciden en planta queda sitio para pasar. */
     private static boolean clears(RoadNetwork network, Road road, Map<Integer, Integer> levels, Road other) {
+        if (road.isBuried() || other.isBuried()) {
+            int above = Math.min(levels.get(road.start()), levels.get(road.end()));
+            return road.isBuried() != other.isBuried() && (road.isBuried() || above - Math.max(network.level(other.start()), network.level(other.end())) >= COVER - 1);
+        }
         if (road.isOver() == other.isOver()) {
             return false;
         }
@@ -252,7 +366,8 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             double midZ = road.worldZ(0.5);
             for (int dx = -reach; dx <= reach; dx++) {
                 for (int dz = -reach; dz <= reach; dz++) {
-                    for (Road other : network.around(Road.node(road.x() + dx, road.z() + dz))) {
+                    int cell = Road.node(road.x() + dx, road.z() + dz);
+                    for (Road other : Stream.concat(network.around(cell).stream(), network.below(cell).stream()).toList()) {
                         if (other.key() == road.key() || clears(network, road, levels, other)) {
                             continue;
                         }

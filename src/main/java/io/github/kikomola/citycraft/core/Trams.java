@@ -296,7 +296,7 @@ public final class Trams {
     /** Si en una celda cabe una estacion: en una recta con via, y no en un cruce ni pegada a el, que alli no cabe el anden. */
     public static boolean canStop(RoadNetwork network, int node) {
         List<Road> here = network.at(node);
-        return !Road.isUp(node) && Grid.contains(Road.nodeX(node), Road.nodeZ(node)) && !here.isEmpty() && here.stream().allMatch(Trams::hasTrack)
+        return Road.isGround(node) && Grid.contains(Road.nodeX(node), Road.nodeZ(node)) && !here.isEmpty() && here.stream().allMatch(Trams::hasTrack)
                 && !network.isJunction(node) && here.stream().noneMatch(road -> network.isJunction(road.start() == node ? road.end() : road.start())) && here.stream().map(Road::direction).distinct().count() == 1;
     }
 
