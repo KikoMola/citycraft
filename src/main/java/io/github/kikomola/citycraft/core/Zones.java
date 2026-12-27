@@ -63,7 +63,7 @@ public final class Zones {
     static List<Front> fronts(RoadNetwork network) {
         Set<Front> fronts = new HashSet<>();
         for (Road road : network.roads()) {
-            if (!road.type().street || road.type().ring > 0 || road.isDiagonal() || road.isOver()) {
+            if (!road.type().street || road.type().ring > 0 || road.isDiagonal() || road.isOver() || road.isUnder()) {
                 continue;
             }
             // Una carretera de este a oeste tiene frentes al norte y al sur, y al reves.

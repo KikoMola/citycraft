@@ -26,7 +26,7 @@ public record Ambience(double traffic, double nature, double water, double fire)
         double moving = 0;
         for (Road road : city.roads().roads()) {
             double away = Math.hypot(road.worldX(0.5) - x, road.worldZ(0.5) - z);
-            if (away < reach) {
+            if (away < reach && !road.isBuried()) {
                 moving += (traffic.load(road, true) + traffic.load(road, false)) * (1 - away / reach);
             }
         }

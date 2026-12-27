@@ -300,8 +300,13 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
             return this;
         }
         Roundabout ring = roads.roundabout(road);
-        List<Integer> keys = ring == null ? List.of(key) : ring.roads().stream().map(Road::key).toList();
-        return pay(-refund(road), roads.without(keys), utilities).withoutLostStations();
+        // Medio tunel no lleva a ninguna parte: se quita entero, como una rotonda.
+        List<Road> gone = ring != null ? ring.roads() : road.isUnder() ? roads.tunnel(road) : List.of(road);
+        if (!gone.stream().allMatch(City::canDemolish)) {
+            return this;
+        }
+        List<Integer> keys = gone.stream().map(Road::key).toList();
+        return pay(-(ring == null ? gone.stream().mapToLong(City::refund).sum() : refund(road)), roads.without(keys), utilities).withoutLostStations();
     }
 
     /** Coloca un edificio con su esquina en una celda. Devuelve la misma ciudad si no se puede. */

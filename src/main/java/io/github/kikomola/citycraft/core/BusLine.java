@@ -47,7 +47,7 @@ public record BusLine(List<Integer> stops) {
 
     /** Si se puede parar en un nodo: en una calle, y no en un paso elevado. */
     public static boolean canStop(RoadNetwork network, int node) {
-        return !Road.isUp(node) && Grid.contains(Road.nodeX(node), Road.nodeZ(node)) && network.at(node).stream().anyMatch(road -> road.type().street && road.type().hasCars());
+        return Road.isGround(node) && Grid.contains(Road.nodeX(node), Road.nodeZ(node)) && network.at(node).stream().anyMatch(road -> road.type().street && road.type().hasCars());
     }
 
     boolean isValid(RoadNetwork network) {

@@ -192,7 +192,7 @@ que el dueño haga su primera partida larga y lo diga.** Lo que pidió:
 Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 
 1. **Mejorar lo ya hecho y carreteras nuevas.** Hecho.
-2. **Túneles** con sus bocas, y una vista subterránea que usará también el metro.
+2. **Túneles** con sus bocas, y una vista subterránea que usará también el metro. Hecho.
 3. **Cruces.** Lo pidió así: en el juego original era horrible y hacía falta un mod (Traffic Manager: President Edition)
    para elegir qué hace cada carril. Se elige a dónde va cada carril, y se ponen semáforos, stops o preferencia. **Los
    tiempos de los semáforos, no**: es demasiado. Además, tres enlaces de autopista prefabricados: diamante, trompeta y
@@ -350,6 +350,15 @@ Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis,
 - Un camino de tierra no tiene losas y sube de bloque en bloque (`Landscape.Mix.deck`).
 - La calle peatonal está en la red, pero tan lenta que solo se usa para llegar a una puerta, y no suma tráfico.
 - Las bicis salen de los viajes que no cogen nada más, según cuánto carril bici hay por el camino (`Traffic.Graph.cycles`).
+
+## Decidido en los túneles
+
+- **Un túnel** es como un paso elevado hacia abajo: sus nodos llevan el bit `Road.DOWN`. Un tramo con un solo extremo así
+  es la zanja que baja hasta la boca (`isUnder`); con los dos, va enterrado (`isBuried`) y para lo de arriba no existe.
+- `RoadDraft.tunnel` decide la altura: seis bloques por debajo de lo que tenga encima, sin subir por las colinas.
+- **`Landscape.Column.under`** es lo que hay debajo de una columna. Por detrás de la boca el terreno no se toca.
+- **`client/Underground`** pone un velo sobre la escena y pinta los túneles sin mirar la profundidad.
+- Hay una sola planta bajo tierra para las carreteras: dos túneles no se cruzan.
 
 ## Decidido en el tráfico
 

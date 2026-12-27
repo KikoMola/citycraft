@@ -6,7 +6,8 @@ package io.github.kikomola.citycraft.core;
  *
  * @param direction de 0 a 3: este, sureste, sur y suroeste
  * @param reversed  si se trazo desde el otro extremo
- * @param up        que extremos pasan por encima de otra carretera: 1, el primero; 2, el segundo
+ * @param up        que extremos pasan por encima de otra carretera: 1, el primero; 2, el segundo. Y los que van por debajo del
+ *                  suelo: 4, el primero; 8, el segundo
  */
 public record Road(int x, int z, int direction, RoadType type, boolean reversed, int up) {
     private static final int[] DX = {1, 1, 0, -1};
@@ -17,9 +18,28 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed,
     /** Los bits de una clave, y donde va lo que no cabe de la clase. */
     private static final int KEYS = (1 << 24) - 1;
     private static final int TYPE_REST = 28;
+    private static final int TYPES = 7;
+    /** El bit de los tramos que van por debajo: sus extremos se guardan donde los de los pasos elevados. */
+    private static final int UNDER = 31;
 
     /** Lo que distingue el nodo de un paso elevado del que tiene debajo, en la misma celda. */
     public static final int UP = 1 << 20;
+    /** Y lo que distingue el de un tunel del que tiene encima. */
+    public static final int DOWN = 1 << 21;
+
+    /** La celda de un nodo, vaya por donde vaya. */
+    public static int cell(int node) {
+        return node & ~(UP | DOWN);
+    }
+
+    /** Si un nodo va a ras del suelo. */
+    public static boolean isGround(int node) {
+        return (node & (UP | DOWN)) == 0;
+    }
+
+    public static boolean isDown(int node) {
+        return (node & DOWN) != 0;
+    }
 
     public static boolean isUp(int node) {
         return (node & UP) != 0;
@@ -30,12 +50,22 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed,
         Road road = between(nodeX(from), nodeZ(from), nodeX(to), nodeZ(to), type);
         int start = road.reversed ? to : from;
         int end = road.reversed ? from : to;
-        return new Road(road.x, road.z, road.direction, type, road.reversed, (isUp(start) ? 1 : 0) | (isUp(end) ? 2 : 0));
+        return new Road(road.x, road.z, road.direction, type, road.reversed, (isUp(start) ? 1 : 0) | (isUp(end) ? 2 : 0) | (isDown(start) ? 4 : 0) | (isDown(end) ? 8 : 0));
     }
 
     /** Si pasa por encima de otra carretera. */
     public boolean isOver() {
-        return up != 0;
+        return (up & 3) != 0;
+    }
+
+    /** Si es de un tunel: va por debajo, o baja hasta su boca. */
+    public boolean isUnder() {
+        return up > 3;
+    }
+
+    /** Si va entero por debajo del suelo. */
+    public boolean isBuried() {
+        return up == 12;
     }
 
     /** El tramo que va de una celda a otra vecina. */
@@ -60,11 +90,11 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed,
     }
 
     public int start() {
-        return node(x, z) | (up & 1) * UP;
+        return node(x, z) | (up & 1) * UP | (up >> 2 & 1) * DOWN;
     }
 
     public int end() {
-        return node(endX(), endZ()) | (up >> 1) * UP;
+        return node(endX(), endZ()) | (up >> 1 & 1) * UP | (up >> 3) * DOWN;
     }
 
     public boolean isDiagonal() {
@@ -120,13 +150,14 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed,
 
     int pack() {
         // Las clases que no cabian en los tres bits de antes llevan el resto arriba, y asi valen las partidas viejas.
-        return type.ordinal() >> 3 << TYPE_REST | key() << 4 | (type.ordinal() & 7) << 1 | (reversed ? 1 : 0);
+        int place = (up | up >> 2) << 22 & KEYS | key() & (1 << 22) - 1;
+        return (isUnder() ? 1 << UNDER : 0) | type.ordinal() >> 3 << TYPE_REST | place << 4 | (type.ordinal() & 7) << 1 | (reversed ? 1 : 0);
     }
 
     static Road unpack(int packed) {
         int key = packed >>> 4 & KEYS;
-        int ordinal = packed >>> TYPE_REST << 3 | packed >> 1 & 7;
+        int ordinal = (packed >>> TYPE_REST & TYPES) << 3 | packed >> 1 & 7;
         RoadType[] types = RoadType.values();
-        return new Road(nodeX(key >> 2), nodeZ(key >> 2), key & 3, types[Math.min(ordinal, types.length - 1)], (packed & 1) != 0, key >> 22);
+        return new Road(nodeX(key >> 2), nodeZ(key >> 2), key & 3, types[Math.min(ordinal, types.length - 1)], (packed & 1) != 0, key >> 22 << (packed >>> UNDER) * 2);
     }
 }

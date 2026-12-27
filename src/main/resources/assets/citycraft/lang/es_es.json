@@ -760,5 +760,13 @@
   "citycraft.road.highway_walls": "Autopista con pantallas",
   "citycraft.road.highway_walls.desc": "Tres carriles por sentido. Apenas se oye",
   "citycraft.road.extra.bike": "Con carril bici",
-  "citycraft.road.extra.walls": "Con pantallas contra el ruido"
+  "citycraft.road.extra.walls": "Con pantallas contra el ruido",
+  "citycraft.road.under": "Túnel",
+  "citycraft.road.under.desc": "Pasar por debajo de todo",
+  "citycraft.help.under": "Túnel",
+  "citycraft.help.under.key": "X",
+  "citycraft.problem.short": "No tiene sitio para bajar: hazlo más largo",
+  "citycraft.view.underground": "Bajo tierra",
+  "citycraft.view.underground.tunnels": "Bloques de túnel: %s",
+  "citycraft.view.underground.how": "Con Demoler se quita un túnel entero."
 }

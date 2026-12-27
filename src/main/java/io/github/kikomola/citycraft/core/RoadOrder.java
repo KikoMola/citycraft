@@ -7,10 +7,16 @@ import java.util.List;
  * Lo que se pide al trazar una carretera: de que celda a que celda.
  *
  * @param corner si se hace un angulo recto en lugar de ir en linea recta
+ * @param over   si pasa por encima de las carreteras que encuentre
+ * @param under  si va por un tunel, por debajo de todo
  */
-public record RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, boolean corner, boolean over) {
+public record RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, boolean corner, boolean over, boolean under) {
     RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, boolean corner) {
-        this(type, fromX, fromZ, toX, toZ, corner, false);
+        this(type, fromX, fromZ, toX, toZ, corner, false, false);
+    }
+
+    RoadOrder(RoadType type, int fromX, int fromZ, int toX, int toZ, boolean corner, boolean over) {
+        this(type, fromX, fromZ, toX, toZ, corner, over, false);
     }
 
     /** Las celdas por las que pasa, en orden. En linea recta acaba donde mas cerca queda del final, en una de ocho direcciones. */

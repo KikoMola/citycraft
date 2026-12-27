@@ -41,6 +41,16 @@ public final class Landscape {
     }
 
     /**
+     * Un tunel que pasa por debajo.
+     *
+     * @param paving lo que se pisa, o {@code null} si es la pared
+     * @param top    el bloque de la calzada; por encima hay cuatro de aire y uno de techo
+     * @param mouth  si es la boca, que lleva su fachada
+     */
+    public record Under(@Nullable Paving paving, int top, boolean mouth) {
+    }
+
+    /**
      * Una columna del mundo.
      *
      * @param ground  el bloque de suelo mas alto; bajo un puente, el del fondo
@@ -49,8 +59,13 @@ public final class Landscape {
      * @param bridge  si por debajo de la calzada esta hueco
      * @param edge    si es el borde de un puente, con su pretil
      * @param over    el paso elevado que hay por encima, si lo hay
+     * @param under   el tunel que hay por debajo, si lo hay
      */
-    public record Column(int ground, @Nullable Paving paving, int deck, boolean bridge, boolean edge, @Nullable Deck over) {
+    public record Column(int ground, @Nullable Paving paving, int deck, boolean bridge, boolean edge, @Nullable Deck over, @Nullable Under under) {
+        Column(int ground, @Nullable Paving paving, int deck, boolean bridge, boolean edge, @Nullable Deck over) {
+            this(ground, paving, deck, bridge, edge, over, null);
+        }
+
         static Column field(int ground) {
             return new Column(ground, null, 0, false, false, null);
         }
@@ -216,19 +231,64 @@ public final class Landscape {
     /** La altura de la calzada de un tramo en un punto, que puede tener otra encima o debajo. */
     public double standY(Road road, double x, double z) {
         Column column = column((int) Math.floor(x), (int) Math.floor(z));
-        return road.isOver() ? column.standY() : column.standBelow();
+        return road.isBuried() ? network.height(road, road.nearest(x, z)) + 1 : road.isOver() ? column.standY() : column.standBelow();
     }
 
     public Column column(int x, int z) {
         List<Road> roads = near(x, z);
         Mix above = roads.stream().anyMatch(Road::isOver) ? new Mix(roads, x + 0.5, z + 0.5, true) : null;
         Column column = ground(roads, x, z);
+        if (roads.stream().anyMatch(Road::isBuried)) {
+            Under under = under(roads, x + 0.5, z + 0.5);
+            // Solo donde le cabe el techo: en la zanja de la entrada ya no es un tunel.
+            if (under != null && column.ground >= under.top + RoadDraft.COVER - 1) {
+                column = new Column(column.ground, column.paving, column.deck, column.bridge, column.edge, null, under);
+            }
+        }
         if (above == null || above.paving == null) {
             return column;
         }
         // Los terraplenes de los accesos no llegan a tocar el tablero.
         int ground = column.paving == null ? Math.min(column.ground, (above.deck() - 1) / 2 - 2) : column.ground;
-        return new Column(ground, column.paving, column.deck, column.bridge, column.edge, new Deck(above.paving, above.deck(), above.outside > -1));
+        return new Column(ground, column.paving, column.deck, column.bridge, column.edge, new Deck(above.paving, above.deck(), above.outside > -1), column.under);
+    }
+
+    /** El tunel que pasa por debajo de un punto. */
+    @Nullable
+    private Under under(List<Road> roads, double px, double pz) {
+        Road best = null;
+        double least = Double.MAX_VALUE;
+        for (Road road : roads) {
+            if (road.isBuried() && !passes(road, px, pz)) {
+                double distance = road.distance(px, pz);
+                if (distance < road.type().half + 1 && distance < least) {
+                    least = distance;
+                    best = road;
+                }
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        double t = best.nearest(px, pz);
+        int top = (int) Math.round(network.height(best, t));
+        boolean mouth = t * best.length() < 1.3 && isMouth(best.start()) || (1 - t) * best.length() < 1.3 && isMouth(best.end());
+        Paving paving = least >= best.type().half ? null : paving(best, least, px, pz);
+        return new Under(paving == Paving.VERGE || paving == Paving.MEDIAN || paving == Paving.WALL ? Paving.SIDEWALK : paving, top, mouth);
+    }
+
+    /** Si en un nodo un tunel sale a su zanja. */
+    private boolean isMouth(int node) {
+        return Road.isDown(node) && network.at(node).stream().anyMatch(road -> !road.isBuried());
+    }
+
+    /** Si un punto cae mas alla de la boca de un tunel, por el lado al que no llega el tramo. */
+    private boolean passes(Road road, double px, double pz) {
+        if (!road.isUnder()) {
+            return false;
+        }
+        double along = ((px - road.worldX(0)) * (road.worldX(1) - road.worldX(0)) + (pz - road.worldZ(0)) * (road.worldZ(1) - road.worldZ(0))) / (road.length() * road.length());
+        return along < 0 && isMouth(road.start()) || along > 1 && isMouth(road.end());
     }
 
     /** Lo que hay sin contar los pasos elevados. */
@@ -315,9 +375,10 @@ public final class Landscape {
             double nearest = Double.MAX_VALUE;
             Road above = null;
             Roundabout ring = over ? null : ringNear(px, pz);
+            List<Road> mouths = roads.stream().filter(road -> !road.isBuried() && passes(road, px, pz)).toList();
             double fromCenter = ring == null ? 0 : ring.distance(px, pz);
             for (Road road : roads) {
-                if (road.type().ring > 0) {
+                if (road.type().ring > 0 || road.isBuried() || behind(mouths, road)) {
                     continue;
                 }
                 above = road.isOver() ? road : above;
@@ -349,7 +410,7 @@ public final class Landscape {
             for (Road road : roads) {
                 double t = road.nearest(px, pz);
                 double distance = Math.hypot(px - road.worldX(t), pz - road.worldZ(t));
-                if (road.type().ring > 0 || distance > road.type().half + BANK) {
+                if (road.type().ring > 0 || road.isBuried() || distance > road.type().half + BANK || behind(mouths, road)) {
                     continue;
                 }
                 if (road.isOver() == over) {
@@ -362,6 +423,19 @@ public final class Landscape {
                     add(distance, Double.MAX_VALUE, network.height(road, t));
                 }
             }
+        }
+
+        /** Si un tramo es de la zanja que acaba en alguna de esas bocas: por detras de ellas el terreno no se toca. */
+        private static boolean behind(List<Road> mouths, Road road) {
+            for (Road mouth : mouths) {
+                double turn = Road.isDown(mouth.end()) ? 1 : -1;
+                double x = mouth.worldX(turn > 0 ? 1 : 0);
+                double z = mouth.worldZ(turn > 0 ? 1 : 0);
+                if (follows(road, mouth) && turn * ((road.worldX(0.5) - x) * (mouth.worldX(1) - mouth.worldX(0)) + (road.worldZ(0.5) - z) * (mouth.worldZ(1) - mouth.worldZ(0))) < 0) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Si dos tramos son de la misma carretera recta. */
@@ -466,7 +540,7 @@ public final class Landscape {
             return null;
         }
         for (Road road : near(tree.x(), tree.z())) {
-            if (road.distance(tree.x() + 0.5, tree.z() + 0.5) < road.type().half + TREE_ROOM) {
+            if (!road.isBuried() && road.distance(tree.x() + 0.5, tree.z() + 0.5) < road.type().half + TREE_ROOM) {
                 return null;
             }
         }
@@ -475,7 +549,7 @@ public final class Landscape {
 
     /** Los arboles que se plantan donde queda hierba a los lados, uno por tramo a cada lado. */
     public List<Terrain.Tree> plantedBy(Road road) {
-        if (road.isOver() || road.type().ring > 0 || road.type().half - road.type().sidewalk < 2 || (road.x() + road.z()) % 2 == 0) {
+        if (road.isOver() || road.isUnder() || road.type().ring > 0 || road.type().half - road.type().sidewalk < 2 || (road.x() + road.z()) % 2 == 0) {
             return List.of();
         }
         double dx = (road.worldX(1) - road.worldX(0)) / road.length();
@@ -500,7 +574,7 @@ public final class Landscape {
     /** El macetero de una calle peatonal, en el lado que no lleva farola, o {@code null}. */
     @Nullable
     public Lamp planter(Road road) {
-        if (road.type() != RoadType.PEDESTRIAN || road.isOver() || road.isDiagonal() || (road.x() + road.z()) % 2 == 0 || network.isJunction(road.start()) || network.isJunction(road.end())) {
+        if (road.type() != RoadType.PEDESTRIAN || road.isOver() || road.isUnder() || road.isDiagonal() || (road.x() + road.z()) % 2 == 0 || network.isJunction(road.start()) || network.isJunction(road.end())) {
             return null;
         }
         double side = Math.floorDiv(road.x() + road.z(), 2) % 2 == 0 ? 3.5 : -3.5;
@@ -543,7 +617,7 @@ public final class Landscape {
     @Nullable
     public Lamp lamp(Road road) {
         int turn = road.isDiagonal() ? road.x() : road.x() + road.z();
-        if (!road.type().street || road.isOver() || turn % 2 != 0) {
+        if (!road.type().street || road.isOver() || road.isUnder() || turn % 2 != 0) {
             return null;
         }
         double dx = (road.worldX(1) - road.worldX(0)) / road.length();

@@ -49,7 +49,7 @@ public record RoadUpgrade(List<Integer> path, List<Road> roads, long cost, List<
             Road road = Road.between(path.get(i), path.get(i + 1), type);
             Road old = network.road(road.key());
             roads.add(road);
-            cost += (long) Math.max(0, type.cost - old.type().cost) * (RoadDraft.isBridge(terrain, road, levels) ? RoadDraft.BRIDGE_FACTOR : 1);
+            cost += (long) Math.max(0, type.cost - old.type().cost) * RoadDraft.factor(terrain, road, levels);
             if (problem == null && Math.abs(levels.get(path.get(i)) - levels.get(path.get(i + 1))) > type.maxRise) {
                 problem = RoadDraft.Problem.STEEP;
             }
@@ -108,14 +108,14 @@ public record RoadUpgrade(List<Integer> path, List<Road> roads, long cost, List<
         RoadType type = roads.getFirst().type();
         for (int node : city.utilities().pylons()) {
             for (Road road : roads) {
-                if (road.distance(Grid.center(Road.nodeX(node)), Grid.center(Road.nodeZ(node))) < type.half + 1) {
+                if (!road.isBuried() && road.distance(Grid.center(Road.nodeX(node)), Grid.center(Road.nodeZ(node))) < type.half + 1) {
                     return false;
                 }
             }
         }
         for (Building building : city.utilities().buildings()) {
-            boolean under = roads.stream().anyMatch(road -> BuildingDraft.gap(building, road) < type.half - 0.5);
-            boolean faced = type.street && roads.stream().anyMatch(road -> BuildingDraft.faces(building, city.roads().road(road.key())));
+            boolean under = roads.stream().anyMatch(road -> !road.isBuried() && BuildingDraft.gap(building, road) < type.half - 0.5);
+            boolean faced = type.street && roads.stream().anyMatch(road -> !road.isUnder() && BuildingDraft.faces(building, city.roads().road(road.key())));
             boolean lost = faced && roads.stream().noneMatch(road -> BuildingDraft.faces(building, road))
                     && city.roads().roads().stream().noneMatch(road -> road.type().street && road.type().ring == 0 && !keys.contains(road.key()) && BuildingDraft.faces(building, road));
             if (under || lost) {

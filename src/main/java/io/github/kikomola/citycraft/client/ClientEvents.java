@@ -242,8 +242,11 @@ public final class ClientEvents {
                 city.people().drawLayer(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             } else if (view != null && view.tool != null && !busy) {
                 city.scenery().drawLayer(view.tool, eye, event.getModelViewMatrix(), event.getProjectionMatrix());
-            } else if (view != null && !busy) {
+            } else if (view != null && view != View.UNDERGROUND && !busy) {
                 city.heat(view, only).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            }
+            if (city.showsUnderground()) {
+                Underground.draw(city, eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());

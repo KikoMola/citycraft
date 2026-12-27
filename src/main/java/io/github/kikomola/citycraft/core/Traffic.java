@@ -443,7 +443,7 @@ public final class Traffic {
             for (int x = -2; x < building.width() + 2; x++) {
                 for (int z = -2; z < building.depth() + 2; z++) {
                     for (Road road : network.at(Road.node(building.x() + x, building.z() + z))) {
-                        if (road.type().street && !road.isOver() && (best == null || road.key() < best.key()) && BuildingDraft.faces(building, road)) {
+                        if (road.type().street && !road.isOver() && !road.isUnder() && (best == null || road.key() < best.key()) && BuildingDraft.faces(building, road)) {
                             best = road;
                         }
                     }

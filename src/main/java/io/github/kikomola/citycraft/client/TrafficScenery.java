@@ -246,7 +246,7 @@ final class TrafficScenery implements AutoCloseable {
             }
             if (road.type().extra == RoadType.Extra.BIKE && traffic.cyclists() > 0) {
                 cycled.add(road);
-            } else if (road.type() == RoadType.PEDESTRIAN && !road.isOver()) {
+            } else if (road.type() == RoadType.PEDESTRIAN && !road.isOver() && !road.isUnder()) {
                 walked.add(road);
             }
             for (boolean forward : new boolean[] {true, false}) {
@@ -273,7 +273,7 @@ final class TrafficScenery implements AutoCloseable {
         for (Way way : ways) {
             roll -= way.weight;
             if (roll <= 0) {
-                return onFoot && (!way.road.type().street || way.road.isOver()) ? null : way;
+                return onFoot && (!way.road.type().street || way.road.isOver() || way.road.isUnder()) ? null : way;
             }
         }
         return null;
@@ -443,7 +443,7 @@ final class TrafficScenery implements AutoCloseable {
 
         @Override
         void choose(RoadNetwork network) {
-            List<Road> on = network.at(node()).stream().filter(other -> other.type().street && !other.isOver() && other.key() != road.key()).toList();
+            List<Road> on = network.at(node()).stream().filter(other -> other.type().street && !other.isOver() && !other.isUnder() && other.key() != road.key()).toList();
             next = on.isEmpty() ? road : on.get(random.nextInt(on.size()));
             nextForward = on.isEmpty() ? !forward : next.start() == node();
             nextSide = kerb(next);

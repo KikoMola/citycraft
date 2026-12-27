@@ -36,13 +36,13 @@ public record RoundaboutDraft(Roundabout roundabout, List<Integer> removed, Map<
         Set<Integer> joined = new HashSet<>();
         for (Road road : network.roads()) {
             double away = road.distance(ring.centerX(), ring.centerZ());
-            if (away >= ring.edge() + road.type().half - 0.5) {
+            if (road.isBuried() || away >= ring.edge() + road.type().half - 0.5) {
                 continue;
             }
             boolean startIn = !road.isOver() && (nodes.contains(road.start()) || ring.surrounds(road.start()));
             boolean endIn = !road.isOver() && (nodes.contains(road.end()) || ring.surrounds(road.end()));
             RoadDraft.Problem here = null;
-            if (road.isOver() || road.type().ring > 0) {
+            if (road.isOver() || road.isUnder() || road.type().ring > 0) {
                 here = RoadDraft.Problem.BLOCKED;
             } else if (startIn && endIn) {
                 here = road.type().isHighway() || road.type() == RoadType.RAMP || road.type().hasTram() ? RoadDraft.Problem.BLOCKED : null;

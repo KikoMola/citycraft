@@ -81,7 +81,7 @@ public final class Land {
         }
         double[] noise = new double[land.value.length];
         for (Road road : city.roads().roads()) {
-            if (road.type().isHighway() && road.type().extra != RoadType.Extra.WALLS && Grid.contains(road.x(), road.z())) {
+            if (road.type().isHighway() && !road.isBuried() && road.type().extra != RoadType.Extra.WALLS && Grid.contains(road.x(), road.z())) {
                 stamp(noise, road.x() + 0.5, road.z() + 0.5, 4, HIGHWAY_NOISE);
             }
         }
@@ -117,7 +117,7 @@ public final class Land {
     public static double[] reach(Coverage coverage, Service service) {
         double[] here = new double[Grid.SIZE * Grid.SIZE];
         coverage.near(service).forEach((node, near) -> {
-            if (!Road.isUp(node)) {
+            if (Road.isGround(node)) {
                 raise(here, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 4, Math.min(1, 0.4 + near));
             }
         });

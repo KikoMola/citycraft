@@ -93,7 +93,9 @@ final class CityRenderer {
                 Roundabout ring = city.city().roads().roundabout(road);
                 if (ring != null) {
                     circle(ribbon, ring, color);
-                } else {
+                } else if (road.isUnder() && !city.showsUnderground()) {
+                    city.city().roads().tunnel(road).forEach(part -> ribbon.road(part, color, city.city().roads().height(part, 0), city.city().roads().height(part, 1)));
+                } else if (!road.isUnder()) {
                     ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
                 }
             }
@@ -304,7 +306,9 @@ final class CityRenderer {
             double z1 = Grid.center(Road.nodeZ(to));
             double y0 = draft.levels().get(from) + 1;
             double y1 = draft.levels().get(to) + 1;
-            ribbon.slab(x0, z0, y0, x1, z1, y1, type.half, color);
+            // Lo que va bajo tierra se ve mas estrecho.
+            boolean buried = Road.isDown(from) && Road.isDown(to);
+            ribbon.slab(x0, z0, y0, x1, z1, y1, buried ? type.half * 0.6 : type.half, color);
             if (type.isOneWay()) {
                 ribbon.arrow(x0, z0, x1, z1, Math.max(y0, y1), 0xF0FFFFFF);
             }

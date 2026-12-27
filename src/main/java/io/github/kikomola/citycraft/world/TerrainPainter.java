@@ -100,7 +100,7 @@ final class TerrainPainter {
         Landscape.Column column = landscape.column(x, z);
         int top = column.ground();
         Terrain.Surface surface = column.paving() == null && top == terrain.groundY(x, z) || column.bridge() ? terrain.surface(x, z)
-                : top <= Terrain.WATER_Y ? Terrain.Surface.SAND : Terrain.Surface.GRASS;
+                : top <= Terrain.WATER_Y && terrain.groundY(x, z) <= Terrain.WATER_Y + 1 ? Terrain.Surface.SAND : Terrain.Surface.GRASS;
         BlockState under = (switch (surface) {
             case GRASS -> Blocks.DIRT;
             case ROCK -> Blocks.STONE;
@@ -110,6 +110,9 @@ final class TerrainPainter {
         for (int y = FLOOR_Y + 1; y < top; y++) {
             canvas.set(x, y, z, y < top - 3 ? Blocks.STONE.defaultBlockState() : under);
         }
+        if (column.under() != null) {
+            bore(canvas, x, z, column.under(), top);
+        }
         double roll = terrain.scatter(x, z, 0);
         canvas.set(x, top, z, (switch (surface) {
             case GRASS -> Blocks.GRASS_BLOCK;
@@ -117,7 +120,14 @@ final class TerrainPainter {
             case SAND -> Blocks.SAND;
             case SEABED -> roll < 0.12 ? Blocks.GRAVEL : Blocks.SAND;
         }).defaultBlockState());
-        for (int y = top + 1; y <= Terrain.WATER_Y; y++) {
+        if (column.under() != null && column.under().mouth() && column.paving() == null) {
+            // El remate de la boca, con su pretil.
+            canvas.set(x, top, z, Blocks.STONE_BRICKS.defaultBlockState());
+            canvas.set(x, top + 1, z, Blocks.STONE_BRICK_WALL.defaultBlockState());
+            return;
+        }
+        // Una zanja puede quedar por debajo del agua, pero no se inunda.
+        for (int y = top + 1; y <= Terrain.WATER_Y && (column.paving() == null || column.bridge()); y++) {
             canvas.set(x, y, z, Blocks.WATER.defaultBlockState());
         }
         Landscape.Deck over = column.over();
@@ -137,6 +147,24 @@ final class TerrainPainter {
                 canvas.set(x, top + 1, z, FLOWERS[(int) (terrain.scatter(Math.floorDiv(x, 24), Math.floorDiv(z, 24), 2) * FLOWERS.length)].defaultBlockState());
             } else if (roll > 0.94) {
                 canvas.set(x, top + 1, z, Blocks.SHORT_GRASS.defaultBlockState());
+            }
+        }
+    }
+
+    /** El hueco de un tunel, con sus paredes, su techo y la fachada de la boca. @param ground el suelo de encima */
+    private static void bore(Canvas canvas, int x, int z, Landscape.Under under, int ground) {
+        int top = under.top();
+        BlockState stone = Blocks.STONE_BRICKS.defaultBlockState();
+        for (int y = top; y <= top + 5; y++) {
+            boolean open = under.paving() != null && y > top && y < top + 5;
+            canvas.set(x, y, z, open ? Blocks.AIR.defaultBlockState() : y == top && under.paving() != null ? surface(under.paving(), false) : stone);
+        }
+        if (under.mouth()) {
+            for (int y = top + 6; y < ground; y++) {
+                canvas.set(x, y, z, stone);
+            }
+            if (under.paving() != null) {
+                canvas.set(x, top + 5, z, Blocks.CHISELED_STONE_BRICKS.defaultBlockState());
             }
         }
     }
