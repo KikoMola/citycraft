@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
@@ -142,7 +143,7 @@ public class CityScreen extends Screen {
     private static final int FEAT = 15;
     private static final int PARTY_WIDTH = 230;
     private static final int PARTY_Y = 30;
-    private static final int WON_HEIGHT = 61;
+    private static final int WON_HEIGHT = 74;
     private static final int PRIZE = 18;
     /** Los dibujos que caben en una fila. */
     private static final int GIFTS = 10;
@@ -261,6 +262,7 @@ public class CityScreen extends Screen {
     private UiButton under;
     /** El puesto de la ciudad cuando se hicieron los botones. */
     private Milestone drawnFor;
+    private Set<Feat> drawnFeats = Set.of();
     private UiButton help;
     /** Donde han quedado las barras de demanda. */
     private int metersX;
@@ -291,6 +293,7 @@ public class CityScreen extends Screen {
         areas.clear();
         ways.clear();
         drawnFor = city.city().budget().milestone();
+        drawnFeats = city.city().budget().feats().done();
         closeGuide = addRenderableWidget(UiButton.icon(4 + GUIDE_WIDTH - 18, VIEWS_Y + 4, 14, 14, Component.translatable("citycraft.guide.close"), UiButton.glyph(Ui.CROSS), () -> {
             SunOptions.GUIDE.set(false);
             SunOptions.save();
@@ -524,7 +527,7 @@ public class CityScreen extends Screen {
             String[] glyph = mode == PlaneTool.Mode.AIRPORT ? Ui.PLANE : Ui.PROPELLER;
             UiButton button = UiButton.icon(x + mode.ordinal() * (POWER + 3), utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
                     (g, fx, fy, w, h, color) -> Ui.icon(g, glyph, fx + (w - glyph[0].length()) / 2, fy + (h - glyph.length) / 2, PLANE), () -> ClientCity.current().planeTool().setMode(mode));
-            button.setTooltip(Tooltip.create(ClientCity.current().city().budget().reached(mode.building.from) ? button.getMessage() : locked(button.getMessage(), mode.building.from)));
+            button.setTooltip(Tooltip.create(ClientCity.current().city().budget().allows(mode.building) ? button.getMessage() : locked(button.getMessage(), mode.building)));
             airports.put(mode, addRenderableWidget(button));
         }
         BoatTool boat = ClientCity.current().boatTool();
@@ -543,7 +546,7 @@ public class CityScreen extends Screen {
                         }
                     });
             BuildingKind kind = mode.building;
-            Component locked = kind == null || ClientCity.current().city().budget().reached(kind.from) ? button.getMessage() : locked(button.getMessage(), kind.from);
+            Component locked = kind == null || ClientCity.current().city().budget().allows(kind) ? button.getMessage() : locked(button.getMessage(), kind);
             button.setTooltip(Tooltip.create(locked));
             harbours.put(mode, addRenderableWidget(button));
         }
@@ -728,22 +731,22 @@ public class CityScreen extends Screen {
             UiButton button = UiButton.icon(x, utilityPanelY() + 28, buttonWidth(mode), ROAD_HEIGHT, Component.translatable(mode.key()),
                     (g, fx, fy, w, h, color) -> {
                         utilityIcon(g, mode, fx + (w - 16) / 2, fy + (h - 16) / 2);
-                        if (mode.building != null && !ClientCity.current().city().budget().reached(mode.building.from)) {
+                        if (mode.building != null && !ClientCity.current().city().budget().allows(mode.building)) {
                             g.pose().pushPose();
                             g.pose().translate(0, 0, 200);
                             g.fill(fx + 1, fy + 1, fx + w - 1, fy + h - 1, 0xB018212D);
                             g.pose().popPose();
                         }
                     }, () -> tool.setMode(mode));
-            button.setTooltip(Tooltip.create(mode.building == null || ClientCity.current().city().budget().reached(mode.building.from) ? button.getMessage()
-                    : locked(button.getMessage(), mode.building.from)));
+            button.setTooltip(Tooltip.create(mode.building == null || ClientCity.current().city().budget().allows(mode.building) ? button.getMessage()
+                    : locked(button.getMessage(), mode.building)));
             utilities.put(mode, addRenderableWidget(button));
         }
     }
 
     /** En las pestanas con muchas cosas, los botones son mas estrechos. */
     private static int buttonWidth(UtilityTool.Mode mode) {
-        return mode.shelf != null || mode.building != null && mode.building.service == Service.LEISURE ? ZONE : POWER;
+        return mode.shelf != null || mode.building != null && (mode.building.service == Service.LEISURE || mode.building.isWonder()) ? ZONE : POWER;
     }
 
     private void industryButtons(UtilityTool tool) {
@@ -1075,7 +1078,7 @@ public class CityScreen extends Screen {
             city.roadTool().hover(null);
             return;
         }
-        if (city.city().budget().milestone() != drawnFor) {
+        if (city.city().budget().milestone() != drawnFor || !city.city().budget().feats().done().equals(drawnFeats)) {
             rebuildWidgets(); // hay botones que dicen lo que falta para abrirse
         }
         makeRoom(city);
@@ -1171,7 +1174,7 @@ public class CityScreen extends Screen {
         UtilityTool utility = city.utilityTool();
         utilities.forEach((mode, button) -> {
             button.visible = city.tool() == mode.tool && mode.page().equals(utility.mode().page()) && !utility.isPlanning();
-            button.active = mode.building == null || city.city().budget().reached(mode.building.from);
+            button.active = mode.building == null || city.city().budget().allows(mode.building);
             button.setSelected(mode == utility.mode());
         });
         tabs.forEach((group, button) -> {
@@ -1259,7 +1262,7 @@ public class CityScreen extends Screen {
         PlaneTool plane = city.planeTool();
         airports.forEach((mode, button) -> {
             button.visible = plane.isOpen();
-            button.active = city.city().budget().reached(mode.building.from);
+            button.active = city.city().budget().allows(mode.building);
             button.setSelected(mode == plane.mode());
         });
         BoatTool boat = city.boatTool();
@@ -1396,6 +1399,9 @@ public class CityScreen extends Screen {
         } else if (overFeat(city, mouseX, mouseY) != null) {
             Feat feat = overFeat(city, mouseX, mouseY);
             List<Component> about = new ArrayList<>(List.of(Component.translatable("citycraft.feat." + feat.id()), Component.translatable("citycraft.feat." + feat.id() + ".goal", Ui.number(feat.goal))));
+            if (feat.wonder() != null) {
+                about.add(Component.translatable("citycraft.feats.opens", Component.translatable("citycraft.build." + feat.wonder().id())));
+            }
             if (feat.isStreak() && city.city().population() < Feats.FROM) {
                 about.add(Component.translatable("citycraft.feats.from", Ui.number(Feats.FROM)));
             }
@@ -1503,6 +1509,14 @@ public class CityScreen extends Screen {
             bad = coverage.wanting(service) > 0;
             state = coverage.missing(service) > 0 ? Component.translatable("citycraft.services." + service.id() + ".missing", coverage.missing(service))
                     : Component.translatable("citycraft.services." + service.id() + ".all");
+        } else if (mode.building != null && mode.building.isWonder()) {
+            Feat feat = mode.building.feat();
+            boolean built = city.city().utilities().buildings().stream().anyMatch(building -> building.kind() == mode.building);
+            figure(g, "budget.daily", -mode.building.upkeep, right, y + 56, 1, false);
+            Component how = built ? Component.translatable("citycraft.problem.unique") : city.city().budget().allows(mode.building) ? Component.translatable("citycraft.wonders.ready")
+                    : Component.translatable("citycraft.wonders.feat", Component.translatable("citycraft.feat." + feat.id()));
+            g.drawString(font, how, x + 8, y + 56, Ui.MUTED, false);
+            return;
         } else if (mode.building != null && mode.building.isTrade()) {
             Trade trade = city.trade();
             if (mode.building.holds > 0) {
@@ -1643,7 +1657,7 @@ public class CityScreen extends Screen {
         int right = x + UTILITY_PANEL_WIDTH - 8;
         PlaneTool tool = city.planeTool();
         BuildingKind kind = tool.mode().building;
-        boolean ready = city.city().budget().reached(kind.from);
+        boolean ready = city.city().budget().allows(kind);
         Ui.panel(g, x, y, UTILITY_PANEL_WIDTH, UTILITY_PANEL);
         Ui.heading(g, Component.translatable(tool.mode().key()), x + 8, y + 6);
         g.drawString(font, !ready ? locked(Component.translatable(tool.mode().key()), kind.from) : Component.translatable("citycraft.plane." + kind.id() + ".desc"), x + 8, y + 17, ready ? Ui.MUTED : Ui.BAD, false);
@@ -1842,6 +1856,9 @@ public class CityScreen extends Screen {
                 fire = true;
             }
             Coverage coverage = city.landscape().coverage();
+            if (kind.isWonder()) {
+                lines.add(Component.translatable("citycraft.build." + kind.id() + ".desc"));
+            }
             if (kind.service != null && kind.serves > 0) {
                 lines.add(Component.translatable("citycraft.building.serves", Ui.number(coverage.used(inspected.key())), Ui.number(coverage.most(inspected))));
             }
@@ -2045,6 +2062,7 @@ public class CityScreen extends Screen {
             case LEISURE -> Ui.icon(g, Ui.TREE, centerX - 5, centerY - 5, 0xFF7ED957);
             case SPORT -> Ui.icon(g, Ui.BALL, centerX - 5, centerY - 5, 0xFFFFA552);
             case MONUMENTS -> Ui.icon(g, Ui.ARCH, centerX - 6, centerY - 5, 0xFFE8D9A8);
+            case WONDERS -> Ui.icon(g, Ui.STAR, centerX - 5, centerY - 5, 0xFFFFD75E);
         }
     }
 
@@ -2219,6 +2237,11 @@ public class CityScreen extends Screen {
             case ARCH -> Ui.icon(g, Ui.ARCH, x + 2, y + 2, 0xFFE8D9A8);
             case CASTLE -> Ui.icon(g, Ui.CASTLE, x + 2, y + 3, 0xFFE8D9A8);
             case COLOSSUS -> Ui.icon(g, Ui.COLOSSUS, x + 2, y + 2, 0xFFE8D9A8);
+            case LIFE_INSTITUTE -> Ui.icon(g, Ui.HELIX, x + 3, y + 2, 0xFF5FD0E0);
+            case OLYMPIC_STADIUM -> Ui.icon(g, Ui.TORCH, x + 3, y + 2, 0xFFFFA552);
+            case GREAT_LIBRARY -> Ui.icon(g, Ui.DOME, x + 2, y + 2, 0xFFF2C94C);
+            case WATCHTOWER -> Ui.icon(g, Ui.WATCH, x + 3, y + 2, 0xFFFF6A4D);
+            case PALACE_OF_JUSTICE -> Ui.icon(g, Ui.SCALES, x + 2, y + 2, 0xFF6EA8FF);
             default -> g.renderItem(IndustryPanel.icon(mode.building), x, y);
         }
     }
@@ -2573,6 +2596,9 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable("citycraft.feats.won"), x + 10, PARTY_Y + 8, Ui.ACCENT, false);
         Ui.scaled(g, name, x + 10, PARTY_Y + 20, 1.5F, Ui.TEXT);
         Ui.paragraph(g, goal, x + 10, PARTY_Y + 37, PARTY_WIDTH - 20, Ui.MUTED);
+        if (feat.wonder() != null) {
+            g.drawString(font, Ui.fit(Component.translatable("citycraft.feats.opens", Component.translatable("citycraft.build." + feat.wonder().id())), PARTY_WIDTH - 20), x + 10, PARTY_Y + 60, Ui.MONEY, false);
+        }
         g.pose().popPose();
     }
 
@@ -2667,6 +2693,11 @@ public class CityScreen extends Screen {
 
     private static Component name(Milestone milestone) {
         return Component.translatable("citycraft.milestone." + milestone.id());
+    }
+
+    /** Lo que falta para poder construir algo. */
+    private static Component locked(Component what, BuildingKind kind) {
+        return kind.isWonder() ? Component.translatable("citycraft.feats.locked", what, Component.translatable("citycraft.feat." + kind.feat().id())) : locked(what, kind.from);
     }
 
     private static Component locked(Component what, Milestone from) {

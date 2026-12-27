@@ -28,6 +28,9 @@ public final class Tourism {
         if (kind == BuildingKind.STADIUM) {
             return 260;
         }
+        if (kind.isWonder()) {
+            return kind == BuildingKind.OLYMPIC_STADIUM ? 1_200 : kind.cost / 500;
+        }
         if (kind.group() == Service.Group.MONUMENTS) {
             return kind.cost / 130;
         }

@@ -55,6 +55,8 @@ public final class UtilityTool {
         SWIMMING_POOL(BuildingKind.SWIMMING_POOL), GYMNASIUM(BuildingKind.GYMNASIUM), STADIUM(BuildingKind.STADIUM),
         STATUE(BuildingKind.STATUE), OBELISK(BuildingKind.OBELISK), CLOCK_TOWER(BuildingKind.CLOCK_TOWER), OLD_MILL(BuildingKind.OLD_MILL), LIGHTHOUSE(BuildingKind.LIGHTHOUSE),
         ARCH(BuildingKind.ARCH), CASTLE(BuildingKind.CASTLE), COLOSSUS(BuildingKind.COLOSSUS),
+        LIFE_INSTITUTE(BuildingKind.LIFE_INSTITUTE), OLYMPIC_STADIUM(BuildingKind.OLYMPIC_STADIUM), GREAT_LIBRARY(BuildingKind.GREAT_LIBRARY), WATCHTOWER(BuildingKind.WATCHTOWER),
+        PALACE_OF_JUSTICE(BuildingKind.PALACE_OF_JUSTICE),
         WAREHOUSE_SMALL(Shelf.GENERAL, BuildingKind.WAREHOUSE_SMALL), WAREHOUSE(Shelf.GENERAL, BuildingKind.WAREHOUSE), WAREHOUSE_LARGE(Shelf.GENERAL, BuildingKind.WAREHOUSE_LARGE),
         DEPOT_LOGS(Shelf.RAW, BuildingKind.DEPOT_LOGS), DEPOT_CROPS(Shelf.RAW, BuildingKind.DEPOT_CROPS), DEPOT_FISH(Shelf.RAW, BuildingKind.DEPOT_FISH), DEPOT_ORE(Shelf.RAW, BuildingKind.DEPOT_ORE),
         DEPOT_STONE(Shelf.RAW, BuildingKind.DEPOT_STONE), DEPOT_CRUDE(Shelf.RAW, BuildingKind.DEPOT_CRUDE),
@@ -192,8 +194,8 @@ public final class UtilityTool {
         if (mode.building == null || point == null || isPlanning()) {
             return null;
         }
-        if (mode.building.service != null || mode.building.isTrade()) {
-            return (BuildingDraft) cached(Road.node((int) point.x / 2, (int) point.z / 2),
+        if (mode.building.service != null || mode.building.isTrade() || mode.building.isWonder()) {
+            return (BuildingDraft) cached((long) Math.floor(point.x / 2) << 32 | (long) Math.floor(point.z / 2) & 0xFFFFFFFFL,
                     () -> BuildingDraft.towardsStreet(city.terrain(), city.city(), mode.building, point.x, point.z));
         }
         int x = (int) Math.round(point.x / Grid.CELL - mode.building.width / 2.0);

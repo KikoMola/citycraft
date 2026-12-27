@@ -16,6 +16,13 @@
   tener 12 sitios de deporte con el estadio, que 3.000 vecinos acaben los estudios, apagar 15 incendios, 60 días seguidos
   con policía o sin centrales de carbón, 50.000 viajeros, 20.000 mercancías exportadas, 30 parques con el aire limpio y
   50.000 visitantes. Una vez conseguidos, no se pierden.
+- Maravillas, en la última pestaña de Servicios (G). Cada una se abre con un logro, solo puede haber una por ciudad y vale
+  para toda ella mientras tenga luz y agua:
+  - Instituto de la Vida: sanidad para todos, y los cementerios dan para el doble.
+  - Estadio Olímpico: ocio para todos y miles de visitantes.
+  - Gran Biblioteca: todos los estudios, para todos.
+  - Torre Vigía: bomberos para todos, con menos fuegos y la mitad de largos.
+  - Palacio de Justicia: seguridad en todas las calles.
 
 ## 0.5.0
 

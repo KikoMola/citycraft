@@ -18,8 +18,8 @@ public enum Service {
     /** Las pestanas en las que se agrupan sus edificios. */
     public enum Group {
         GARBAGE, POLICE, HEALTH, EDUCATION, FIRE, LEISURE,
-        /** Estas dos son tambien del ocio, pero no caben en una sola pestana. */
-        SPORT, MONUMENTS;
+        /** Las dos primeras son tambien del ocio, pero no caben en una sola pestana. Las maravillas son de todo un poco. */
+        SPORT, MONUMENTS, WONDERS;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);

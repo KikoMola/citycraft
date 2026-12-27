@@ -232,7 +232,7 @@ Aprobado por el dueño, en este orden.
 4. **Diez maravillas**, una de cada por ciudad y caras. Cada una se abre con su logro, sin pedir además vecinos, y tiene
    un efecto en toda la ciudad. Primero cinco: Instituto de la Vida (enterrar a 2.000), Estadio Olímpico (12 sitios de
    deporte y el estadio), Gran Biblioteca (3.000 graduados), Torre Vigía (15 incendios apagados) y Palacio de Justicia
-   (60 días con policía en toda la ciudad).
+   (60 días con policía en toda la ciudad). Hecho.
 5. Las otras cinco: Gran Intercambiador (50.000 viajeros), Palacio de Exposiciones (20.000 mercancías exportadas), Árbol
    Milenario (30 parques y poca contaminación), Corona Solar (60 días sin carbón) y Gran Noria (50.000 visitantes).
 6. **Equilibrio, repaso, versión 1.0.0 y wiki.** Un hito más, hacia los 8.000 vecinos, si se ve que se puede llegar.
@@ -268,6 +268,16 @@ Aprobado por el dueño, en este orden.
 - Cada día se muere y acaba los estudios uno de cada cien vecinos atendidos. Son cifras para contar: no quitan a nadie.
 - Medido con unos 900 vecinos: al día, 8 entierros, 17 graduados, 250 viajeros y 107 mercancías; con todos los monumentos,
   750 visitantes. Los incendios son tan pocos que la meta bajó de 100 a 15.
+
+## Decidido en las maravillas
+
+- Son edificios de `BuildingKind` sin zona ni servicio. `Feat.wonder` dice cuál abre cada logro, y `Budget.allows` si algo
+  se puede construir ya, sea por los vecinos o por un logro. Se dibujan en `world/Wonders`.
+- **Las que dan un servicio lo dan en `Coverage`**: después de repartir lo de siempre, atienden a quien se haya quedado sin
+  él, esté donde esté. Así, los edificios normales siguen contando y nada más tiene que saber que existen.
+- Sin luz o sin agua no hacen nada. `Coverage.has` dice si una funciona.
+- Para añadir otra: `BuildingKind` (con su `group` y su `beauty`), `Feat.wonder`, `UtilityTool.Mode`, `Wonders`, su icono y
+  sus textos. `DesignTest` comprueba que quepa en su solar y en el mundo.
 
 ## Decidido en los objetivos
 

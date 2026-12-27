@@ -56,6 +56,12 @@ public record Budget(int homes, int shops, int industry, int offices, @Nullable 
         return creative || peak >= milestone.population;
     }
 
+    /** Si ya se puede construir algo: por los vecinos o, si es una maravilla, por su logro. */
+    public boolean allows(BuildingKind kind) {
+        Feat feat = kind.feat();
+        return creative || (feat == null ? reached(kind.from) : feats.has(feat));
+    }
+
     /** Si la ciudad ya se puede perder. */
     public boolean isGrown() {
         return peak >= GROWN && !creative;

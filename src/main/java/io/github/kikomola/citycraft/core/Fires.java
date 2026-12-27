@@ -37,7 +37,7 @@ public final class Fires {
             }
             // Si los bomberos llegan tarde porque se acaban de construir, apagan lo que quede.
             boolean helped = coverage.serves(Service.FIRE, building.key()) || building.abandoned() && coverage.given(Service.FIRE) > 0;
-            if (helped && turns + 1 >= PUT_OUT) {
+            if (helped && turns + 1 >= (coverage.has(BuildingKind.WATCHTOWER) ? PUT_OUT / 2 : PUT_OUT)) {
                 continue;
             }
             if (turns + 1 >= BURNT) {
@@ -54,7 +54,7 @@ public final class Fires {
         }
         if (city.needs().contains(Service.FIRE) && fires.size() < MOST) {
             for (Building building : buildings) {
-                int chance = CHANCE * (building.kind().zone == Zone.INDUSTRY ? 3 : 1) / (coverage.serves(Service.FIRE, building.key()) ? 2 : 1);
+                int chance = CHANCE * (building.kind().zone == Zone.INDUSTRY ? 3 : 1) / (coverage.serves(Service.FIRE, building.key()) ? 2 : 1) / (coverage.has(BuildingKind.WATCHTOWER) ? 4 : 1);
                 if (!city.fires().containsKey(building.key()) && Math.floorMod(Noise.hash(city.step(), building.key(), 67), 1_000_000) < chance && fires.size() < MOST) {
                     fires.putIfAbsent(building.key(), 0);
                 }

@@ -246,7 +246,7 @@ public final class ClientEvents {
             Service only = null;
             if (city.tool() == Tool.SERVICES) {
                 only = city.utilityTool().mode().building.service; // el del edificio que se va a poner
-                view = View.of(only);
+                view = only == null ? null : View.of(only); // una maravilla no es de ninguna vista
             }
             if (view == View.TRAFFIC && !busy) {
                 city.people().drawLayer(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
