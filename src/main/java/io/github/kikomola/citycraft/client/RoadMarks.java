@@ -1,9 +1,12 @@
 package io.github.kikomola.citycraft.client;
 
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+import javax.annotation.Nullable;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -12,10 +15,12 @@ import org.joml.Matrix4f;
 
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Lanes;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Roundabout;
+import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Trams;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -170,7 +175,10 @@ final class RoadMarks implements AutoCloseable {
      * @param clear  a cuantos bloques del extremo dejan de pintarse lineas; negativo si no hay cruce cerca
      * @param zebra  si hay paso de peatones
      */
-    private record Approach(double clear, boolean zebra) {
+    private record Approach(double clear, boolean zebra, int node) {
+        Approach(double clear, boolean zebra) {
+            this(clear, zebra, -1);
+        }
     }
 
     /** Pinta un tramo. Las posiciones son: a lo largo, desde su comienzo, y a la derecha de su eje. */
@@ -199,8 +207,8 @@ final class RoadMarks implements AutoCloseable {
             Approach last = approach(road, road.end());
             // Entre dos cruces pegados no caben los pasos de peatones.
             boolean cramped = first.zebra && last.zebra && length - first.clear - last.clear < 2 * STOP_TO + 1;
-            this.start = cramped ? new Approach(first.clear, false) : first;
-            this.end = cramped ? new Approach(last.clear, false) : last;
+            this.start = cramped ? new Approach(first.clear, false, first.node) : first;
+            this.end = cramped ? new Approach(last.clear, false, last.node) : last;
         }
 
         /** Busca el cruce que haya de frente saliendo por un extremo, aunque quede uno o dos tramos mas alla. */
@@ -217,7 +225,7 @@ final class RoadMarks implements AutoCloseable {
                     double room = here.stream().filter(other -> other.direction() != last.direction())
                             .mapToDouble(other -> other.type().crossing()).max().orElse(0.5);
                     boolean acute = here.stream().anyMatch(other -> other.direction() != last.direction() && other.isDiagonal() != last.isDiagonal());
-                    return new Approach(room * (acute ? 1.5 : 1) - hop * length, here.size() > 2 && type.street && type != RoadType.DIRT_ROAD && type != RoadType.PEDESTRIAN);
+                    return new Approach(room * (acute ? 1.5 : 1) - hop * length, here.size() > 2 && type.street && type != RoadType.DIRT_ROAD && type != RoadType.PEDESTRIAN, node);
                 }
                 if (here.size() < 2) {
                     return new Approach(-1, false);
@@ -324,6 +332,86 @@ final class RoadMarks implements AutoCloseable {
             }
             crossing(start, false);
             crossing(end, true);
+            lanes(start, false);
+            lanes(end, true);
+        }
+
+        /** A cuantos bloques del cruce van las flechas de los carriles. */
+        private static final double AHEAD = 7.5;
+
+        /** Donde caen en este tramo las flechas de un cruce, o -1 si caen en otro o no lleva. */
+        private double lanesAt(Approach approach, boolean atEnd) {
+            double at = approach.clear + AHEAD;
+            if (approach.node < 0 || at < 0 || at >= length || !Traffic.allows(road, atEnd) || !Lanes.isOpen(network, approach.node)) {
+                return -1;
+            }
+            Road last = nearest(approach.node);
+            return last != null && (type.lanes().length > 1 || network.crossing(approach.node).links() != null) ? at : -1;
+        }
+
+        /** El tramo de esta misma carretera que llega al cruce. */
+        @Nullable
+        private Road nearest(int node) {
+            return network.at(node).stream().filter(other -> other.direction() == road.direction() && other.type() == type)
+                    .min(Comparator.comparingDouble(other -> Math.hypot(other.worldX(0.5) - road.worldX(0.5), other.worldZ(0.5) - road.worldZ(0.5)))).orElse(null);
+        }
+
+        /** Las flechas que dicen a donde lleva cada carril. */
+        private void lanes(Approach approach, boolean atEnd) {
+            double at = lanesAt(approach, atEnd);
+            if (at < 0) {
+                return;
+            }
+            int arm = Lanes.arm(nearest(approach.node), approach.node);
+            double[] lanes = type.lanes();
+            for (int lane = 0; lane < lanes.length; lane++) {
+                boolean left = false;
+                boolean ahead = false;
+                boolean right = false;
+                for (int link : network.links(approach.node)) {
+                    if (Lanes.fromArm(link) == arm && Lanes.fromLane(link) == lane) {
+                        int turn = Lanes.turn(arm, Lanes.toArm(link));
+                        // Si no se puede seguir de frente, desviarse un poco es seguir.
+                        turn = Math.abs(turn) == 1 && Lanes.road(network, approach.node, (arm + 4) % Lanes.ARMS) == null ? 0 : turn;
+                        left |= turn < 0;
+                        ahead |= turn == 0;
+                        right |= turn > 0;
+                    }
+                }
+                Vec3 tip = new Vec3(atEnd ? length - at : at, 0, atEnd ? lanes[lane] : -lanes[lane]);
+                int way = atEnd ? 1 : -1;
+                if (left || ahead || right) {
+                    piece(tip, way, -1.7, ahead ? 0.8 : 0.35, -0.16, 0.16);
+                }
+                if (ahead) {
+                    head(tip, way, 0.7, 0, 1, 0);
+                }
+                if (left) {
+                    piece(tip, way, 0, 0.32, -0.75, 0);
+                    head(tip, way, 0.16, -0.65, 0, -1);
+                }
+                if (right) {
+                    piece(tip, way, 0, 0.32, 0, 0.75);
+                    head(tip, way, 0.16, 0.65, 0, 1);
+                }
+            }
+        }
+
+        /** Un rectangulo medido desde el centro de una flecha, en el sentido de la marcha. */
+        private void piece(Vec3 tip, int way, double from, double to, double left, double right) {
+            double y = height(tip.x, tip.z);
+            vertex(tip.x + way * from, tip.z + way * left, y);
+            vertex(tip.x + way * from, tip.z + way * right, y);
+            vertex(tip.x + way * to, tip.z + way * right, y);
+            vertex(tip.x + way * to, tip.z + way * left, y);
+        }
+
+        private void head(Vec3 tip, int way, double along, double side, double dx, double dz) {
+            double y = height(tip.x, tip.z);
+            vertex(tip.x + way * (along - dz * 0.5), tip.z + way * (side + dx * 0.5), y);
+            vertex(tip.x + way * (along + dz * 0.5), tip.z + way * (side - dx * 0.5), y);
+            vertex(tip.x + way * (along + dx * 0.9), tip.z + way * (side + dz * 0.7), y);
+            vertex(tip.x + way * (along + dx * 0.9), tip.z + way * (side + dz * 0.7), y);
         }
 
         /** Las rayas de un carril bici, y una bici pintada en un tramo si y otro no. */
@@ -421,7 +509,7 @@ final class RoadMarks implements AutoCloseable {
         private void arrow(double side) {
             double middle = length / 2;
             if ((road.x() + road.z()) % 2 != 0 && road.direction() != 1 || road.direction() == 1 && road.x() % 2 != 0
-                    || middle - 1.8 < from() || middle + 1.8 > to()) {
+                    || middle - 1.8 < from() || middle + 1.8 > to() || lanesAt(start, false) >= 0 || lanesAt(end, true) >= 0) {
                 return;
             }
             double way = way();

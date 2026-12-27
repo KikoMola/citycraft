@@ -248,6 +248,9 @@ public final class ClientEvents {
             if (city.showsUnderground()) {
                 Underground.draw(city, eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
+            if (city.tool() == Tool.ROADS && city.roadTool().page() == RoadTool.Page.JUNCTIONS) {
+                JunctionLines.draw(city, eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            }
             // Con la escena completa, agua incluida en cualquier calidad de graficos.
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
             RenderSystem.applyModelViewMatrix();

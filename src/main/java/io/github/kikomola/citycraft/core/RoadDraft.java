@@ -46,27 +46,36 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     }
 
     public static RoadDraft of(Terrain terrain, City city, RoadOrder order) {
-        RoadNetwork network = city.roads();
-        long money = city.money();
         if (!Grid.contains(order.fromX(), order.fromZ()) || !Grid.contains(order.toX(), order.toZ())) {
             return new RoadDraft(List.of(), List.of(), Map.of(), 0, 0, Problem.OUTSIDE);
         }
         if (order.under() && order.type() != RoadType.RAMP) {
             return tunnel(terrain, city, order);
         }
-        List<Integer> path = order.path();
+        return along(terrain, city, order.type(), order.path(), order.over(), true);
+    }
+
+    /**
+     * Un trazado por unas celdas cualesquiera.
+     *
+     * @param turns si una rampa se puede hacer al reves, segun el lado de la autopista
+     */
+    static RoadDraft along(Terrain terrain, City city, RoadType type, List<Integer> path, boolean over, boolean turns) {
+        RoadNetwork network = city.roads();
+        long money = city.money();
         Problem problem = null;
         Map<Integer, Integer> pins = new HashMap<>();
         Map<Integer, Integer> floors = new HashMap<>();
         if (path.size() <= MAX_LENGTH) {
-            if (order.type() == RoadType.RAMP) {
+            if (type == RoadType.RAMP) {
                 List<Integer> way = rampWay(network, path);
+                way = way != null && !turns && !way.equals(path) ? null : way;
                 problem = way == null ? Problem.RAMP : null;
                 path = way == null ? path : way;
                 pinRamp(network, path, pins);
             }
-            if (order.over()) {
-                List<Integer> lifted = lift(network, path, order.type(), floors);
+            if (over) {
+                List<Integer> lifted = lift(network, path, type, floors);
                 problem = lifted == null ? Problem.BLOCKED : problem;
                 path = lifted == null ? path : lifted;
             }
@@ -74,7 +83,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         if (path.size() > MAX_LENGTH || path.stream().anyMatch(node -> !Grid.contains(Road.nodeX(node), Road.nodeZ(node)))) {
             problem = Problem.OUTSIDE;
         }
-        Map<Integer, Integer> levels = levels(terrain, network, path, order.type().maxRise, pins, floors);
+        Map<Integer, Integer> levels = levels(terrain, network, path, type.maxRise, pins, floors);
         if (levels == null) {
             levels = new HashMap<>();
             for (int node : path) {
@@ -98,7 +107,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         for (int i = 0; i + 1 < path.size(); i++) {
             int from = path.get(i);
             int to = path.get(i + 1);
-            Road road = Road.between(from, to, order.type());
+            Road road = Road.between(from, to, type);
             Road old = network.road(road.key());
             if (old != null && (old.equals(road) || old.type() == road.type() && !road.type().hasSides())) {
                 continue; // ya esta hecho
@@ -110,7 +119,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
                 problem = problem == null ? Problem.CROSSING : problem;
             }
             boolean bridge = isBridge(terrain, road, levels);
-            cost += (long) order.type().cost * factor(terrain, road, levels);
+            cost += (long) type.cost * factor(terrain, road, levels);
             bridges += bridge ? 1 : 0;
             roads.add(road);
         }

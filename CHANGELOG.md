@@ -11,6 +11,14 @@
   autobuses, y las dos suben el valor del suelo.
 - Túneles (X): bajan en zanja y pasan por debajo de calles, edificios, ríos y colinas. Al trazarlos, y con la vista
   nueva Bajo tierra, la ciudad se apaga y se ven a través del suelo. Se quitan enteros.
+- Cruces: en su pestaña de Carreteras se elige un cruce y se decide qué hace cada carril. Cada uno tiene su color, y con
+  dos clics se une o se separa de los de salida. Con un botón, un carril para cada cosa: el de la derecha solo gira a la
+  derecha, el de la izquierda a la izquierda, y el central sigue y se reparte entre los siguientes.
+- En cada cruce se elige semáforo o señales de preferencia, ceda y stop, una por cada entrada o todas de una vez.
+- Las flechas de cada carril van pintadas en el suelo, y los coches las siguen.
+- Los atascos dependen de los cruces: manda el carril más lleno, y la cola llega hasta varios tramos más atrás. Un
+  semáforo frena a todos por igual, y un ceda o un stop, solo a quien lo tiene.
+- Tres enlaces de autopista ya hechos: diamante, en T y trébol. Se giran con C y se ajustan a la autopista que haya.
 - Las calles sin nada al lado ya no cuentan como sitios sin luz ni sin agua.
 - El panel de un barrio cuenta también a los vecinos de las casas nuevas, y su nombre ya no tapa la barra de abajo.
 

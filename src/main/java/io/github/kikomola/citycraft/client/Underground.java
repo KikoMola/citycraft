@@ -79,7 +79,7 @@ final class Underground {
         }
     }
 
-    private static void upload(BufferBuilder out, Matrix4f modelView, Matrix4f projection) {
+    static void upload(BufferBuilder out, Matrix4f modelView, Matrix4f projection) {
         MeshData mesh = out.build();
         if (mesh == null) {
             return;

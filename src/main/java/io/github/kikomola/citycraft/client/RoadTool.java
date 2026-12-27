@@ -10,6 +10,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadOrder;
@@ -34,7 +35,12 @@ public final class RoadTool {
 
     /** Trazar, cambiar lo hecho o colocar rotondas. */
     public enum Page {
-        TRACE, UPGRADE, RINGS;
+        TRACE, UPGRADE, JUNCTIONS, RINGS;
+
+        /** Si en ella se elige una carretera. */
+        public boolean lays() {
+            return this == TRACE || this == UPGRADE;
+        }
 
         public String key() {
             return "citycraft.roads." + name().toLowerCase(Locale.ROOT);
@@ -45,6 +51,13 @@ public final class RoadTool {
     private RoadType type = RoadType.STREET;
     private Page page = Page.TRACE;
     private RoadType ring = RINGS.getFirst();
+    /** El enlace que se coloca en lugar de una rotonda, o {@code null}, y sus cuartos de vuelta. */
+    @Nullable
+    private Interchange interchange;
+    private int turn;
+    @Nullable
+    private Interchange.Draft interchangeDraft;
+    private int interchangeAt;
     @Nullable
     private RoundaboutDraft ringDraft;
     @Nullable
@@ -143,12 +156,54 @@ public final class RoadTool {
 
     public void setRing(RoadType type) {
         ring = type;
+        interchange = null;
+    }
+
+    @Nullable
+    public Interchange interchange() {
+        return interchange;
+    }
+
+    public void setInterchange(Interchange kind) {
+        interchange = kind;
+        interchangeDraft = null;
+    }
+
+    /** Gira el enlace un cuarto de vuelta, o cambia entre recta y angulo si se esta trazando. */
+    public void turn() {
+        if (page == Page.RINGS) {
+            turn = (turn + 1) % 4;
+        } else {
+            corner = !corner;
+        }
+    }
+
+    /** El enlace que se colocaria ahora, o {@code null}. */
+    @Nullable
+    public Interchange.Draft interchangeDraft() {
+        if (page != Page.RINGS || interchange == null || hover == NONE) {
+            return null;
+        }
+        int x = Road.nodeX(hover);
+        int z = Road.nodeZ(hover);
+        int key = hover << 2 | facing();
+        if (interchangeDraft == null || interchangeAt != key || interchangeDraft.kind() != interchange || ringCity == null || ringCity.roads() != city.city().roads()
+                || ringCity.utilities() != city.city().utilities() || ringCity.money() != city.city().money()) {
+            ringCity = city.city();
+            interchangeAt = key;
+            interchangeDraft = interchange.at(city.terrain(), ringCity, x, z, facing());
+        }
+        return interchangeDraft;
+    }
+
+    private int facing() {
+        return Interchange.fit(city.city().roads(), Road.nodeX(hover), Road.nodeZ(hover), turn);
     }
 
     /** La rotonda que se colocaria ahora, o {@code null}. */
     @Nullable
     public RoundaboutDraft ringDraft() {
-        if (page != Page.RINGS || hover == NONE) {
+        if (page != Page.RINGS || interchange != null || hover == NONE) {
             return null;
         }
         int x = Road.nodeX(hover);
@@ -212,7 +267,8 @@ public final class RoadTool {
 
     /** Dice donde esta el raton. @param point el punto del terreno, o {@code null} si no esta sobre el mapa */
     public void hover(@Nullable Vec3 point) {
-        hover = point == null ? NONE : page == Page.RINGS && city.tool() == Tool.ROADS ? center(point) : city.city().roads().snap(point.x, point.z);
+        city.junctionTool().hover(page == Page.JUNCTIONS && city.tool() == Tool.ROADS ? point : null);
+        hover = point == null ? NONE : page == Page.RINGS && interchange == null && city.tool() == Tool.ROADS ? center(point) : city.city().roads().snap(point.x, point.z);
         int cell = point == null ? NONE : Road.node(Grid.cell(point.x), Grid.cell(point.z));
         obstacle = point == null || city.city().utilities().isFree(cell) ? NONE : cell;
         if (point != null && city.view() == View.UNDERGROUND && city.tool() == Tool.BULLDOZE) {
@@ -283,10 +339,21 @@ public final class RoadTool {
     }
 
     public void press() {
+        if (page == Page.JUNCTIONS) {
+            city.junctionTool().press();
+            return;
+        }
         if (page == Page.UPGRADE) {
             brushed.clear();
             brushing = true;
             brush(true);
+            return;
+        }
+        if (page == Page.RINGS && interchange != null) {
+            Interchange.Draft wanted = interchangeDraft();
+            if (wanted != null && wanted.problem() == null) {
+                PacketDistributor.sendToServer(new Payloads.PlaceInterchange(interchange, Road.nodeX(hover), Road.nodeZ(hover), facing()));
+            }
             return;
         }
         if (page == Page.RINGS) {
@@ -329,6 +396,9 @@ public final class RoadTool {
 
     /** Deja de trazar. @return si se estaba trazando */
     public boolean cancel() {
+        if (page == Page.JUNCTIONS && city.junctionTool().cancel()) {
+            return true;
+        }
         boolean drawing = anchor != NONE;
         anchor = NONE;
         clicking = false;

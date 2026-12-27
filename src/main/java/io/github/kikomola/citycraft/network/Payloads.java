@@ -14,6 +14,7 @@ import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Industry;
 import io.github.kikomola.citycraft.core.Loan;
+import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -211,7 +212,9 @@ public final class Payloads {
                 NUMBERS, change -> change.patch.removed(),
                 NUMBERS, change -> change.patch.roads(),
                 NUMBERS, change -> change.patch.levels(),
-                (removed, roads, levels) -> new RoadChange(new RoadNetwork.Patch(removed, roads, levels)));
+                ByteBufCodecs.BOOL, change -> change.patch.crossed(),
+                NUMBERS, change -> change.patch.crossings(),
+                (removed, roads, levels, crossed, crossings) -> new RoadChange(new RoadNetwork.Patch(removed, roads, levels, crossed, crossings)));
 
         @Override
         public Type<RoadChange> type() {
@@ -248,6 +251,19 @@ public final class Payloads {
 
         @Override
         public Type<Upgrade> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: decidir lo que se hace en un cruce. @param crossing empaquetado con su nodo */
+    public record Cross(List<Integer> crossing) implements CustomPacketPayload {
+        /** Lo mas que ocupa: ocho brazos con tres carriles, cada uno a todos los demas. */
+        private static final int MOST_LINKS = 3 + 8 * 3 * 7 * 3;
+        public static final Type<Cross> TYPE = new Type<>(CityCraft.id("cross"));
+        public static final StreamCodec<ByteBuf, Cross> CODEC = ByteBufCodecs.INT.apply(ByteBufCodecs.list(MOST_LINKS)).map(Cross::new, Cross::crossing);
+
+        @Override
+        public Type<Cross> type() {
             return TYPE;
         }
     }
@@ -376,6 +392,22 @@ public final class Payloads {
 
         @Override
         public Type<PlaceRoundabout> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: colocar un enlace de autopista. @param turn cuartos de vuelta */
+    public record PlaceInterchange(Interchange kind, int x, int z, int turn) implements CustomPacketPayload {
+        public static final Type<PlaceInterchange> TYPE = new Type<>(CityCraft.id("place_interchange"));
+        public static final StreamCodec<ByteBuf, PlaceInterchange> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.INTERCHANGE), PlaceInterchange::kind,
+                ByteBufCodecs.VAR_INT, PlaceInterchange::x,
+                ByteBufCodecs.VAR_INT, PlaceInterchange::z,
+                ByteBufCodecs.VAR_INT, PlaceInterchange::turn,
+                PlaceInterchange::new);
+
+        @Override
+        public Type<PlaceInterchange> type() {
             return TYPE;
         }
     }

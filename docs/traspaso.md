@@ -196,7 +196,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 3. **Cruces.** Lo pidió así: en el juego original era horrible y hacía falta un mod (Traffic Manager: President Edition)
    para elegir qué hace cada carril. Se elige a dónde va cada carril, y se ponen semáforos, stops o preferencia. **Los
    tiempos de los semáforos, no**: es demasiado. Además, tres enlaces de autopista prefabricados: diamante, trompeta y
-   trébol.
+   trébol. Hecho, siguiendo tres capturas que mandó del mod. La trompeta es un enlace en T sin lazo.
 4. **Transbordos, panel de líneas y billetes**, con un precio por tipo de transporte y sin cocheras. Hasta 16 líneas.
 5. **Metro**, hacia los 1.000 vecinos.
 
@@ -350,6 +350,19 @@ Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis,
 - Un camino de tierra no tiene losas y sube de bloque en bloque (`Landscape.Mix.deck`).
 - La calle peatonal está en la red, pero tan lenta que solo se usa para llegar a una puerta, y no suma tráfico.
 - Las bicis salen de los viajes que no cogen nada más, según cuánto carril bici hay por el camino (`Traffic.Graph.cycles`).
+
+## Decidido en los cruces
+
+- **`core/Crossing`** es lo que se ha decidido en un nodo, y va en `RoadNetwork`: así lo ven igual el tráfico, los
+  semáforos y el dibujo. Lo que no se toca lo pone `core/Lanes.normal`, y no se guarda.
+- Una **unión** es un número: brazo y carril de entrada, brazo y carril de salida. Los brazos se nombran por su dirección, y
+  los carriles, de izquierda a derecha. El carril bus y las bicis no cuentan.
+- Al cambiar las calles de un cruce, sus carriles vuelven a lo normal; las señales se quedan.
+- **`Traffic.queues`**: cada uno coge el carril menos lleno de los que le llevan, y la espera la dice el grupo de carriles más
+  cargado. Un semáforo deja pasar un 75 %; un ceda y un stop, según lo llena que esté la vía con preferencia.
+- **`client/JunctionTool`** tiene la elección y **`JunctionLines`** la dibuja encima de todo, sin mirar la profundidad.
+- **`core/Interchange`**: los enlaces son una lista de carreteras que se construyen de una en una en una ciudad de prueba. Una
+  prueba comprueba que desde cada punta se llega a todas las demás.
 
 ## Decidido en los túneles
 

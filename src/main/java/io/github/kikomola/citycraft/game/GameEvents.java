@@ -93,6 +93,14 @@ public final class GameEvents {
         change(context, game -> game.build(message.order()));
     }
 
+    public static void handleInterchange(Payloads.PlaceInterchange message, IPayloadContext context) {
+        change(context, game -> game.interchange(message.kind(), message.x(), message.z(), message.turn()));
+    }
+
+    public static void handleCross(Payloads.Cross message, IPayloadContext context) {
+        change(context, game -> game.cross(message.crossing()));
+    }
+
     public static void handleUpgrade(Payloads.Upgrade message, IPayloadContext context) {
         change(context, game -> game.upgrade(message.order()));
     }

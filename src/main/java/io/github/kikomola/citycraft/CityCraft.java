@@ -65,6 +65,8 @@ public class CityCraft {
         registrar.playToServer(Payloads.Clear.TYPE, Payloads.Clear.CODEC, GameEvents::handleClear);
         registrar.playToServer(Payloads.PlaceRoundabout.TYPE, Payloads.PlaceRoundabout.CODEC, GameEvents::handleRoundabout);
         registrar.playToServer(Payloads.Build.TYPE, Payloads.Build.CODEC, GameEvents::handleBuild);
+        registrar.playToServer(Payloads.PlaceInterchange.TYPE, Payloads.PlaceInterchange.CODEC, GameEvents::handleInterchange);
+        registrar.playToServer(Payloads.Cross.TYPE, Payloads.Cross.CODEC, GameEvents::handleCross);
         registrar.playToServer(Payloads.Upgrade.TYPE, Payloads.Upgrade.CODEC, GameEvents::handleUpgrade);
         registrar.playToServer(Payloads.Demolish.TYPE, Payloads.Demolish.CODEC, GameEvents::handleDemolish);
         registrar.playToServer(Payloads.SetSpeed.TYPE, Payloads.SetSpeed.CODEC, GameEvents::handleSpeed);
