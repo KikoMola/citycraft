@@ -2,8 +2,6 @@ package io.github.kikomola.citycraft.core;
 
 import java.util.Locale;
 
-import javax.annotation.Nullable;
-
 /** Los logros de una ciudad. Cada uno abre una maravilla. */
 public enum Feat {
     /** Vecinos enterrados o incinerados. */
@@ -47,8 +45,7 @@ public enum Feat {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /** La maravilla que abre, o {@code null}. */
-    @Nullable
+    /** La maravilla que abre. */
     public BuildingKind wonder() {
         return switch (this) {
             case BURIALS -> BuildingKind.LIFE_INSTITUTE;
@@ -56,7 +53,11 @@ public enum Feat {
             case GRADUATES -> BuildingKind.GREAT_LIBRARY;
             case FIRES -> BuildingKind.WATCHTOWER;
             case SAFETY -> BuildingKind.PALACE_OF_JUSTICE;
-            default -> null;
+            case RIDERS -> BuildingKind.TRANSIT_HUB;
+            case EXPORTS -> BuildingKind.EXPO_PALACE;
+            case GREEN -> BuildingKind.ANCIENT_TREE;
+            case CLEAN -> BuildingKind.SOLAR_CROWN;
+            case VISITORS -> BuildingKind.GREAT_WHEEL;
         };
     }
 

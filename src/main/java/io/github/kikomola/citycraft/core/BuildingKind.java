@@ -141,7 +141,12 @@ public enum BuildingKind {
     OLYMPIC_STADIUM(9, 7, 320_000, 1_400, Site.STREET, 700, 0, 120),
     GREAT_LIBRARY(6, 5, 220_000, 1_200, Site.STREET, 220, 0, 30),
     WATCHTOWER(4, 4, 160_000, 700, Site.STREET, 150, 0, 60),
-    PALACE_OF_JUSTICE(7, 5, 240_000, 1_100, Site.STREET, 260, 0, 40);
+    PALACE_OF_JUSTICE(7, 5, 240_000, 1_100, Site.STREET, 260, 0, 40),
+    TRANSIT_HUB(8, 6, 280_000, 1_200, Site.STREET, 500, 0, 60),
+    EXPO_PALACE(8, 5, 240_000, 900, Site.STREET, 350, 0, 50),
+    ANCIENT_TREE(5, 5, 200_000, 250, Site.STREET, 0, 0, 80),
+    SOLAR_CROWN(7, 7, 350_000, 600, Site.STREET, 0, 0, 80),
+    GREAT_WHEEL(6, 3, 180_000, 600, Site.STREET, 200, 0, 20);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -378,9 +383,10 @@ public enum BuildingKind {
             case ARCH -> 20;
             case CASTLE -> 24;
             case COLOSSUS -> 26;
-            case OLYMPIC_STADIUM -> 10;
+            case OLYMPIC_STADIUM, TRANSIT_HUB, SOLAR_CROWN -> 10;
             case WATCHTOWER -> 18;
-            case LIFE_INSTITUTE, GREAT_LIBRARY, PALACE_OF_JUSTICE -> 26;
+            case GREAT_WHEEL -> 20;
+            case LIFE_INSTITUTE, GREAT_LIBRARY, PALACE_OF_JUSTICE, EXPO_PALACE, ANCIENT_TREE -> 26;
             default -> 0;
         };
     }
@@ -391,7 +397,7 @@ public enum BuildingKind {
         return switch (this) {
             case SPORTS, BASKETBALL, TENNIS, SKATE_PARK, CLIMBING, SWIMMING_POOL, GYMNASIUM, STADIUM -> Service.Group.SPORT;
             case STATUE, OBELISK, CLOCK_TOWER, OLD_MILL, LIGHTHOUSE, ARCH, CASTLE, COLOSSUS -> Service.Group.MONUMENTS;
-            case LIFE_INSTITUTE, OLYMPIC_STADIUM, GREAT_LIBRARY, WATCHTOWER, PALACE_OF_JUSTICE -> Service.Group.WONDERS;
+            case LIFE_INSTITUTE, OLYMPIC_STADIUM, GREAT_LIBRARY, WATCHTOWER, PALACE_OF_JUSTICE, TRANSIT_HUB, EXPO_PALACE, ANCIENT_TREE, SOLAR_CROWN, GREAT_WHEEL -> Service.Group.WONDERS;
             default -> service == null ? null : service.group;
         };
     }
@@ -403,7 +409,7 @@ public enum BuildingKind {
 
     /** Si da electricidad. */
     public boolean isPlant() {
-        return this == WIND || this == COAL || this == INCINERATOR;
+        return this == WIND || this == COAL || this == INCINERATOR || this == SOLAR_CROWN;
     }
 
     /** Si saca agua. */
@@ -417,6 +423,7 @@ public enum BuildingKind {
             case WIND -> CALM + (int) Math.round((GALE - CALM) / 10.0 * terrain.wind(Grid.center(x), Grid.center(z))) * 10;
             case COAL -> 4_000;
             case INCINERATOR -> 600;
+            case SOLAR_CROWN -> 20_000;
             default -> 0;
         };
     }

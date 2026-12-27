@@ -385,6 +385,11 @@ public final class Traffic {
     }
 
     public static Traffic of(City city) {
+        return of(city, Coverage.NONE);
+    }
+
+    /** @param coverage para saber que maravillas funcionan */
+    public static Traffic of(City city, Coverage coverage) {
         List<Building> homes = new ArrayList<>();
         List<Building> jobs = new ArrayList<>();
         int housing = 0;
@@ -401,7 +406,7 @@ public final class Traffic {
         List<Route> routes = new ArrayList<>();
         city.lines().forEach(line -> routes.add(graph.route(line.stops())));
         Trams trams = Trams.of(city);
-        Passengers passengers = new Passengers(rides(city, routes, trams), city.transit());
+        Passengers passengers = new Passengers(rides(city, routes, trams).stream().map(ride -> coverage.has(BuildingKind.TRANSIT_HUB) ? ride.better() : ride).toList(), city.transit());
         long[] load = new long[graph.size];
         List<Building> places = jobs.stream().filter(job -> graph.access(job) != null).toList();
         List<Tree> trees = trees(graph, places);
@@ -485,7 +490,7 @@ public final class Traffic {
         List<Building> sights = Tourism.sights(city);
         List<Tree> toSights = sights.stream().map(sight -> graph.access(sight) == null ? null : graph.tree(graph.access(sight))).toList();
         List<Passengers.Way> onFoot = sights.stream().map(passengers::way).toList();
-        long wanting = 100L * Tourism.appeal(city);
+        long wanting = 100L * Tourism.appeal(city) * (coverage.has(BuildingKind.GREAT_WHEEL) ? 100 + Tourism.WHEEL : 100) / 100;
         long visitors = 0;
         if (wanting > 0) {
             if (outside != null) {

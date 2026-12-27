@@ -235,6 +235,7 @@ Aprobado por el dueño, en este orden.
    (60 días con policía en toda la ciudad). Hecho.
 5. Las otras cinco: Gran Intercambiador (50.000 viajeros), Palacio de Exposiciones (20.000 mercancías exportadas), Árbol
    Milenario (30 parques y poca contaminación), Corona Solar (60 días sin carbón) y Gran Noria (50.000 visitantes).
+   Hecho.
 6. **Equilibrio, repaso, versión 1.0.0 y wiki.** Un hito más, hacia los 8.000 vecinos, si se ve que se puede llegar.
 
 - Las cifras de los logros son orientativas y se ajustan probando.
@@ -275,6 +276,8 @@ Aprobado por el dueño, en este orden.
   se puede construir ya, sea por los vecinos o por un logro. Se dibujan en `world/Wonders`.
 - **Las que dan un servicio lo dan en `Coverage`**: después de repartir lo de siempre, atienden a quien se haya quedado sin
   él, esté donde esté. Así, los edificios normales siguen contando y nada más tiene que saber que existen.
+- Las demás preguntan a `Coverage.has` donde toca: el árbol en `Land`, el palacio en `Trade`, y la noria y el intercambiador
+  en `Traffic`, que por eso recibe la cobertura. La corona es una central más (`isPlant`).
 - Sin luz o sin agua no hacen nada. `Coverage.has` dice si una funciona.
 - Para añadir otra: `BuildingKind` (con su `group` y su `beauty`), `Feat.wonder`, `UtilityTool.Mode`, `Wonders`, su icono y
   sus textos. `DesignTest` comprueba que quepa en su solar y en el mundo.

@@ -1399,9 +1399,7 @@ public class CityScreen extends Screen {
         } else if (overFeat(city, mouseX, mouseY) != null) {
             Feat feat = overFeat(city, mouseX, mouseY);
             List<Component> about = new ArrayList<>(List.of(Component.translatable("citycraft.feat." + feat.id()), Component.translatable("citycraft.feat." + feat.id() + ".goal", Ui.number(feat.goal))));
-            if (feat.wonder() != null) {
-                about.add(Component.translatable("citycraft.feats.opens", Component.translatable("citycraft.build." + feat.wonder().id())));
-            }
+            about.add(Component.translatable("citycraft.feats.opens", Component.translatable("citycraft.build." + feat.wonder().id())));
             if (feat.isStreak() && city.city().population() < Feats.FROM) {
                 about.add(Component.translatable("citycraft.feats.from", Ui.number(Feats.FROM)));
             }
@@ -2242,6 +2240,11 @@ public class CityScreen extends Screen {
             case GREAT_LIBRARY -> Ui.icon(g, Ui.DOME, x + 2, y + 2, 0xFFF2C94C);
             case WATCHTOWER -> Ui.icon(g, Ui.WATCH, x + 3, y + 2, 0xFFFF6A4D);
             case PALACE_OF_JUSTICE -> Ui.icon(g, Ui.SCALES, x + 2, y + 2, 0xFF6EA8FF);
+            case TRANSIT_HUB -> Ui.icon(g, Ui.HALL, x + 2, y + 3, 0xFFF08A6C);
+            case EXPO_PALACE -> Ui.icon(g, Ui.CRYSTAL, x + 2, y + 3, 0xFF7FE0C8);
+            case ANCIENT_TREE -> Ui.icon(g, Ui.ANCIENT, x + 2, y + 2, 0xFF7ED957);
+            case SOLAR_CROWN -> Ui.icon(g, Ui.SUN, x + 3, y + 2, 0xFFFFD75E);
+            case GREAT_WHEEL -> Ui.icon(g, Ui.FERRIS, x + 2, y + 2, 0xFFFF8AC4);
             default -> g.renderItem(IndustryPanel.icon(mode.building), x, y);
         }
     }
@@ -2596,9 +2599,7 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable("citycraft.feats.won"), x + 10, PARTY_Y + 8, Ui.ACCENT, false);
         Ui.scaled(g, name, x + 10, PARTY_Y + 20, 1.5F, Ui.TEXT);
         Ui.paragraph(g, goal, x + 10, PARTY_Y + 37, PARTY_WIDTH - 20, Ui.MUTED);
-        if (feat.wonder() != null) {
-            g.drawString(font, Ui.fit(Component.translatable("citycraft.feats.opens", Component.translatable("citycraft.build." + feat.wonder().id())), PARTY_WIDTH - 20), x + 10, PARTY_Y + 60, Ui.MONEY, false);
-        }
+        g.drawString(font, Ui.fit(Component.translatable("citycraft.feats.opens", Component.translatable("citycraft.build." + feat.wonder().id())), PARTY_WIDTH - 20), x + 10, PARTY_Y + 60, Ui.MONEY, false);
         g.pose().popPose();
     }
 

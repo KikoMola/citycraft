@@ -44,6 +44,11 @@ final class Passengers {
             this(mode, stops, legs, loop, share, room, waiting, false);
         }
 
+        /** La misma, con el gran intercambiador: la coge mas gente y caben mas. */
+        Ride better() {
+            return new Ride(mode, stops, legs, loop, share * 1.2, room * 3 / 2, waiting * 2 / 3, abroad);
+        }
+
         int size() {
             return stops.size();
         }

@@ -23,6 +23,11 @@
   - Gran Biblioteca: todos los estudios, para todos.
   - Torre Vigía: bomberos para todos, con menos fuegos y la mitad de largos.
   - Palacio de Justicia: seguridad en todas las calles.
+  - Gran Intercambiador: más gente en el transporte público, y más sitio en él.
+  - Palacio de Exposiciones: lo que se exporta se vende un 30 % más caro.
+  - Árbol Milenario: la mitad de contaminación en toda la ciudad.
+  - Corona Solar: 20.000 kW limpios, los de cinco centrales de carbón.
+  - Gran Noria: la mitad más de visitantes.
 
 ## 0.5.0
 

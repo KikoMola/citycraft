@@ -77,4 +77,18 @@ class DistrictTest {
         assertTrue(free.utilities().buildings().stream().anyMatch(building -> building.kind() == BuildingKind.APARTMENTS));
         assertTrue(low.utilities().buildings().stream().noneMatch(building -> building.kind() == BuildingKind.APARTMENTS || building.kind() == BuildingKind.STORE));
     }
+
+    /** Lo que sube el suelo un barrio cuidado, lo sube en sus celdas y no en otras. */
+    @Test
+    void careOnlyChangesItsOwnLand() {
+        City city = City.found(PLAINS);
+        City cared = city.paintDistrict(0, Road.node(10, 20), Road.node(12, 22)).setDistrict(0, new District("", Set.of(District.Rule.CARE)));
+        Land before = Land.of(city);
+        Land after = Land.of(cared);
+        for (int x = Grid.MIN; x < Grid.MAX; x++) {
+            for (int z = Grid.MIN; z < Grid.MAX; z++) {
+                assertEquals(x >= 10 && x <= 12 && z >= 20 && z <= 22, after.value(x, z) > before.value(x, z), x + ", " + z);
+            }
+        }
+    }
 }
