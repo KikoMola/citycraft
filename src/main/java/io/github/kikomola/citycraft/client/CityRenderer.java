@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
+import io.github.kikomola.citycraft.core.Boats;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingDraft;
 import io.github.kikomola.citycraft.core.BuildingKind;
@@ -28,6 +29,7 @@ import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.RoadUpgrade;
 import io.github.kikomola.citycraft.core.Roundabout;
 import io.github.kikomola.citycraft.core.RoundaboutDraft;
+import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Trams;
 import net.minecraft.client.Minecraft;
@@ -86,6 +88,7 @@ final class CityRenderer {
                 tramLines(ribbon, city);
                 metroLines(ribbon, city);
                 trainLines(ribbon, city);
+                boatLines(ribbon, city);
                 lines(ribbon, city);
                 all.endBatch(RenderType.debugQuads());
             }
@@ -178,10 +181,15 @@ final class CityRenderer {
             trainLines(ribbon, city);
             return;
         }
+        if (city.boatTool().isOpen()) {
+            boatLines(ribbon, city);
+            return;
+        }
         if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
             tramLines(ribbon, city);
             metroLines(ribbon, city);
             trainLines(ribbon, city);
+            boatLines(ribbon, city);
         }
         BusTool tool = city.busTool();
         List<Traffic.Line> lines = city.traffic().lines();
@@ -257,6 +265,45 @@ final class CityRenderer {
             int from = route.cells().get(i);
             int to = route.cells().get(i + 1);
             ribbon.slab(Grid.center(Road.nodeX(from)) + shift, Grid.center(Road.nodeZ(from)) + shift, city.city().roads().level(from) + 1.3, Grid.center(Road.nodeX(to)) + shift, Grid.center(Road.nodeZ(to)) + shift, city.city().roads().level(to) + 1.3, 0.7, color);
+        }
+    }
+
+    /** Las lineas de ferry, los muelles y lo que se va a poner. */
+    private static void boatLines(Ribbon ribbon, ClientCity city) {
+        Boats boats = city.city().boats();
+        BoatTool tool = city.boatTool();
+        for (int i = 0; i < boats.lines().size(); i++) {
+            boolean faint = tool.isOpen() && (tool.chosen() >= 0 ? tool.chosen() != i : !tool.stops().isEmpty());
+            boatLine(ribbon, Boats.route(city.city().utilities(), boats.lines().get(i)), (faint ? 0x50000000 : 0xE0000000) | BoatTool.color(boats, i), (i % 4 - 1.5) * 1.6);
+        }
+        if (!tool.isOpen()) {
+            return;
+        }
+        for (Building building : city.city().utilities().buildings()) {
+            if (building.kind() == BuildingKind.FERRY_PIER) {
+                ribbon.outline(building, tool.stops().contains(building.key()) ? 0xF0000000 | GOOD : building.key() == tool.hover() ? 0xF0FFFFFF : 0xC0F2C230);
+            }
+        }
+        Building over = tool.hover() < 0 ? null : city.city().utilities().building(tool.hover());
+        if (over != null) {
+            reached(ribbon, city, Boats.door(over));
+        }
+        boatLine(ribbon, tool.stops().size() < 2 ? null : tool.plotted(), 0xF0FFFFFF, 0);
+        BuildingDraft draft = tool.draft();
+        if (draft != null) {
+            ribbon.lot(draft.building(), 0xA0000000 | (draft.problem() == null ? GOOD : BAD));
+            if (draft.building().kind() == BuildingKind.FERRY_PIER) {
+                reached(ribbon, city, Boats.door(draft.building()));
+            }
+        }
+    }
+
+    private static void boatLine(Ribbon ribbon, @Nullable Metro.Route route, int color, double shift) {
+        double y = Terrain.WATER_Y + 1.1;
+        for (int i = 0; route != null && i + 1 < route.cells().size(); i++) {
+            int from = route.cells().get(i);
+            int to = route.cells().get(i + 1);
+            ribbon.slab(Grid.center(Road.nodeX(from)) + shift, Grid.center(Road.nodeZ(from)) + shift, y, Grid.center(Road.nodeX(to)) + shift, Grid.center(Road.nodeZ(to)) + shift, y, 0.7, color);
         }
     }
 

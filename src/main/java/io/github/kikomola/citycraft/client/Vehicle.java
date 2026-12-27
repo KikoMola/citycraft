@@ -222,6 +222,137 @@ enum Vehicle {
         }
     }
 
+    /** La espuma que deja detras, en copos que se van abriendo y encogiendo. Opaca, que se dibuja antes que el agua. */
+    private static void wake(VertexConsumer out, Vec3 at, Vec3 way, double stern, double half) {
+        double drift = Util.getMillis() / 260.0;
+        for (int i = 0; i < 9; i++) {
+            double back = i + drift - Math.floor(drift);
+            double size = (0.55 + half * 0.05) * (1 - back / 9.5);
+            // Cada copo conserva su sitio mientras se queda atras.
+            int flake = i - (int) Math.floor(drift);
+            for (int side = -1; side <= 1; side += 2) {
+                double across = side * (half * 0.75 + back * 0.32) + 0.4 * Math.sin(flake * 2.4);
+                double along = stern - back * (1 + half * 0.18) + 0.5 * Math.sin(flake * 1.7 + side);
+                new Box(out, shift(at, way, across), way, 0).of(along - size, along + size, size * 0.8, 0, 0.1, i < 4 ? 0xF1F8FB : 0xCFE6F1);
+            }
+            if (i < 6) {
+                double along = stern - 0.4 - back * 0.9;
+                new Box(out, shift(at, way, half * 0.45 * Math.sin(flake * 3.1)), way, 0).of(along - size, along + size, size, 0, 0.09, 0xE2F1F7);
+            }
+        }
+    }
+
+    /** La pasarela de madera hasta un ferry. */
+    static void gangway(VertexConsumer out, Vec3 at, Vec3 way, double half) {
+        Box box = new Box(out, at, way, 0);
+        box.of(-half, half, 1.5, 0.75, 1.02, 0x9A7B55);
+        for (double plank = -half; plank < half - 0.3; plank += 1) {
+            box.of(plank, plank + 0.12, 1.51, 0.8, 1.04, 0x6B5338);
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            Box rail = new Box(out, shift(at, way, side * 1.4), way, 0);
+            rail.of(-half, half, 0.07, 1.75, 1.88, 0xF1F5F9);
+            for (double post = -half; post <= half; post += (half * 2 - 0.2) / 3) {
+                rail.of(post, post + 0.2, 0.1, -1.5, 1.85, post == -half ? 0xF1F5F9 : 0x6B5338);
+            }
+        }
+    }
+
+    /** Un ferry, de dieciseis bloques y con dos proas. @param at en la linea de flotacion */
+    static void ferry(VertexConsumer out, Vec3 at, Vec3 way, int color, boolean moving) {
+        Box box = new Box(out, at, way, 0);
+        if (moving) {
+            wake(out, at, way, -7.6, 2.5);
+        }
+        box.of(-6.4, 6.4, 2.5, -0.5, 0.75, 0xF1F5F9);
+        box.of(-6.42, 6.42, 2.52, 0.3, 0.55, color);
+        for (int end = -1; end <= 1; end += 2) {
+            box.of(Math.min(end * 6.4, end * 7.4), Math.max(end * 6.4, end * 7.4), 1.8, -0.5, 0.75, 0xF1F5F9);
+            box.of(Math.min(end * 7.4, end * 8), Math.max(end * 7.4, end * 8), 0.9, -0.4, 0.75, color);
+            // Las barandillas de las puntas
+            box.of(Math.min(end * 5.6, end * 5.75), Math.max(end * 5.6, end * 5.75), 2.3, 0.75, 1.35, 0x8C949C);
+        }
+        box.of(-6.4, 6.4, 2.3, 0.75, 0.8, 0x9A7B55);
+        box.of(-4.6, 4.6, 2, 0.8, 1.15, 0xF1F5F9);
+        box.of(-4.6, 4.6, 1.95, 1.15, 2, GLASS);
+        for (double post = -4.6; post <= 4.4; post += 1.5) {
+            box.of(post, post + 0.25, 2.01, 1.15, 2, 0xF1F5F9);
+        }
+        box.of(-5, 5, 2.2, 2, 2.2, color);
+        box.of(-1.1, 1.1, 1.2, 2.2, 2.85, GLASS);
+        box.of(-1.3, 1.3, 1.35, 2.85, 3, 0xF1F5F9);
+    }
+
+    /** Una barcaza de contenedores, de veinticuatro bloques y tan baja que cabe por los puentes. @param load que lleva */
+    static void barge(VertexConsumer out, Vec3 at, Vec3 way, int load, boolean moving) {
+        Box box = new Box(out, at, way, 0);
+        if (moving) {
+            wake(out, at, way, -12, 3);
+        }
+        box.of(-12, 10.4, 3, -0.5, 0.85, 0x33373C);
+        box.of(-12.02, 10.42, 3.02, -0.1, 0.15, 0x8E2F25);
+        box.of(10.4, 11.4, 2.2, -0.4, 0.85, 0x33373C);
+        box.of(11.4, 12, 1.2, -0.3, 0.85, 0x33373C);
+        box.of(-11.8, 10.2, 2.7, 0.85, 0.9, 0x6B5A47);
+        for (int row = 0; row < 3; row++) {
+            for (int side = -1; side <= 1; side += 2) {
+                container(new Box(out, shift(at, way, side * 1.28), way, 0), -6 + row * 5.2, 0.9, Math.floorMod(load * 3 + row * 2 + side, BOXES.length));
+            }
+        }
+        box.of(-11, -7.4, 2, 0.9, 1.7, 0xF1F5F9);
+        box.of(-10.8, -7.6, 1.8, 1.7, 2.5, GLASS);
+        box.of(-11.1, -7.3, 2.1, 2.5, 2.7, 0xC8372D);
+    }
+
+    private static Vec3 shift(Vec3 at, Vec3 way, double across) {
+        return at.add(-way.z * across, 0, way.x * across);
+    }
+
+    private static void container(Box box, double from, double floor, int color) {
+        box.of(from, from + 4.9, 1.2, floor, floor + 2, BOXES[color]);
+        for (double rib = from + 0.4; rib < from + 4.6; rib += 0.95) {
+            box.of(rib, rib + 0.2, 1.23, floor + 0.15, floor + 1.85, BOXES[color]);
+        }
+        box.of(from - 0.02, from + 0.12, 1.22, floor, floor + 2.02, 0xD8DCE0);
+    }
+
+    /** Un barco de contenedores, de cuarenta y seis bloques. @param load que lleva */
+    static void ship(VertexConsumer out, Vec3 at, Vec3 way, int load, boolean moving) {
+        Box box = new Box(out, at, way, 0);
+        if (moving) {
+            wake(out, at, way, -23, 5);
+        }
+        int hull = new int[] {0x24466E, 0x2C5B4A, 0x6E2B28, 0x33373C}[Math.floorMod(load, 4)];
+        // El casco, que se afina hacia la proa
+        double[][] parts = {{-23, 14, 5}, {14, 17.5, 4.2}, {17.5, 20.5, 3}, {20.5, 23, 1.5}};
+        for (double[] part : parts) {
+            double bow = part[2] < 5 ? 1 : 0;
+            box.of(part[0], part[1], part[2], -0.5, 0.7, 0x8E2F25);
+            box.of(part[0], part[1], part[2] + 0.02, 0.7, 3.6 + bow, hull);
+            box.of(part[0], part[1], part[2] + 0.05, 3.35 + bow, 3.65 + bow, 0xF1F5F9);
+        }
+        for (int row = 0; row < 5; row++) {
+            for (int side = -1; side <= 1; side++) {
+                int high = 1 + Math.floorMod(load * 7 + row * 5 + side * 3, 3);
+                for (int up = 0; up < high; up++) {
+                    container(new Box(out, shift(at, way, side * 2.75), way, 0), -12.4 + row * 5.3, 3.65 + up * 2.05, Math.floorMod(load + row * 3 + side * 2 + up * 4, BOXES.length));
+                }
+            }
+        }
+        // El puente y la chimenea, a popa
+        box.of(-20, -14.5, 4.2, 3.6, 9, 0xF1F5F9);
+        for (double floor = 4.6; floor < 8.6; floor += 1.5) {
+            box.of(-20.02, -14.48, 4.22, floor, floor + 0.6, GLASS);
+        }
+        box.of(-19, -14.3, 5, 9, 10.6, GLASS);
+        box.of(-19.2, -14.1, 5.1, 10.6, 10.9, 0xF1F5F9);
+        box.of(-22.4, -20.4, 1.4, 3.6, 10, hull);
+        box.of(-22.42, -20.38, 1.42, 8, 9, 0xF1F5F9);
+        box.of(-17, -16.7, 0.15, 10.9, 13, 0x8C949C);
+        box.of(-16.9, -16.8, 1.2, 12, 12.2, 0x8C949C);
+        box.of(18, 18.3, 0.15, 4.6, 8, 0x8C949C);
+    }
+
     /** Los faros, con el haz en el suelo, y las luces de atras. @param half medio largo; @param front si van delante los blancos */
     static void lights(VertexConsumer out, Vec3 at, Vec3 way, double slope, double half, float night, boolean front) {
         int strong = (int) (0x58 * night) << 24;

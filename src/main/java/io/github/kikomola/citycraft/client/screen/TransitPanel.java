@@ -5,12 +5,14 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.kikomola.citycraft.client.BoatTool;
 import io.github.kikomola.citycraft.client.BusTool;
 import io.github.kikomola.citycraft.client.ClientCity;
 import io.github.kikomola.citycraft.client.MetroTool;
 import io.github.kikomola.citycraft.client.TrainTool;
 import io.github.kikomola.citycraft.client.TransitTool;
 import io.github.kikomola.citycraft.core.Accounts;
+import io.github.kikomola.citycraft.core.Boats;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.Traffic;
@@ -31,7 +33,7 @@ final class TransitPanel {
     /** Donde acaba cada columna de cifras: vehiculos, viajeros e ingresos. */
     private static final int[] COLUMNS = {218, 276, 336};
     private static final String[] NAMES = {"vehicles", "riders", "income"};
-    private static final int FARE = 84;
+    private static final int FARE = 67;
 
     /** Una linea, sea de lo que sea. @param index cual es de las suyas */
     record Row(Transit.Mode mode, int index, Component name, int color, int vehicles, int riders, boolean works) {
@@ -51,6 +53,7 @@ final class TransitPanel {
             case TRAM -> Ui.TRAM;
             case METRO -> Ui.METRO;
             case TRAIN -> Ui.TRAIN;
+            case FERRY -> Ui.FERRY;
         };
     }
 
@@ -60,6 +63,7 @@ final class TransitPanel {
             case TRAM -> 0xFFE8604C;
             case METRO -> 0xFF6CC8F5;
             case TRAIN -> 0xFFF2C230;
+            case FERRY -> 0xFF4FC3B0;
         };
     }
 
@@ -93,6 +97,12 @@ final class TransitPanel {
         for (int i = now.rail().lines().size(); i < riders.size(); i++) {
             all.add(new Row(Transit.Mode.TRAIN, -1, Component.translatable("citycraft.rail.regional"), 0xC9CDD2, Traffic.REGIONALS, riders.get(i), true));
         }
+        Boats boats = now.boats();
+        for (int i = 0; i < boats.lines().size(); i++) {
+            Metro.Line line = boats.lines().get(i).plan();
+            Component name = line.name().isEmpty() ? Component.translatable("citycraft.boat.name", i + 1) : Component.literal(line.name());
+            all.add(new Row(Transit.Mode.FERRY, i, name, BoatTool.color(boats, i), line.trains(), i < traffic.ferryRiders().size() ? traffic.ferryRiders().get(i) : 0, Boats.route(now.utilities(), boats.lines().get(i)) != null));
+        }
         return all;
     }
 
@@ -111,7 +121,7 @@ final class TransitPanel {
         for (Transit.Mode mode : Transit.Mode.values()) {
             for (int step = -1; step <= 1; step += 2) {
                 int change = step * Transit.FARE_STEP;
-                UiButton button = UiButton.icon(x + 24 + mode.ordinal() * FARE + (step < 0 ? 0 : 50), y + 20, 12, 12, Component.translatable(step < 0 ? "citycraft.transit.cheaper" : "citycraft.transit.dearer"),
+                UiButton button = UiButton.icon(x + 20 + mode.ordinal() * FARE + (step < 0 ? 0 : 40), y + 20, 12, 12, Component.translatable(step < 0 ? "citycraft.transit.cheaper" : "citycraft.transit.dearer"),
                         UiButton.glyph(step < 0 ? Ui.MINUS : Ui.PLUS), () -> PacketDistributor.sendToServer(new Payloads.SetFare(mode, Math.clamp(ClientCity.current().city().transit().fare(mode) + change, 0, Transit.MOST_FARE))));
                 button.setTooltip(Tooltip.create(button.getMessage()));
                 (step < 0 ? less : more).put(mode, button);
@@ -136,6 +146,7 @@ final class TransitPanel {
                         city.trainTool().choose(line.index);
                     }
                 }
+                case FERRY -> city.boatTool().choose(line.index);
                 case TRAM -> {
                 }
             }
@@ -183,7 +194,7 @@ final class TransitPanel {
             Ui.icon(g, glyph(mode), left, y + 21, color(mode));
             int fare = city.city().transit().fare(mode);
             Component price = fare == 0 ? Component.translatable("citycraft.transit.free") : Component.literal(Ui.decimal(fare / 100.0, 2));
-            g.drawString(Ui.font(), price, left + 47 - Ui.font().width(price) / 2, y + 22, fare == 0 ? Ui.MUTED : Ui.TEXT, false);
+            g.drawString(Ui.font(), price, left + 38 - Ui.font().width(price) / 2, y + 22, fare == 0 ? Ui.MUTED : Ui.TEXT, false);
         }
         for (int i = 0; i < NAMES.length; i++) {
             Component name = Component.translatable("citycraft.transit." + NAMES[i]);

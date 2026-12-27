@@ -3,6 +3,7 @@ package io.github.kikomola.citycraft.world;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.Building;
+import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Road;
@@ -38,7 +39,9 @@ public final class WorksPainter {
             case DRAIN -> drain(canvas, x, y, z);
             case FOUNTAIN -> fountain(canvas, x, y, z, landscape.water().served().contains(building.key()));
             default -> {
-                if (building.kind().isRail()) {
+                if (building.kind().site == BuildingKind.Site.QUAY) {
+                    Quays.paint(canvas, building);
+                } else if (building.kind().isRail()) {
                     Stations.paint(canvas, building);
                 } else if (building.kind().service != null) {
                     ServicePainter.paint(canvas, building, landscape);

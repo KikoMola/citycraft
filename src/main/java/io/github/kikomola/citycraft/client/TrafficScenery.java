@@ -79,6 +79,9 @@ final class TrafficScenery implements AutoCloseable {
     private final List<Bus> buses = new ArrayList<>();
     private final List<Walker> walkers = new ArrayList<>();
     private final Trains trains = new Trains();
+    private final Ships ships = new Ships();
+    /** El tiempo que llevan meciendose los barcos. */
+    private double tide;
     private Traffic traffic = Traffic.NONE;
     private boolean stale = true;
     private int waited = PATIENCE;
@@ -222,6 +225,7 @@ final class TrafficScenery implements AutoCloseable {
     /** Pone en marcha los autobuses que falten y retira los que sobren. Los de una linea que sigue igual no se tocan. */
     private void deploy() {
         trains.deploy(city.city());
+        ships.deploy(city.city(), city.terrain());
         List<BusLine> lines = city.city().lines();
         buses.removeIf(bus -> bus.line >= traffic.lines().size() || bus.line >= lines.size() || !bus.route.equals(traffic.lines().get(bus.line).route()));
         for (int line = 0; line < Math.min(lines.size(), traffic.lines().size()); line++) {
@@ -566,6 +570,8 @@ final class TrafficScenery implements AutoCloseable {
         tramClock += seconds * pace;
         trams = traffic.trams().at(tramClock);
         trains.move(seconds * pace);
+        ships.move(seconds * pace);
+        tide += seconds;
         drive(seconds, pace);
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
@@ -584,6 +590,7 @@ final class TrafficScenery implements AutoCloseable {
             }
         }
         trains.draw(out, eye);
+        ships.draw(out, eye, tide);
         shelters(out, eye);
         platforms(out, eye);
         entrances(out, eye);
@@ -723,6 +730,7 @@ final class TrafficScenery implements AutoCloseable {
             }
         }
         trains.drawLights(out, eye, night);
+        ships.drawLights(out, eye, night);
         lights(out, eye, true);
         for (List<Trams.Module> tram : trams) {
             for (int part = 0; part < tram.size(); part += tram.size() - 1) {

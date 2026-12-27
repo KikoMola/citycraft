@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import io.github.kikomola.citycraft.core.Building;
+import io.github.kikomola.citycraft.core.BuildingKind;
 import io.github.kikomola.citycraft.core.Grid;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -40,7 +41,9 @@ public record Silhouette(int x, int z, int width, int depth, int top, int side, 
 
     private static List<Silhouette> trace(Building building) {
         Sketch sketch = new Sketch(building);
-        if (building.kind().isRail()) {
+        if (building.kind().site == BuildingKind.Site.QUAY) {
+            Quays.paint(sketch, building);
+        } else if (building.kind().isRail()) {
             Stations.paint(sketch, building);
         } else if (building.kind().zone != null) {
             ZonePainter.paint(sketch, building);

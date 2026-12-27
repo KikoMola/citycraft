@@ -47,6 +47,8 @@ public final class Terrain {
     /** Alturas ya calculadas dentro del mapa; 0 es que aun no. Que dos hilos calculen la misma no hace dano. */
     private final byte[] known = new byte[Grid.BLOCKS * Grid.BLOCKS];
 
+    private final Waterway waterway = new Waterway(this);
+
     public Terrain(MapKind kind, long seed) {
         this.kind = kind;
         this.seed = Noise.mix(seed + 31L * kind.ordinal());
@@ -58,6 +60,11 @@ public final class Terrain {
         this.breeze = new Noise(this.seed + 10);
         this.pondX = SIDE * (0.25 + 0.5 * Noise.roll(this.seed, 2, 2));
         this.pondZ = SIDE * (0.68 + 0.12 * Noise.roll(this.seed, 3, 3));
+    }
+
+    /** Por donde se navega. */
+    public Waterway waterway() {
+        return waterway;
     }
 
     public MapKind kind() {

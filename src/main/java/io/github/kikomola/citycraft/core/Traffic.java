@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  * por el camino mas corto. No se guarda: sale de lo construido y de los vecinos.
  */
 public final class Traffic {
-    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), List.of(), List.of(), Map.of(), 0, 0, RoadNetwork.EMPTY);
+    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), List.of(), List.of(), List.of(), Map.of(), 0, 0, RoadNetwork.EMPTY);
     /** Viajes al dia, de ida, por cada cien vecinos. */
     private static final int TRIPS = 60;
     /** De ellos, los que van fuera de la ciudad. */
@@ -51,6 +51,7 @@ public final class Traffic {
     private final List<Integer> tramRiders;
     private final List<Integer> metroRiders;
     private final List<Integer> trainRiders;
+    private final List<Integer> ferryRiders;
     private final Map<Integer, Integer> cargo;
     private final int income;
     private final int changes;
@@ -86,7 +87,7 @@ public final class Traffic {
     public record Line(@Nullable Route route, int riders) {
     }
 
-    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, List<Integer> metroRiders, List<Integer> trainRiders, Map<Integer, Integer> cargo, int income, int changes, RoadNetwork network) {
+    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, List<Integer> metroRiders, List<Integer> trainRiders, List<Integer> ferryRiders, Map<Integer, Integer> cargo, int income, int changes, RoadNetwork network) {
         this.loads = loads;
         this.turning = turning;
         this.queues = queues;
@@ -98,6 +99,7 @@ public final class Traffic {
         this.tramRiders = tramRiders;
         this.metroRiders = metroRiders;
         this.trainRiders = trainRiders;
+        this.ferryRiders = ferryRiders;
         this.cargo = cargo;
         this.income = income;
         this.changes = changes;
@@ -126,6 +128,11 @@ public final class Traffic {
     /** Viajeros al dia de cada linea de tren, y detras, de los que vienen de fuera por cada salida. */
     public List<Integer> trainRiders() {
         return trainRiders;
+    }
+
+    /** Viajeros al dia de cada linea de ferry. */
+    public List<Integer> ferryRiders() {
+        return ferryRiders;
     }
 
     /** Los camiones al dia que van a cada terminal de mercancias abierta, por su edificio. */
@@ -358,9 +365,11 @@ public final class Traffic {
         List<Integer> aboard = new ArrayList<>();
         List<Integer> under = new ArrayList<>();
         List<Integer> trains = new ArrayList<>();
+        List<Integer> ferries = new ArrayList<>();
         int metro = routes.size() + trams.lines().size();
+        int afloat = metro + city.metro().lines().size();
         for (int i = routes.size(); i < passengers.riders.length; i++) {
-            (i < metro ? aboard : i < metro + city.metro().lines().size() ? under : trains).add((int) (passengers.riders[i] / 100));
+            (i < metro ? aboard : i < afloat ? under : i < afloat + city.boats().lines().size() ? ferries : trains).add((int) (passengers.riders[i] / 100));
         }
         Map<Integer, Integer> turning = new HashMap<>();
         for (int move = 0; move < graph.moves.length; move++) {
@@ -369,8 +378,8 @@ public final class Traffic {
             }
         }
         Map<Integer, Double> queues = graph.queues(loads, turning);
-        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, under, trains, cargo, passengers.income(), (int) (passengers.changed / 100), city.roads());
-        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, under, trains, cargo, traffic.income, traffic.changes, city.roads());
+        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, under, trains, ferries, cargo, passengers.income(), (int) (passengers.changed / 100), city.roads());
+        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, under, trains, ferries, cargo, traffic.income, traffic.changes, city.roads());
     }
 
     /** De cada cien, los que suma al autobus que vaya siempre por su carril. */
@@ -380,7 +389,7 @@ public final class Traffic {
     private static final int BIKE_SHARE = 35;
     private static final int BIKE_REACH = 45;
 
-    /** Los autobuses, los tranvias, el metro, los trenes y los que vienen de fuera, en su orden. */
+    /** Los autobuses, los tranvias, el metro, los ferris, los trenes y los que vienen de fuera, en su orden. */
     private static List<Passengers.Ride> rides(City city, List<Route> routes, Trams trams) {
         List<Passengers.Ride> rides = new ArrayList<>();
         for (int i = 0; i < routes.size(); i++) {
@@ -421,21 +430,24 @@ public final class Traffic {
                 rides.add(new Passengers.Ride(Transit.Mode.METRO, List.of(), new int[0], false, 0, 0, 0));
                 continue;
             }
-            int[] legs = new int[route.stops().size() - 1];
-            for (int i = 0; i < legs.length; i++) {
-                legs[i] = (int) (route.length(route.stops().get(i), route.stops().get(i + 1)) * 100 / Metro.SPEED) + STOPPING_TIME;
-            }
+            int[] legs = legs(route, Metro.SPEED);
             rides.add(new Passengers.Ride(Transit.Mode.METRO, route.stops().stream().map(route.cells()::get).toList(), legs, false, Transit.Mode.METRO.share, line.trains() * Metro.ROOM,
                     Math.min(MOST_WAIT, Arrays.stream(legs).sum() / line.trains())));
         }
+        for (Boats.Line line : city.boats().lines()) {
+            Metro.Route route = Boats.route(city.utilities(), line);
+            int[] legs = route == null ? new int[0] : legs(route, Boats.SPEED);
+            rides.add(new Passengers.Ride(Transit.Mode.FERRY, route == null ? List.of() : Boats.doors(city.utilities(), line), legs, false, route == null ? 0 : Transit.Mode.FERRY.share, line.plan().trains() * Boats.ROOM,
+                    Math.min(MOST_WAIT, Arrays.stream(legs).sum() / line.plan().trains())));
+        }
         for (Metro.Line line : city.rail().lines()) {
             Metro.Route route = city.rail().route(city.roads(), line.stops());
-            int[] legs = route == null ? new int[0] : train(route);
+            int[] legs = route == null ? new int[0] : legs(route, Rail.SPEED);
             rides.add(new Passengers.Ride(Transit.Mode.TRAIN, route == null ? List.of() : route.stops().stream().map(route.cells()::get).toList(), legs, false, route == null ? 0 : Transit.Mode.TRAIN.share, line.trains() * Rail.ROOM,
                     Math.min(MOST_WAIT, Arrays.stream(legs).sum() / line.trains())));
         }
         for (Rail.Regional regional : city.rail().regionals(city.roads())) {
-            rides.add(new Passengers.Ride(Transit.Mode.TRAIN, List.of(regional.exit(), regional.station()), train(regional.route()), false, Transit.Mode.TRAIN.share, REGIONALS * Rail.ROOM, MOST_WAIT / 2, true));
+            rides.add(new Passengers.Ride(Transit.Mode.TRAIN, List.of(regional.exit(), regional.station()), legs(regional.route(), Rail.SPEED), false, Transit.Mode.TRAIN.share, REGIONALS * Rail.ROOM, MOST_WAIT / 2, true));
         }
         return rides;
     }
@@ -443,11 +455,11 @@ public final class Traffic {
     /** Cuantos trenes de fuera llegan al dia por cada salida. */
     public static final int REGIONALS = 2;
 
-    /** Lo que tarda un tren de cada estacion a la siguiente. */
-    private static int[] train(Metro.Route route) {
+    /** Lo que se tarda de cada parada a la siguiente. */
+    private static int[] legs(Metro.Route route, double speed) {
         int[] legs = new int[route.stops().size() - 1];
         for (int i = 0; i < legs.length; i++) {
-            legs[i] = (int) (route.length(route.stops().get(i), route.stops().get(i + 1)) * 100 / Rail.SPEED) + STOPPING_TIME;
+            legs[i] = (int) (route.length(route.stops().get(i), route.stops().get(i + 1)) * 100 / speed) + STOPPING_TIME;
         }
         return legs;
     }
