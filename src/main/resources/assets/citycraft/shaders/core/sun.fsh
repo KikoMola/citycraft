@@ -15,6 +15,7 @@ uniform vec3 Direct;
 uniform vec3 Ambient;
 uniform vec2 Texel;
 uniform float Side;
+uniform vec2 Corner;
 uniform float Shadows;
 uniform float Lamps;
 
@@ -56,7 +57,7 @@ void main() {
         normal = vec3(0.0, sign(normal.y), 0.0);
     }
     vec3 world = here + Eye;
-    vec2 column = (world.xz + normal.xz * 0.6) / Side;
+    vec2 column = (world.xz - Corner + normal.xz * 0.6) / Side;
     float lit = 1.0;
     if (Shadows > 0.5 && column.x > 0.0 && column.y > 0.0 && column.x < 1.0 && column.y < 1.0) {
         vec2 top = texture(Shade, column).rg;

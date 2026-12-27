@@ -35,6 +35,7 @@ import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Parcels;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Sun;
 import io.github.kikomola.citycraft.core.Zone;
@@ -50,8 +51,15 @@ import net.minecraft.world.phys.Vec3;
  * o tine cada pixel segun donde este en el mundo. Asi vale igual para los bloques, los coches y lo que queda lejos.
  */
 public final class SunLight implements AutoCloseable {
-    private static final int SIDE = Grid.BLOCKS;
-    private static final int CHUNKS = SIDE / 16;
+    /** Lo que se ve alrededor del terreno de la ciudad y tambien lleva sombras, en bloques. */
+    private static final int MARGIN = 64;
+
+    /** El primer bloque de lo que se alumbra, y lo que mide: el cuadrado en el que cabe todo el terreno de la ciudad. */
+    private final int fromX;
+    private final int fromZ;
+    private final int side;
+    /** Los chunks de cada lado. */
+    private final int row;
     /** Los grados que tiene que moverse el sol para rehacer las sombras. */
     private static final double STEP = 0.4;
     /** Hasta donde alumbra una farola, en bloques. */
@@ -63,13 +71,13 @@ public final class SunLight implements AutoCloseable {
     static ShaderInstance shader;
 
     private final ClientCity city;
-    private final float[] heights = new float[SIDE * SIDE];
+    private final float[] heights;
     private final Map<Integer, CitySurvey> surveys = new HashMap<>();
     private final Set<Integer> dirty = new HashSet<>();
     @Nullable
     private CompletableFuture<Map<Integer, CitySurvey>> surveying;
     @Nullable
-    private CompletableFuture<float[]> shading;
+    private CompletableFuture<Void> shading;
     private boolean stale = true;
     private double shadedDirection = Double.NaN;
     private double shadedHeight;
@@ -84,8 +92,8 @@ public final class SunLight implements AutoCloseable {
     private RenderTarget far;
     @Nullable
     private TiledMesh windows;
-    private final FloatBuffer pixels = BufferUtils.createFloatBuffer(SIDE * SIDE * 2);
-    private final IntBuffer glow = BufferUtils.createIntBuffer(SIDE * SIDE);
+    private final FloatBuffer pixels;
+    private final IntBuffer glow;
 
     /** La hora que marca el sol cuando se mueve, de 0 a 24. */
     private double hour;
@@ -94,8 +102,26 @@ public final class SunLight implements AutoCloseable {
 
     SunLight(ClientCity city) {
         this.city = city;
+        int[] least = {Grid.TO, Grid.TO};
+        int[] most = {Grid.FROM, Grid.FROM};
+        for (int parcel = 0; parcel < Parcels.COUNT; parcel++) {
+            if (city.city().parcels().owns(parcel)) {
+                int[] at = {Parcels.cellX(parcel) * Grid.CELL, Parcels.cellZ(parcel) * Grid.CELL};
+                for (int i = 0; i < 2; i++) {
+                    least[i] = Math.min(least[i], Math.max(Grid.FROM, at[i] - MARGIN));
+                    most[i] = Math.max(most[i], Math.min(Grid.TO, at[i] + Parcels.SIDE * Grid.CELL + MARGIN));
+                }
+            }
+        }
+        side = Math.max(most[0] - least[0], most[1] - least[1]);
+        fromX = Math.min(least[0], Grid.TO - side);
+        fromZ = Math.min(least[1], Grid.TO - side);
+        row = side / 16;
+        heights = new float[side * side];
+        pixels = BufferUtils.createFloatBuffer(side * side * 2);
+        glow = BufferUtils.createIntBuffer(side * side);
         hour = cityHour();
-        for (int chunk = 0; chunk < CHUNKS * CHUNKS; chunk++) {
+        for (int chunk = 0; chunk < row * row; chunk++) {
             dirty.add(chunk);
         }
     }
@@ -121,15 +147,15 @@ public final class SunLight implements AutoCloseable {
 
     /** Hasta donde llega lo mas alto de una columna del mapa, o 0 si aun no se sabe. */
     float top(int x, int z) {
-        return x < 0 || z < 0 || x >= SIDE || z >= SIDE ? 0 : heights[z * SIDE + x];
+        return x < fromX || z < fromZ || x >= fromX + side || z >= fromZ + side ? 0 : heights[(z - fromZ) * side + x - fromX];
     }
 
     void rebuild(Collection<Long> regions) {
         for (long region : regions) {
-            int x = Landscape.regionX(region);
-            int z = Landscape.regionZ(region);
-            if (x >= 0 && z >= 0 && x < CHUNKS && z < CHUNKS) {
-                dirty.add(z * CHUNKS + x);
+            int x = Landscape.regionX(region) - fromX / 16;
+            int z = Landscape.regionZ(region) - fromZ / 16;
+            if (x >= 0 && z >= 0 && x < row && z < row) {
+                dirty.add(z * row + x);
             }
         }
     }
@@ -142,15 +168,15 @@ public final class SunLight implements AutoCloseable {
                 Map<Integer, CitySurvey> fresh = surveying.join();
                 fresh.forEach((chunk, survey) -> {
                     surveys.put(chunk, survey);
-                    for (int row = 0; row < 16; row++) {
-                        System.arraycopy(survey.heights(), row * 16, heights, (chunk / CHUNKS * 16 + row) * SIDE + chunk % CHUNKS * 16, 16);
+                    for (int line = 0; line < 16; line++) {
+                        System.arraycopy(survey.heights(), line * 16, heights, (chunk / row * 16 + line) * side + chunk % row * 16, 16);
                     }
                 });
                 stale = true;
                 city.scenery().refresh(); // los edificios se colorean por el tejado, y ya se sabe donde queda
                 uploadGlow();
                 if (windows != null) {
-                    windows.rebuild(fresh.keySet().stream().map(chunk -> (long) (chunk % CHUNKS) << 32 | chunk / CHUNKS).toList());
+                    windows.rebuild(fresh.keySet().stream().map(chunk -> (long) (fromX / 16 + chunk % row) << 32 | fromZ / 16 + chunk / row & 0xFFFFFFFFL).toList());
                 }
             }
             surveying = null;
@@ -162,12 +188,12 @@ public final class SunLight implements AutoCloseable {
             Map<Integer, Rise.Stage> rising = city.sites().stages();
             surveying = CompletableFuture.supplyAsync(() -> {
                 Map<Integer, CitySurvey> fresh = new HashMap<>();
-                chunks.forEach(chunk -> fresh.put(chunk, CitySurvey.of(landscape, rising, chunk % CHUNKS, chunk / CHUNKS)));
+                chunks.forEach(chunk -> fresh.put(chunk, CitySurvey.of(landscape, rising, fromX / 16 + chunk % row, fromZ / 16 + chunk / row)));
                 return fresh;
             }, Util.backgroundExecutor());
         }
         if (shading != null && shading.isDone()) {
-            uploadShade(shading.join());
+            uploadShade();
             shadedDirection = askedDirection;
             shadedHeight = askedHeight;
             shading = null;
@@ -181,18 +207,25 @@ public final class SunLight implements AutoCloseable {
             askedHeight = height;
             Sun now = sun;
             float[] copy = heights.clone();
-            shading = CompletableFuture.supplyAsync(() -> now.shade(copy, SIDE), Util.backgroundExecutor());
+            shading = CompletableFuture.runAsync(() -> {
+                float[] shade = now.shade(copy, side);
+                pixels.clear();
+                for (int i = 0; i < shade.length; i++) {
+                    pixels.put(shade[i]).put(copy[i]);
+                }
+                pixels.flip();
+            }, Util.backgroundExecutor());
         }
     }
 
-    private static int texture(int format, int layout, int type) {
+    private int texture(int format, int layout, int type) {
         int id = TextureUtil.generateTextureId();
         GlStateManager._bindTexture(id);
         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, format, SIDE, SIDE, 0, layout, type, null);
+        GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, format, side, side, 0, layout, type, null);
         return id;
     }
 
@@ -204,18 +237,13 @@ public final class SunLight implements AutoCloseable {
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
     }
 
-    private void uploadShade(float[] shade) {
+    private void uploadShade() {
         if (shadeTexture < 0) {
             shadeTexture = texture(GL30.GL_RG16F, GL30.GL_RG, GL11.GL_FLOAT);
         }
-        pixels.clear();
-        for (int i = 0; i < shade.length; i++) {
-            pixels.put(shade[i]).put(heights[i]);
-        }
-        pixels.flip();
         GlStateManager._bindTexture(shadeTexture);
         straight();
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SIDE, SIDE, GL30.GL_RG, GL11.GL_FLOAT, pixels);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, side, side, GL30.GL_RG, GL11.GL_FLOAT, pixels);
     }
 
     /** Un cerco de luz alrededor de cada farola. Donde se juntan dos, manda la mas cercana. */
@@ -223,14 +251,16 @@ public final class SunLight implements AutoCloseable {
         if (glowTexture < 0) {
             glowTexture = texture(GL11.GL_RGBA8, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE);
         }
-        float[] power = new float[SIDE * SIDE];
-        int[] colors = new int[SIDE * SIDE];
+        float[] power = new float[side * side];
+        int[] colors = new int[side * side];
         for (CitySurvey survey : surveys.values()) {
             for (CitySurvey.Lamp lamp : survey.lamps()) {
-                for (int x = Math.max(0, lamp.x() - GLOW); x <= Math.min(SIDE - 1, lamp.x() + GLOW); x++) {
-                    for (int z = Math.max(0, lamp.z() - GLOW); z <= Math.min(SIDE - 1, lamp.z() + GLOW); z++) {
-                        float near = 1 - (float) Math.hypot(x - lamp.x(), z - lamp.z()) / GLOW;
-                        int index = z * SIDE + x;
+                int lampX = lamp.x() - fromX;
+                int lampZ = lamp.z() - fromZ;
+                for (int x = Math.max(0, lampX - GLOW); x <= Math.min(side - 1, lampX + GLOW); x++) {
+                    for (int z = Math.max(0, lampZ - GLOW); z <= Math.min(side - 1, lampZ + GLOW); z++) {
+                        float near = 1 - (float) Math.hypot(x - lampX, z - lampZ) / GLOW;
+                        int index = z * side + x;
                         if (near > power[index]) {
                             power[index] = near;
                             float strong = near * near * (3 - 2 * near);
@@ -244,7 +274,7 @@ public final class SunLight implements AutoCloseable {
         glow.put(colors).flip();
         GlStateManager._bindTexture(glowTexture);
         straight();
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SIDE, SIDE, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, glow);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, side, side, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, glow);
     }
 
     // --- En cada fotograma ---
@@ -309,7 +339,8 @@ public final class SunLight implements AutoCloseable {
         shader.safeGetUniform("Direct").set(sun.direct()[0], sun.direct()[1], sun.direct()[2]);
         shader.safeGetUniform("Ambient").set(sun.ambient()[0], sun.ambient()[1], sun.ambient()[2]);
         shader.safeGetUniform("Texel").set(1F / near.width, 1F / near.height);
-        shader.safeGetUniform("Side").set((float) SIDE);
+        shader.safeGetUniform("Side").set((float) side);
+        shader.safeGetUniform("Corner").set((float) fromX, (float) fromZ);
         shader.safeGetUniform("Shadows").set(SunOptions.SHADOWS.get() ? 1F : 0F);
         shader.safeGetUniform("Lamps").set(lights() ? sun.night() : 0F);
         RenderSystem.setShader(() -> shader);
@@ -347,7 +378,9 @@ public final class SunLight implements AutoCloseable {
         }
         for (int cx = TiledMesh.tileX(tile) / 16; cx < (TiledMesh.tileX(tile) + TiledMesh.SIDE) / 16; cx++) {
             for (int cz = TiledMesh.tileZ(tile) / 16; cz < (TiledMesh.tileZ(tile) + TiledMesh.SIDE) / 16; cz++) {
-                CitySurvey survey = surveys.get(cz * CHUNKS + cx);
+                int x = cx - fromX / 16;
+                int z = cz - fromZ / 16;
+                CitySurvey survey = x < 0 || z < 0 || x >= row || z >= row ? null : surveys.get(z * row + x);
                 if (survey != null) {
                     survey.windows().forEach(window -> window(out, window));
                 }

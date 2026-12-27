@@ -25,7 +25,7 @@ class FirstStepTest {
         assertEquals(FirstStep.POWER, of(streets));
         City city = ZoneTest.zoned();
         assertEquals(FirstStep.LIFE, of(city));
-        assertEquals(FirstStep.ZONES, of(city.paint(PLAINS, null, Road.node(0, 0), Road.node(Grid.SIZE - 1, Grid.SIZE - 1))));
+        assertEquals(FirstStep.ZONES, of(city.paint(PLAINS, null, Road.node(0, 0), Road.node(Grid.HOME - 1, Grid.HOME - 1))));
         City lived = city;
         for (int turn = 0; turn < 20 && lived.population() == 0; turn++) {
             lived = new Simulation(PLAINS).advance(lived, Calendar.STEPS_PER_TURN);

@@ -32,7 +32,7 @@ class TrainsTest {
     /** Una via de lado a lado del mapa con un ramal, y dos lineas que la comparten con los trenes de fuera. */
     private static City busy() {
         City city = new City(0, 10_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, 0, new Budget(9, 9, 9, 9, null, 0, 0, 2_000, false, false));
-        city = track(track(track(city, 0, Z, Grid.SIZE - 1, Z), 50, Z, 58, Z + 8), 58, Z + 8, 74, Z + 8);
+        city = track(track(track(city, 0, Z, Grid.HOME - 1, Z), 50, Z, 58, Z + 8), 58, Z + 8, 74, Z + 8);
         int[] stops = new int[4];
         for (int i = 0; i < 4; i++) {
             // En el primer sitio llano que haya desde ahi.

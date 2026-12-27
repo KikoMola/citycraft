@@ -375,7 +375,7 @@ public final class Traffic {
     }
 
     private static int block(Building place, int side) {
-        return Grid.index(place.x() / side, place.z() / side);
+        return Road.node(Math.floorDiv(place.x(), side), Math.floorDiv(place.z(), side));
     }
 
     public static Traffic of(City city) {
@@ -927,7 +927,7 @@ public final class Traffic {
             int far = 0;
             for (int way = 0; way < size; way++) {
                 Road road = roads[way];
-                int away = Math.max(Math.max(-road.x(), road.x() - Grid.SIZE), Math.max(-road.z(), road.z() - Grid.SIZE));
+                int away = Math.max(Math.max(Grid.MIN - road.x(), road.x() - Grid.MAX), Math.max(Grid.MIN - road.z(), road.z() - Grid.MAX));
                 if (away > far) {
                     far = away;
                     best = road;

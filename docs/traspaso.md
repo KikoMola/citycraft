@@ -227,6 +227,7 @@ Aprobado por el dueño, en este orden.
 
 1. **Modo creativo**, elegido al fundar y sin vuelta atrás, y los viajes al trabajo a todos los edificios. Hecho.
 2. **Comprar terreno por casillas.** Lo pidió al aprobar el plan. Su vista, con menos detalle, para no ahogar el PC.
+   Hecho.
 3. **Logros**: contadores de la ciudad, y una segunda pestaña en el panel de objetivos (O).
 4. **Diez maravillas**, una de cada por ciudad y caras. Cada una se abre con su logro, sin pedir además vecinos, y tiene
    un efecto en toda la ciudad. Primero cinco: Instituto de la Vida (enterrar a 2.000), Estadio Olímpico (12 sitios de
@@ -244,6 +245,19 @@ Aprobado por el dueño, en este orden.
 - Es un dato del presupuesto (`Budget.creative`). La ciudad deja siempre la caja en `Budget.ENDLESS` al crearse, así que
   ninguna obra tiene que mirarlo; `reached` dice que sí a todo y `isGrown`, que no.
 - Los puestos se siguen celebrando por los vecinos, pero sin premio ni lo que abren.
+
+## Decidido en el terreno
+
+- **Las casillas** (`core/Parcels`) miden 32 celdas, y hay 5 por 5. Van dentro de `RoadNetwork`, porque casi todo lo que
+  pregunta si un sitio es de la ciudad ya tiene la red a mano (`owns`). `Grid.contains` dice si algo cae en el mapa, y
+  `Parcels.contains`, si además es tuyo: para construir vale solo lo segundo.
+- **El terreno de siempre no se mueve**: lo nuevo está en coordenadas negativas o de más de 95. El agua, la autopista y el
+  punto de partida salen de `Grid.HOME`, así que cada semilla da el mismo sitio que antes.
+- Fuera de lo comprado se ve el paisaje, pero no se prepara de antemano: `BlockLand` lo hace al mirarlo y lo olvida.
+- **La vista de casillas** (`client/LandTool`) sube la cámara a 2.250 bloques y solo dibuja `FarLand`: ni bloques, ni
+  coches, ni sombras. Al salir se vuelve adonde se estaba. Fuera de esa vista no hay nada de poco detalle.
+- Una vía llega al exterior si desde su casilla se sale del mapa en línea recta sin volver a pisar terreno propio ni cruzar
+  la autopista (`Rail.leadsOut`). El tramo de fuera son vías de verdad, así que al comprar la casilla ya están puestas.
 
 ## Decidido en los objetivos
 
@@ -293,7 +307,8 @@ Aprobado por el dueño, en este orden.
 ## Decidido en la fase 1
 
 - **Cuadrícula de celdas de 8 bloques** (`core/Grid`), media chunk: una celda es una calle de dos carriles con aceras o
-  el solar de una casa pequeña. El mapa tiene 96 por 96 celdas (768 bloques) y empieza en el bloque 0, 0.
+  el solar de una casa pequeña. El terreno del principio tiene 96 por 96 celdas (768 bloques) y empieza
+  en el bloque 0, 0. El mapa entero va de la celda −32 a la 127.
 - **El terreno es una función de la semilla** (`core/Terrain`), que calculan igual el servidor y el cliente. No viaja.
 - **Lo lejano es una malla** (`client/FarLand`): se dibuja antes que los chunks y luego se borra la profundidad, así que
   cualquier bloque la tapa. Lo que se construya tendrá que salir también en ella.
@@ -418,7 +433,7 @@ Aprobado por el dueño, en este orden.
 
 ## Decidido en el tráfico
 
-- **`core/Traffic`** no sigue a nadie: reparte los viajes entre las viviendas y diez sitios de trabajo, y entre las
+- **`core/Traffic`** no sigue a nadie: reparte los viajes entre las viviendas y los trabajos, y entre las
   fábricas y el borde del mapa, por el camino más corto. Va de tramo en tramo y no de cruce en cruce, porque así se sabe
   qué giros se pueden hacer (`turns`): en la autopista no se cruza la mediana.
 - El servidor lo calcula cada cinco turnos y guarda solo el atasco (`City.jam`), que baja la demanda. El cliente lo calcula
@@ -591,8 +606,8 @@ un paso fijo, poder pausarse e ir más deprisa sin cambiar de resultado, y manda
 - Los bloques no los dibuja Minecraft: `BlockLand` hace la malla de todo lo que se ve con sus mismos modelos, texturas,
   luz y esquinas (`BlockTile`), en otros hilos y sin que haya chunks cargados. Los que manda el servidor se vacían al
   llegar. La proyección se cambia en `AFTER_SKY`: la matriz del evento es la misma que se usa en todo el fotograma. El
-  mapa entero ocupa unos 160 MB de memoria gráfica. `FarLand` queda para el primer segundo.
-- Fuera del mapa no hay sombras: la textura de `SunLight` acaba en el borde.
+  terreno del principio ocupa unos 160 MB de memoria gráfica, y con todo comprado, unos 450. `FarLand` queda para el primer segundo.
+- Lejos del terreno de la ciudad no hay sombras: `SunLight` mide lo que él y 64 bloques más. Al comprar, se rehace.
 - En un servidor dedicado, mover la cámara deprisa da «moved too quickly»: hay que avisar antes al servidor.
 - Mediodía fijo, sin lluvia, sin mobs y con `randomTickSpeed` a 0, o el mapa cambia solo.
 - Minecraft solo cae al inglés si falta un idioma. Las variantes del español se copian en `build.gradle`.

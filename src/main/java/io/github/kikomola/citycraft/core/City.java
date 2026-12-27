@@ -53,6 +53,20 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), creative ? Budget.CREATIVE : Budget.START, 0, List.of(), Map.of(), 0, Map.of(), Map.of(), Districts.EMPTY, Industry.NONE, Transit.START);
     }
 
+    /** El terreno que es de la ciudad. */
+    public Parcels parcels() {
+        return roads.parcels();
+    }
+
+    /** Compra una casilla de terreno. Devuelve la misma ciudad si no se puede. */
+    public City buy(Terrain terrain, int parcel) {
+        if (!parcels().canReach(parcel) || parcels().price(terrain, parcel) > money) {
+            return this;
+        }
+        // Las vias que salian por ahi pasan a ser de dentro, y las que se quedaban a las puertas ya llegan.
+        return pay(parcels().price(terrain, parcel), Rail.extend(terrain, roads.with(parcels().with(parcel))), utilities);
+    }
+
     public Calendar date() {
         return Calendar.at(step);
     }
@@ -148,7 +162,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Hace un tunel de metro. Devuelve la misma ciudad si no se puede. */
     public City digMetro(int from, int to) {
-        Metro.Draft draft = metro().draft(from, to, money);
+        Metro.Draft draft = metro().draft(parcels(), from, to, money);
         return !budget.reached(Metro.FROM) || draft.problem() != null || draft.tracks().isEmpty() ? this : pay(draft.cost(), metro().withTracks(draft.tracks()));
     }
 
@@ -344,7 +358,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Pinta de un barrio las celdas de un rectangulo. Devuelve la misma ciudad si no cambia ninguna. */
     public City paintDistrict(int id, int from, int to) {
-        return with(districts.paint(id, from, to));
+        return with(districts.paint(parcels(), id, from, to));
     }
 
     /** Una especialidad solo se puede dar cuando la ciudad ya es bastante grande. */
@@ -545,9 +559,9 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return road.type().base == RoadType.HIGHWAY ? (road.type().cost - RoadType.HIGHWAY.cost) / 2 : (long) road.type().cost * count / 2;
     }
 
-    /** Lo de fuera del mapa no se toca. */
-    public static boolean canDemolish(Road road) {
-        return Grid.contains(road.x(), road.z()) && Grid.contains(road.endX(), road.endZ());
+    /** Lo que no esta en terreno de la ciudad no se toca. */
+    public boolean canDemolish(Road road) {
+        return roads.owns(road);
     }
 
     /** Demuele un tramo por su clave. Devuelve la misma ciudad si no hay nada o no se puede. */
@@ -559,7 +573,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         Roundabout ring = roads.roundabout(road);
         // Medio tunel no lleva a ninguna parte: se quita entero, como una rotonda.
         List<Road> gone = ring != null ? ring.roads() : road.isUnder() ? roads.tunnel(road) : List.of(road);
-        if (!gone.stream().allMatch(City::canDemolish)) {
+        if (!gone.stream().allMatch(roads::owns)) {
             return this;
         }
         List<Integer> keys = gone.stream().map(Road::key).toList();

@@ -38,6 +38,7 @@ import io.github.kikomola.citycraft.core.MapKind;
 import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.Rail;
+import io.github.kikomola.citycraft.core.Parcels;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Span;
@@ -70,7 +71,8 @@ public final class GameCodecs {
     public static final Codec<RoadNetwork> ROADS = RecordCodecBuilder.create(i -> i.group(
             NUMBERS.fieldOf("roads").forGetter(RoadNetwork::packRoads),
             NUMBERS.fieldOf("levels").forGetter(RoadNetwork::packLevels),
-            NUMBERS.optionalFieldOf("crossings", List.of()).forGetter(RoadNetwork::packCrossings)
+            NUMBERS.optionalFieldOf("crossings", List.of()).forGetter(RoadNetwork::packCrossings),
+            Codec.INT.xmap(Parcels::new, Parcels::owned).optionalFieldOf("parcels", Parcels.HOME).forGetter(RoadNetwork::parcels)
     ).apply(i, RoadNetwork::unpack));
 
     public static final Codec<Zone> ZONE = byId(Zone.values(), Zone::id);

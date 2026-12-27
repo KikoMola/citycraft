@@ -30,9 +30,9 @@ final class FarLand implements AutoCloseable {
     private static final int FINE = 4;
     private static final int COARSE = 32;
     /** Hasta donde sigue el paisaje fuera del mapa. */
-    private static final int BEYOND = 896;
+    private static final int BEYOND = 960;
     /** Y hasta donde hay arboles. */
-    private static final int WOODS = 256;
+    private static final int WOODS = 128;
 
     private final ClientCity city;
     private final TiledMesh mesh;
@@ -60,16 +60,16 @@ final class FarLand implements AutoCloseable {
             buildings(out, landscape, tile);
             return;
         }
-        for (int x = -BEYOND; x < Grid.BLOCKS + BEYOND; x += COARSE) {
-            for (int z = -BEYOND; z < Grid.BLOCKS + BEYOND; z += COARSE) {
-                if (x < 0 || z < 0 || x >= Grid.BLOCKS || z >= Grid.BLOCKS) {
+        for (int x = Grid.FROM - BEYOND; x < Grid.TO + BEYOND; x += COARSE) {
+            for (int z = Grid.FROM - BEYOND; z < Grid.TO + BEYOND; z += COARSE) {
+                if (!Grid.holds(x, z)) {
                     // Junto al mapa, igual de fino que el, para que no quede una grieta.
-                    boolean near = x >= -COARSE * 4 && z >= -COARSE * 4 && x < Grid.BLOCKS + COARSE * 4 && z < Grid.BLOCKS + COARSE * 4;
+                    boolean near = x >= Grid.FROM - COARSE * 4 && z >= Grid.FROM - COARSE * 4 && x < Grid.TO + COARSE * 4 && z < Grid.TO + COARSE * 4;
                     patch(out, landscape, x, z, COARSE, touched(landscape, x, z, COARSE) ? FINEST : near ? FINE : COARSE);
                 }
             }
         }
-        trees(out, landscape, -WOODS, -WOODS, Grid.BLOCKS + WOODS, Grid.BLOCKS + WOODS, true);
+        trees(out, landscape, Grid.FROM - WOODS, Grid.FROM - WOODS, Grid.TO + WOODS, Grid.TO + WOODS, true);
     }
 
     /** Si hay carreteras en un cuadro. */
@@ -321,16 +321,17 @@ final class FarLand implements AutoCloseable {
         }
     }
 
-    void draw(Vec3 eye, Matrix4f modelView, Matrix4f projection) {
+    /** @param alone si no hay bloques encima que la tapen */
+    void draw(Vec3 eye, Matrix4f modelView, Matrix4f projection, boolean alone) {
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
         RenderSystem.disableCull();
         RenderSystem.disableBlend();
         RenderSystem.setShaderColor(1, 1, 1, 1);
-        mesh.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> !city.blocks().covers(tile));
+        mesh.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> alone || !city.blocks().covers(tile));
         city.sun().keepFar();
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-        towers.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> tile != TiledMesh.OUTER && !city.blocks().covers(tile));
+        towers.draw(new Matrix4f(modelView).translate((float) -eye.x, (float) -eye.y, (float) -eye.z), projection, tile -> tile != TiledMesh.OUTER && (alone || !city.blocks().covers(tile)));
         RenderSystem.enableCull();
     }
 

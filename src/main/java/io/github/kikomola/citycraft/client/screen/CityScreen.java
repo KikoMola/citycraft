@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
+import java.util.stream.Collectors;
+
 import javax.annotation.Nullable;
 
 import org.lwjgl.glfw.GLFW;
@@ -25,6 +27,7 @@ import io.github.kikomola.citycraft.client.CityCamera;
 import io.github.kikomola.citycraft.client.ClientCity;
 import io.github.kikomola.citycraft.client.DistrictTool;
 import io.github.kikomola.citycraft.client.JunctionTool;
+import io.github.kikomola.citycraft.client.LandTool;
 import io.github.kikomola.citycraft.client.LineEditor;
 import io.github.kikomola.citycraft.client.MetroTool;
 import io.github.kikomola.citycraft.client.RoadTool;
@@ -65,6 +68,7 @@ import io.github.kikomola.citycraft.core.Milestone;
 import io.github.kikomola.citycraft.core.PipeDraft;
 import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Freight;
+import io.github.kikomola.citycraft.core.Parcels;
 import io.github.kikomola.citycraft.core.Rail;
 import io.github.kikomola.citycraft.core.Resource;
 import io.github.kikomola.citycraft.core.Road;
@@ -140,6 +144,7 @@ public class CityScreen extends Screen {
     private static final int GIFTS = 10;
     /** De lo que aun hay tiempo de arreglar. */
     private static final int SOON = 0xFFF2C230;
+    private static final int LAND_WIDTH = 122;
     private static final int GUIDE_WIDTH = 190;
     private static final int GUIDE_HEIGHT = 74;
     /** Grados por punto de pantalla al girar con el raton, y por segundo con las teclas. */
@@ -153,6 +158,7 @@ public class CityScreen extends Screen {
     private static final Map<Tool, ItemStack> ICONS = new EnumMap<>(Map.of(
             Tool.WATER, new ItemStack(Items.WATER_BUCKET),
             Tool.INDUSTRY, new ItemStack(Items.BARREL),
+            Tool.LAND, new ItemStack(Items.FILLED_MAP),
             Tool.BULLDOZE, new ItemStack(Items.IRON_PICKAXE)));
 
     private static final Map<Zone, Integer> ZONE_COLORS = new EnumMap<>(Map.of(Zone.RES_LOW, 0xFF7ED957, Zone.RES_HIGH, 0xFF3FBF55, Zone.COM_LOW, 0xFF63C5F2,
@@ -1016,6 +1022,11 @@ public class CityScreen extends Screen {
     }
 
     private void openMenu() {
+        ClientCity city = ClientCity.current();
+        if (city != null && city.landTool().isOpen()) {
+            city.dropTool();
+            city.camera().settle(); // que no se guarde la partida mirando desde ahi arriba
+        }
         minecraft.setScreen(null); // pauseGame no hace nada si ya hay una pantalla abierta
         minecraft.pauseGame(false);
     }
@@ -1063,7 +1074,7 @@ public class CityScreen extends Screen {
         budget.setSelected(city.showBudget());
         eye.setSelected(city.view() != null);
         sun.setSelected(city.showSun());
-        closeGuide.visible = city.firstStep() != null && city.view() == null && !city.showsDeposits() && !city.showHelp() && !city.utilityTool().isPlanning();
+        closeGuide.visible = city.firstStep() != null && !city.landTool().isOpen() && city.view() == null && !city.showsDeposits() && !city.showHelp() && !city.utilityTool().isPlanning();
         openGuide.visible = city.showHelp() && !SunOptions.GUIDE.get() && city.city().budget().milestone() == Milestone.HAMLET;
         sound.setSelected(city.showSound());
         volume.visible = city.showSound();
@@ -1277,9 +1288,13 @@ public class CityScreen extends Screen {
         city.zoneTool().hover(free && city.tool() == Tool.ZONES && !barrio.isOpen() ? pick(city) : null);
         inspect(free && city.tool() == null && !broke ? pick(city) : null, city);
         utility.hover(free && isUtility(city.tool()) ? pick(city) : null);
+        city.landTool().hover(free && city.landTool().isOpen() ? pick(city) : null);
         road.hover(free && (city.tool() == Tool.ROADS || city.tool() == Tool.BULLDOZE) ? pick(city) : null);
         if (wrecking && city.tool() == Tool.BULLDOZE) {
             road.demolish();
+        }
+        if (city.landTool().isOpen()) {
+            prices(g, city);
         }
         bar(g, city);
         int count = Tool.values().length;
@@ -1290,7 +1305,11 @@ public class CityScreen extends Screen {
         if (barrio.isOpen()) {
             districtNames(g, city);
         }
-        warnings(g, city);
+        if (city.landTool().isOpen()) {
+            alerts.clear(); // ahi va lo que se explica de las casillas
+        } else {
+            warnings(g, city);
+        }
         if (closeGuide.visible) {
             guide(g, city, city.firstStep());
         }
@@ -1363,6 +1382,10 @@ public class CityScreen extends Screen {
             Stall.Reason reason = city.zoneTool().hoverReason();
             card(g, List.of(Component.translatable(zoneKey(city.zoneTool().hoverZone())), Component.translatable("citycraft.stall.at." + reason.id())),
                     reason == Stall.Reason.SOON || reason == Stall.Reason.NO_DEMAND ? 0 : 1, mouseX, mouseY);
+        } else if (free && city.landTool().isOpen()) {
+            if (city.landTool().hover() >= 0) {
+                parcel(g, city, city.landTool().hover(), mouseX, mouseY);
+            }
         } else if (free) {
             label(g, city, mouseX, mouseY);
         } else if (mouseY >= height - BAR && mouseX >= metersX && mouseX < metersX + METERS_WIDTH) {
@@ -1892,7 +1915,7 @@ public class CityScreen extends Screen {
 
     /** Las vistas dejan sitio a la produccion si se pisan. */
     private boolean showsViews(ClientCity city) {
-        return city.view() != null && (!city.utilityTool().isPlanning() || utilityPanelX() >= 4 + VIEWS_WIDTH || productionY() - TAB - 1 > VIEWS_Y + viewPanelHeight());
+        return city.view() != null && !city.landTool().isOpen() && (!city.utilityTool().isPlanning() || utilityPanelX() >= 4 + VIEWS_WIDTH || productionY() - TAB - 1 > VIEWS_Y + viewPanelHeight());
     }
 
     private int viewRows() {
@@ -2276,8 +2299,8 @@ public class CityScreen extends Screen {
             amount = "+" + Ui.number(city.city().clearRefund(city.roadTool().obstacle()));
         } else if (city.tool() == Tool.BULLDOZE && city.roadTool().target() != null) {
             Road road = city.roadTool().target();
-            amount = !City.canDemolish(road) ? null : "+" + Ui.number(road.isUnder() ? city.city().roads().tunnel(road).stream().mapToLong(City::refund).sum() : City.refund(road));
-            problem = City.canDemolish(road) ? null : Component.translatable("citycraft.problem.keep_highway");
+            amount = !city.city().canDemolish(road) ? null : "+" + Ui.number(road.isUnder() ? city.city().roads().tunnel(road).stream().mapToLong(City::refund).sum() : City.refund(road));
+            problem = city.city().canDemolish(road) ? null : Component.translatable("citycraft.problem.keep_highway");
         }
         if (amount == null && problem == null && note == null) {
             return;
@@ -2632,6 +2655,11 @@ public class CityScreen extends Screen {
         g.drawString(font, name, Math.clamp((width - nameWidth) / 2, from, Math.max(from, right - 8 - nameWidth)), top + 8, Ui.TEXT, false);
     }
 
+    /** Si solo tiene un nombre y una linea que la explica. */
+    private static boolean isPlain(Tool tool) {
+        return tool == Tool.BULLDOZE || tool == Tool.LAND;
+    }
+
     private int toolPanelWidth(Tool tool) {
         return Math.max(font.width(Component.translatable(tool.key() + ".hint")), font.width(Component.translatable(tool.key()))) + 16;
     }
@@ -2640,10 +2668,50 @@ public class CityScreen extends Screen {
         return height - BAR - TOOL - 8 - 36;
     }
 
+    /** Lo que hay en una casilla, y lo que impide comprarla. */
+    private void parcel(GuiGraphics g, ClientCity city, int parcel, int mouseX, int mouseY) {
+        List<Component> lines = new ArrayList<>();
+        Parcels parcels = city.city().parcels();
+        Component problem = parcels.owns(parcel) ? null : !parcels.canReach(parcel) ? Component.translatable("citycraft.land.far")
+                : city.landTool().price(parcel) > city.city().money() ? Component.translatable("citycraft.problem.money") : null;
+        if (parcels.owns(parcel)) {
+            lines.add(Component.translatable("citycraft.land.own"));
+        }
+        lines.add(Component.translatable("citycraft.land.dry", Math.round(100 * city.terrain().dry(parcel))));
+        String found = city.landTool().resources().stream().map(resource -> Component.translatable("citycraft.resource." + resource.id()).getString()).collect(Collectors.joining(", "));
+        if (!found.isEmpty()) {
+            lines.add(Component.literal(found));
+        }
+        if (problem != null) {
+            lines.add(problem);
+        }
+        card(g, lines, problem == null ? 0 : 1, mouseX, mouseY);
+    }
+
+    /** Lo que cuesta cada casilla que se puede comprar, encima de ella. */
+    private void prices(GuiGraphics g, ClientCity city) {
+        for (int parcel = 0; parcel < Parcels.COUNT; parcel++) {
+            if (city.city().parcels().canReach(parcel)) {
+                int price = city.landTool().price(parcel);
+                Vec2 at = city.camera().project(LandTool.middle(parcel), aspect());
+                String text = Ui.number(price);
+                g.drawString(font, text, (int) (at.x * width) - font.width(text) / 2, (int) (at.y * height) - 4, price <= city.city().money() ? Ui.MONEY : Ui.BAD, true);
+            }
+        }
+    }
+
     private void toolPanel(GuiGraphics g, Tool tool) {
         Component text = Component.translatable(tool.key() + ".hint");
         Component name = Component.translatable(tool.key());
         int w = toolPanelWidth(tool);
+        if (tool == Tool.LAND) {
+            // Arriba y estrecho: abajo taparia el mapa
+            int lines = font.split(text, LAND_WIDTH - 16).size();
+            Ui.panel(g, 4, VIEWS_Y, LAND_WIDTH, 24 + lines * 10);
+            Ui.heading(g, name, 12, VIEWS_Y + 6);
+            Ui.paragraph(g, text, 12, VIEWS_Y + 18, LAND_WIDTH - 16, Ui.MUTED);
+            return;
+        }
         int x = (width - w) / 2;
         int y = toolPanelY();
         Ui.panel(g, x, y, w, 32);
@@ -2705,7 +2773,7 @@ public class CityScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "under", "zones", "power", "water", "services", "industry", "bus", "bulldoze", "budget", "goals", "views", "sun", "hide", "pause", "speed", "help");
+    private static final List<String> CONTROLS = List.of("move", "zoom", "turn", "drag", "roads", "angle", "over", "under", "zones", "power", "water", "services", "industry", "bus", "land", "bulldoze", "budget", "goals", "views", "sun", "hide", "pause", "speed", "help");
 
     private void help(GuiGraphics g) {
         // En una columna si cabe encima de las herramientas, y si no, en dos.
@@ -2743,7 +2811,7 @@ public class CityScreen extends Screen {
         long now = Util.getMillis();
         double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
-        if (typing() != null) {
+        if (typing() != null || city.landTool().isOpen()) {
             return;
         }
         double right = axis(minecraft.options.keyLeft, GLFW.GLFW_KEY_LEFT, minecraft.options.keyRight, GLFW.GLFW_KEY_RIGHT);
@@ -2809,6 +2877,7 @@ public class CityScreen extends Screen {
             case GLFW.GLFW_KEY_G -> city.toggleTool(Tool.SERVICES);
             case GLFW.GLFW_KEY_I -> city.toggleTool(Tool.INDUSTRY);
             case GLFW.GLFW_KEY_F -> city.toggleTool(Tool.WATER);
+            case GLFW.GLFW_KEY_K -> city.toggleTool(Tool.LAND);
             case GLFW.GLFW_KEY_B -> city.toggleTool(Tool.BULLDOZE);
             case GLFW.GLFW_KEY_V -> city.roadTool().setOver(!city.roadTool().over());
             case GLFW.GLFW_KEY_X -> city.roadTool().setUnder(!city.roadTool().under());
@@ -2857,8 +2926,8 @@ public class CityScreen extends Screen {
             bottom = BUDGET_Y + SUN_HEIGHT;
         }
         Tool tool = city.tool();
-        int half = tool == null ? 0 : (tool == Tool.ROADS ? roadPanelWidth() : tool == Tool.BULLDOZE ? toolPanelWidth(tool) : UTILITY_PANEL_WIDTH) / 2;
-        int top = tool == null ? height : tool == Tool.ROADS ? roadPanelY() - TAB - 1 : tool == Tool.BULLDOZE ? toolPanelY() : panelTop(city) - TAB - 1;
+        int half = tool == null ? 0 : (tool == Tool.ROADS ? roadPanelWidth() : isPlain(tool) ? toolPanelWidth(tool) : UTILITY_PANEL_WIDTH) / 2;
+        int top = tool == null ? height : tool == Tool.ROADS ? roadPanelY() - TAB - 1 : isPlain(tool) ? toolPanelY() : panelTop(city) - TAB - 1;
         if (tool != null && width / 2 + half > left && top < bottom) {
             if (tool == lastTool) {
                 city.dropTool();
@@ -2924,6 +2993,8 @@ public class CityScreen extends Screen {
         if (city != null && dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             if (city.tool() == Tool.ROADS) {
                 city.roadTool().press();
+            } else if (city.landTool().isOpen()) {
+                city.landTool().press();
             } else if (isUtility(city.tool())) {
                 city.utilityTool().press();
             } else if (city.districtTool().isOpen()) {
@@ -2980,7 +3051,7 @@ public class CityScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         ClientCity city = ClientCity.current();
-        if (city == null || !dragging) {
+        if (city == null || !dragging || city.landTool().isOpen()) {
             return false;
         }
         if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
@@ -3003,7 +3074,7 @@ public class CityScreen extends Screen {
             transit.scroll(scrollY);
             return true;
         }
-        if (city != null && !overHud(mouseX, mouseY)) {
+        if (city != null && !overHud(mouseX, mouseY) && !city.landTool().isOpen()) {
             city.camera().zoom(scrollY, city.camera().pick(mouseX / width, mouseY / height, aspect()));
         }
         return true;

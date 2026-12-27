@@ -211,10 +211,20 @@ public final class ClientEvents {
             return;
         }
         Vec3 eye = event.getCamera().getPosition();
+        if (city.landTool().isOpen()) {
+            // Desde tan arriba no hace falta un solo bloque: con la malla sencilla se ve igual y no cuesta nada.
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+                reach(event.getProjectionMatrix());
+                city.farLand().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix(), true);
+            } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+                city.landTool().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            }
+            return;
+        }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
             reach(event.getProjectionMatrix());
             city.blocks().prepare(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
-            city.farLand().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            city.farLand().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix(), false);
             city.blocks().drawSolid(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             city.marks().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());

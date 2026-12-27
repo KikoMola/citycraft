@@ -19,7 +19,8 @@ public final class Terrain {
     public static final int MAX_Y = 110;
     /** De que tamano son los cuadros en los que cabe, como mucho, un arbol. */
     public static final int GROVE = 5;
-    private static final double SIDE = Grid.BLOCKS;
+    /** De lo que mide el terreno con el que se empieza sale por donde van el rio, la laguna y la costa. */
+    private static final double SIDE = Grid.HOME * Grid.CELL;
 
     public enum Surface {
         GRASS, SAND, ROCK, SEABED
@@ -47,6 +48,9 @@ public final class Terrain {
     /** Alturas ya calculadas dentro del mapa; 0 es que aun no. Que dos hilos calculen la misma no hace dano. */
     private final byte[] known = new byte[Grid.BLOCKS * Grid.BLOCKS];
 
+    /** La parte seca de cada casilla, mas uno; 0 es que aun no se ha mirado. */
+    private final double[] dryness = new double[Parcels.COUNT];
+
     private final Waterway waterway = new Waterway(this);
 
     public Terrain(MapKind kind, long seed) {
@@ -67,6 +71,14 @@ public final class Terrain {
         return waterway;
     }
 
+    /** La parte de una casilla en la que se puede edificar, de 0 a 1. */
+    public double dry(int parcel) {
+        if (dryness[parcel] == 0) {
+            dryness[parcel] = 1 + Parcels.dry(this, parcel);
+        }
+        return dryness[parcel] - 1;
+    }
+
     public MapKind kind() {
         return kind;
     }
@@ -75,10 +87,10 @@ public final class Terrain {
 
     /** Altura del bloque de suelo mas alto. */
     public int groundY(int x, int z) {
-        if (x < 0 || z < 0 || x >= Grid.BLOCKS || z >= Grid.BLOCKS) {
+        if (!Grid.holds(x, z)) {
             return compute(x, z);
         }
-        int index = z * Grid.BLOCKS + x;
+        int index = (z - Grid.FROM) * Grid.BLOCKS + x - Grid.FROM;
         int y = known[index];
         if (y == 0) {
             y = compute(x, z);
@@ -209,8 +221,9 @@ public final class Terrain {
 
     // --- Yacimientos ---
 
-    /** Cuantas manchas hay de cada cosa, y lo que miden, en celdas. */
+    /** Cuantas manchas hay de cada cosa en el terreno del principio y en el resto, y lo que miden, en celdas. */
     private static final int PATCHES = 4;
+    private static final int OUTER_PATCHES = 6;
     private static final double PATCH = 6;
     /** Lo lejos que quedan unas de otras, y lo mas que queda la primera de donde se empieza. */
     private static final int APART = 16;
@@ -265,8 +278,8 @@ public final class Terrain {
 
     private float[] survey(Resource resource) {
         float[] all = new float[Grid.SIZE * Grid.SIZE];
-        for (int x = 0; x < Grid.SIZE; x++) {
-            for (int z = 0; z < Grid.SIZE; z++) {
+        for (int x = Grid.MIN; x < Grid.MAX; x++) {
+            for (int z = Grid.MIN; z < Grid.MAX; z++) {
                 all[Grid.index(x, z)] = (float) (isDry(x, z) ? resource == Resource.SHOALS ? shoals(x, z) : patch(resource, x, z) : 0);
             }
         }
@@ -298,15 +311,28 @@ public final class Terrain {
         int from = start();
         int salt = 200 + resource.ordinal() * 10;
         for (int i = 0; i < 400 && found.size() < PATCHES; i++) {
-            int x = 6 + (int) (Noise.roll(seed + salt, i, 1) * (Grid.SIZE - 12));
-            int z = 6 + (int) (Noise.roll(seed + salt, i, 2) * (Grid.SIZE - 12));
+            int x = 6 + (int) (Noise.roll(seed + salt, i, 1) * (Grid.HOME - 12));
+            int z = 6 + (int) (Noise.roll(seed + salt, i, 2) * (Grid.HOME - 12));
             double away = Math.hypot(x - Grid.cellX(from), z - Grid.cellZ(from));
             boolean lone = found.stream().allMatch(patch -> Math.hypot(patch.x - x, patch.z - z) >= APART);
             if (isBuildable(x, z) && lone && (!found.isEmpty() || away < NEAREST && away > 8)) {
-                found.add(new Patch(x, z, PATCH + 2.5 * Noise.roll(seed + salt, i, 3), 1 + 0.35 * Noise.roll(seed + salt, i, 4), Math.PI * Noise.roll(seed + salt, i, 5)));
+                found.add(patch(salt, i, x, z));
+            }
+        }
+        // Y otras tantas por lo que se puede comprar.
+        int home = found.size();
+        for (int i = 400; i < 1_200 && found.size() < home + OUTER_PATCHES; i++) {
+            int x = Grid.MIN + 4 + (int) (Noise.roll(seed + salt, i, 1) * (Grid.SIZE - 8));
+            int z = Grid.MIN + 4 + (int) (Noise.roll(seed + salt, i, 2) * (Grid.SIZE - 8));
+            if (!Parcels.HOME.contains(x, z) && isBuildable(x, z) && found.stream().allMatch(patch -> Math.hypot(patch.x - x, patch.z - z) >= APART)) {
+                found.add(patch(salt, i, x, z));
             }
         }
         return List.copyOf(found);
+    }
+
+    private Patch patch(int salt, int i, int x, int z) {
+        return new Patch(x, z, PATCH + 2.5 * Noise.roll(seed + salt, i, 3), 1 + 0.35 * Noise.roll(seed + salt, i, 4), Math.PI * Noise.roll(seed + salt, i, 5));
     }
 
     // --- Resumen ---
@@ -345,13 +371,14 @@ public final class Terrain {
         return isDry(cellX, cellZ) && unevenness(cellX, cellZ) <= 3;
     }
 
+    /** Lo que hay en el terreno con el que se empieza. */
     public Survey survey() {
         int buildable = 0;
         int water = 0;
         int lowest = Integer.MAX_VALUE;
         int highest = 0;
-        for (int cz = 0; cz < Grid.SIZE; cz++) {
-            for (int cx = 0; cx < Grid.SIZE; cx++) {
+        for (int cz = 0; cz < Grid.HOME; cz++) {
+            for (int cx = 0; cx < Grid.HOME; cx++) {
                 int x = cx * Grid.CELL + Grid.CELL / 2;
                 int z = cz * Grid.CELL + Grid.CELL / 2;
                 if (isWater(x, z)) {
@@ -365,24 +392,24 @@ public final class Terrain {
                 }
             }
         }
-        double cells = Grid.SIZE * Grid.SIZE;
+        double cells = Grid.HOME * Grid.HOME;
         return new Survey(buildable / cells, water / cells, lowest, highest);
     }
 
     /** La celda por la que se empieza a mirar: la llanura mas amplia que haya cerca del centro. */
     public int start() {
-        int best = Grid.index(Grid.SIZE / 2, Grid.SIZE / 2);
+        int best = Grid.index(Grid.HOME / 2, Grid.HOME / 2);
         double bestScore = Double.NEGATIVE_INFINITY;
         int reach = 6;
-        for (int cz = 16; cz < Grid.SIZE - 16; cz += 4) {
-            for (int cx = 16; cx < Grid.SIZE - 16; cx += 4) {
+        for (int cz = 16; cz < Grid.HOME - 16; cz += 4) {
+            for (int cx = 16; cx < Grid.HOME - 16; cx += 4) {
                 int good = 0;
                 for (int dz = -reach; dz <= reach; dz += 2) {
                     for (int dx = -reach; dx <= reach; dx += 2) {
                         good += isBuildable(cx + dx, cz + dz) ? 1 : 0;
                     }
                 }
-                double away = Math.hypot(cx - Grid.SIZE / 2.0, cz - Grid.SIZE / 2.0);
+                double away = Math.hypot(cx - Grid.HOME / 2.0, cz - Grid.HOME / 2.0);
                 double score = good - away * 0.6;
                 if (score > bestScore) {
                     bestScore = score;

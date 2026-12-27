@@ -72,7 +72,7 @@ public final class Zones {
                 for (int node : new int[] {road.start(), road.end()}) {
                     int x = Road.nodeX(node) - DX[facing] * away;
                     int z = Road.nodeZ(node) - DZ[facing] * away;
-                    if (Grid.contains(x, z)) {
+                    if (network.parcels().contains(x, z)) {
                         fronts.add(new Front(node, Road.node(x, z), facing));
                     }
                 }
@@ -91,7 +91,7 @@ public final class Zones {
                 int x = Road.nodeX(front.cell) - DX[front.facing] * back;
                 int z = Road.nodeZ(front.cell) - DZ[front.facing] * back;
                 int cell = Road.node(x, z);
-                if (!Grid.contains(x, z) || !terrain.isDry(x, z)) {
+                if (!network.parcels().contains(x, z) || !terrain.isDry(x, z)) {
                     break;
                 }
                 if (!cells.contains(cell) && utilities.isFree(cell) && !isPaved(network, x, z)) {
@@ -180,7 +180,7 @@ public final class Zones {
                 int x = faceX - DX[facing] * back;
                 int z = faceZ - DZ[facing] * back;
                 int cell = Road.node(x, z);
-                if (cells.get(cell) != zone || !utilities.isFree(cell) || !Grid.contains(x, z) || !terrain.isDry(x, z) || isPaved(network, x, z)
+                if (cells.get(cell) != zone || !utilities.isFree(cell) || !network.parcels().contains(x, z) || !terrain.isDry(x, z) || isPaved(network, x, z)
                         || Math.abs(terrain.groundY((int) Grid.center(x), (int) Grid.center(z)) - street) > 6) {
                     return null;
                 }

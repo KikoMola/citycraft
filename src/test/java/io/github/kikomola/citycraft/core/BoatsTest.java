@@ -26,8 +26,8 @@ class BoatsTest {
     /** Todos los sitios buenos de un mapa, separados. */
     private static List<Building> spots(Terrain terrain, City city, BuildingKind kind, int apart) {
         List<Building> found = new ArrayList<>();
-        for (int x = 4; x < Grid.SIZE; x += 4) {
-            for (int z = 4; z < Grid.SIZE; z += 4) {
+        for (int x = 4; x < Grid.HOME; x += 4) {
+            for (int z = 4; z < Grid.HOME; z += 4) {
                 BuildingDraft draft = BuildingDraft.ashore(terrain, city, kind, Grid.center(x), Grid.center(z));
                 if (draft.problem() == null && found.stream().allMatch(other -> Math.hypot(other.centerX() - draft.building().centerX(), other.centerZ() - draft.building().centerZ()) > apart * Grid.CELL)) {
                     found.add(draft.building());
@@ -48,8 +48,8 @@ class BoatsTest {
     void riversLeadOutside() {
         for (Terrain terrain : List.of(PLAINS, BAY)) {
             int exits = 0;
-            for (int x = 0; x < Grid.SIZE; x++) {
-                for (int z = 0; z < Grid.SIZE; z++) {
+            for (int x = Grid.MIN; x < Grid.MAX; x++) {
+                for (int z = Grid.MIN; z < Grid.MAX; z++) {
                     if (terrain.waterway().outwards(x, z) >= 0) {
                         exits++;
                         assertTrue(terrain.waterway().beyond(Road.node(x, z), false).size() >= Waterway.BEYOND - 1);

@@ -412,7 +412,7 @@ public final class RoadTool {
             PacketDistributor.sendToServer(new Payloads.Clear(obstacle));
             obstacle = NONE;
         }
-        if (target() != null && City.canDemolish(target)) {
+        if (target() != null && city.city().canDemolish(target)) {
             PacketDistributor.sendToServer(new Payloads.Demolish(target.key()));
             target = null;
         }

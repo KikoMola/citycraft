@@ -6,6 +6,12 @@
   puede cambiar después.
 - La gente trabaja en toda la ciudad. Antes todos los viajes iban a los mismos diez edificios, y una línea de transporte
   bien puesta podía quedarse a cero.
+- El mapa es casi tres veces mayor, y se compra por casillas. Se empieza con las nueve del centro, que son el terreno de
+  siempre, y con la herramienta Terreno (K) se compran las dieciséis de alrededor. Tienen que tocar las tuyas, cada una
+  cuesta más que la anterior, y las que son casi todo agua salen más baratas.
+- Al abrir esa herramienta se ve el mapa entero desde arriba, con sus precios y lo que hay en cada casilla. Se dibuja con
+  poco detalle para que no pese; al volver, la ciudad se ve como siempre.
+- Las vías que salían por una casilla pasan a ser tuyas al comprarla, y siguen saliendo del mapa.
 
 ## 0.5.0
 

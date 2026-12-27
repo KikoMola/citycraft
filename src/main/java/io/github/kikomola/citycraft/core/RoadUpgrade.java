@@ -44,7 +44,7 @@ public record RoadUpgrade(List<Integer> path, List<Road> roads, long cost, List<
         Map<Integer, Integer> levels = new HashMap<>();
         path.forEach(node -> levels.put(node, network.level(node)));
         long cost = 0;
-        RoadDraft.Problem problem = City.canDemolish(picked) && fits(picked.type(), type) ? null : RoadDraft.Problem.KIND;
+        RoadDraft.Problem problem = network.owns(picked) && fits(picked.type(), type) ? null : RoadDraft.Problem.KIND;
         for (int i = 0; i + 1 < path.size(); i++) {
             Road road = Road.between(path.get(i), path.get(i + 1), type);
             Road old = network.road(road.key());
@@ -78,7 +78,7 @@ public record RoadUpgrade(List<Integer> path, List<Road> roads, long cost, List<
                 Road from = last;
                 List<Road> here = network.main(node);
                 Road next = here.size() != 2 ? null : here.stream().filter(other -> other.key() != from.key()).findFirst().orElse(null);
-                if (next == null || !next.type().equals(road.type()) || !City.canDemolish(next)) {
+                if (next == null || !next.type().equals(road.type()) || !network.owns(next)) {
                     break;
                 }
                 int far = next.start() == node ? next.end() : next.start();

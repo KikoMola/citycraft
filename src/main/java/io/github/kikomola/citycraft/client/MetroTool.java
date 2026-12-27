@@ -94,7 +94,7 @@ public final class MetroTool implements LineEditor {
         int cell = Road.node(Grid.cell(x), Grid.cell(z));
         int near = station(x, z, mode == Mode.LINE ? 3 : 1.6);
         switch (mode) {
-            case TUNNEL -> hover = near != NONE ? near : Grid.contains(Road.nodeX(cell), Road.nodeZ(cell)) ? cell : NONE;
+            case TUNNEL -> hover = near != NONE ? near : city.city().roads().owns(cell) ? cell : NONE;
             case LINE -> hover = near;
             default -> hover = near != NONE ? near : track(x, z);
         }
@@ -153,7 +153,7 @@ public final class MetroTool implements LineEditor {
         if (draft == null || key != draftKey || draftCity == null || draftCity.metro() != metro() || draftCity.money() != city.city().money()) {
             draftKey = key;
             draftCity = city.city();
-            draft = metro().draft(anchor, hover, draftCity.money());
+            draft = metro().draft(draftCity.parcels(), anchor, hover, draftCity.money());
         }
         return draft;
     }

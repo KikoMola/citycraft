@@ -23,7 +23,7 @@ import net.minecraft.client.renderer.GameRenderer;
 /** Una malla de colores partida en losetas, para rehacer solo las que cambian. Lo de fuera del mapa va en una aparte. */
 final class TiledMesh implements AutoCloseable {
     /** Lado de una loseta, en bloques. */
-    static final int SIDE = 96;
+    static final int SIDE = 128;
     private static final int ROW = Grid.BLOCKS / SIDE;
     /** La loseta de lo que queda fuera del mapa. */
     static final int OUTER = ROW * ROW;
@@ -43,16 +43,16 @@ final class TiledMesh implements AutoCloseable {
     }
 
     static int tileX(int tile) {
-        return tile % ROW * SIDE;
+        return Grid.FROM + tile % ROW * SIDE;
     }
 
     static int tileZ(int tile) {
-        return tile / ROW * SIDE;
+        return Grid.FROM + tile / ROW * SIDE;
     }
 
     /** La loseta en la que cae un bloque. */
     static int tileAt(double x, double z) {
-        return x < 0 || z < 0 || x >= Grid.BLOCKS || z >= Grid.BLOCKS ? OUTER : (int) z / SIDE * ROW + (int) x / SIDE;
+        return !Grid.holds(x, z) ? OUTER : (int) (z - Grid.FROM) / SIDE * ROW + (int) (x - Grid.FROM) / SIDE;
     }
 
     /** Rehace lo que toquen unos chunks, dados con las claves de {@link Landscape#regions}. */

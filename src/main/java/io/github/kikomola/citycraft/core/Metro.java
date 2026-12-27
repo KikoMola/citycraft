@@ -90,12 +90,12 @@ public record Metro(Set<Span> tracks, Set<Integer> stations, List<Line> lines) {
     public record Draft(List<Integer> path, List<Span> tracks, long cost, @Nullable RoadDraft.Problem problem) {
     }
 
-    public Draft draft(int from, int to, long money) {
+    public Draft draft(Parcels parcels, int from, int to, long money) {
         int x = Road.nodeX(from);
         int z = Road.nodeZ(from);
         int toX = Road.nodeX(to);
         int toZ = Road.nodeZ(to);
-        if (!Grid.contains(x, z) || !Grid.contains(toX, toZ)) {
+        if (!parcels.contains(x, z) || !parcels.contains(toX, toZ)) {
             return new Draft(List.of(), List.of(), 0, RoadDraft.Problem.OUTSIDE);
         }
         List<Integer> path = new ArrayList<>(List.of(Road.node(x, z)));
@@ -111,7 +111,7 @@ public record Metro(Set<Span> tracks, Set<Integer> stations, List<Line> lines) {
             }
         }
         long cost = (long) added.size() * TRACK_COST;
-        return new Draft(path, added, cost, cost > money ? RoadDraft.Problem.MONEY : null);
+        return new Draft(path, added, cost, path.stream().anyMatch(cell -> !parcels.contains(Road.nodeX(cell), Road.nodeZ(cell))) ? RoadDraft.Problem.OUTSIDE : cost > money ? RoadDraft.Problem.MONEY : null);
     }
 
     Metro withTracks(Collection<Span> more) {

@@ -8,7 +8,8 @@ Un constructor de ciudades en tiempo real, visto desde arriba. En desarrollo: ya
 sus dos mapas, unirla a la autopista, trazar sus calles, llevarles la luz y el agua, marcar zonas en las que crecen los
 edificios, darles servicios, de la basura a la universidad, cuadrar las cuentas, mover a la gente en autobús, tranvía,
 metro, tren y ferry, sacar lo que hay en el terreno, fabricar con ello y venderlo, unirla con el resto del mundo por vía,
-por agua y por aire, y hacerla crecer de aldea a metrópolis.
+por agua y por aire, comprar el terreno de alrededor y hacerla
+crecer de aldea a metrópolis.
 
 ## Controles
 
@@ -35,6 +36,7 @@ por agua y por aire, y hacerla crecer de aldea a metrópolis.
 | Autobús, tranvía, metro, tren, barcos y aviones | U, y clic en cada parada, estación o muelle; las vías se trazan en Carreteras, y las líneas y los billetes, en la última pestaña |
 | Sol y sombras | L |
 | Quitar los paneles | F1 |
+| Comprar terreno | K, y clic en una casilla azul; otro clic en una tuya lleva a ella |
 | Demoler | B, y clic o arrastrar |
 | Pausar | Espacio |
 | Velocidad | 1, 2 y 3 |

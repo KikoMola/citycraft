@@ -24,12 +24,12 @@ import org.junit.jupiter.api.Test;
 class ShipsTest {
     /** Coloca en un mapa unos cuantos de una clase, separados y en la misma agua. */
     private static City place(Terrain terrain, City empty, BuildingKind kind, int count, List<Integer> keys) {
-        for (int from = 6; from < Grid.SIZE; from += 5) {
+        for (int from = 6; from < Grid.HOME; from += 5) {
             City city = empty;
             List<Vec3> found = new ArrayList<>();
             keys.clear();
-            for (int x = from; x < Grid.SIZE && found.size() < count; x += 5) {
-                for (int z = 6; z < Grid.SIZE && found.size() < count; z += 5) {
+            for (int x = from; x < Grid.HOME && found.size() < count; x += 5) {
+                for (int z = 6; z < Grid.HOME && found.size() < count; z += 5) {
                     BuildingDraft draft = BuildingDraft.ashore(terrain, city, kind, Grid.center(x), Grid.center(z));
                     Vec3 at = new Vec3(draft.building().centerX(), 0, draft.building().centerZ());
                     if (draft.problem() != null || found.stream().anyMatch(other -> other.distanceTo(at) < 130)) {

@@ -60,6 +60,7 @@ public class CityCraft {
         registrar.playToServer(Payloads.AddLine.TYPE, Payloads.AddLine.CODEC, GameEvents::handleAddLine);
         registrar.playToServer(Payloads.RemoveLine.TYPE, Payloads.RemoveLine.CODEC, GameEvents::handleRemoveLine);
         registrar.playToServer(Payloads.SetTax.TYPE, Payloads.SetTax.CODEC, GameEvents::handleTax);
+        registrar.playToServer(Payloads.BuyLand.TYPE, Payloads.BuyLand.CODEC, GameEvents::handleLand);
         registrar.playToServer(Payloads.Bank.TYPE, Payloads.Bank.CODEC, GameEvents::handleBank);
         registrar.playToServer(Payloads.Paint.TYPE, Payloads.Paint.CODEC, GameEvents::handlePaint);
         registrar.playToServer(Payloads.Place.TYPE, Payloads.Place.CODEC, GameEvents::handlePlace);

@@ -28,7 +28,7 @@ public record LineDraft(List<Integer> nodes, List<Span> spans, long cost, @Nulla
     }
 
     public static LineDraft of(Terrain terrain, City city, int from, int to) {
-        if (!inside(from) || !inside(to)) {
+        if (!city.roads().owns(from) || !city.roads().owns(to)) {
             return new LineDraft(List.of(), List.of(), 0, Problem.LINE_OUTSIDE);
         }
         int start = hook(city.utilities(), from);
@@ -63,10 +63,6 @@ public record LineDraft(List<Integer> nodes, List<Span> spans, long cost, @Nulla
         return problem == null && !spans.isEmpty();
     }
 
-    private static boolean inside(int node) {
-        return Grid.contains(Road.nodeX(node), Road.nodeZ(node));
-    }
-
     /** Un cable que llega a cualquier parte de un edificio se engancha a su esquina, que es su clave. */
     private static int hook(Utilities utilities, int cell) {
         Building building = utilities.at(cell);
@@ -84,7 +80,7 @@ public record LineDraft(List<Integer> nodes, List<Span> spans, long cost, @Nulla
         }
         double x = Grid.center(Road.nodeX(node));
         double z = Grid.center(Road.nodeZ(node));
-        return !terrain.isWater((int) x, (int) z) && city.roads().roadAt(x, z) == null && city.roads().roundaboutAt(x, z, 1) == null;
+        return city.roads().owns(node) && !terrain.isWater((int) x, (int) z) && city.roads().roadAt(x, z) == null && city.roads().roundaboutAt(x, z, 1) == null;
     }
 
     /** La celda mas lejana de la recta en la que se puede poner el siguiente poste, o -1. */

@@ -95,6 +95,17 @@ public final class Payloads {
         }
     }
 
+    /** Cliente a servidor: comprar una casilla de terreno. */
+    public record BuyLand(int parcel) implements CustomPacketPayload {
+        public static final Type<BuyLand> TYPE = new Type<>(CityCraft.id("buy_land"));
+        public static final StreamCodec<ByteBuf, BuyLand> CODEC = ByteBufCodecs.VAR_INT.map(BuyLand::new, BuyLand::parcel);
+
+        @Override
+        public Type<BuyLand> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: pedir un prestamo, o acabar de pagar el que hay si no se dice cual. */
     public record Bank(Optional<Loan> loan) implements CustomPacketPayload {
         public static final Type<Bank> TYPE = new Type<>(CityCraft.id("bank"));
@@ -292,7 +303,8 @@ public final class Payloads {
                 NUMBERS, change -> change.patch.levels(),
                 ByteBufCodecs.BOOL, change -> change.patch.crossed(),
                 NUMBERS, change -> change.patch.crossings(),
-                (removed, roads, levels, crossed, crossings) -> new RoadChange(new RoadNetwork.Patch(removed, roads, levels, crossed, crossings)));
+                ByteBufCodecs.VAR_INT, change -> change.patch.parcels(),
+                (removed, roads, levels, crossed, crossings, parcels) -> new RoadChange(new RoadNetwork.Patch(removed, roads, levels, crossed, crossings, parcels)));
 
         @Override
         public Type<RoadChange> type() {

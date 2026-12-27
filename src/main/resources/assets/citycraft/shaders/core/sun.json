@@ -14,7 +14,8 @@
         { "name": "Direct", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
         { "name": "Ambient", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
         { "name": "Texel", "type": "float", "count": 2, "values": [ 0.001, 0.001 ] },
-        { "name": "Side", "type": "float", "count": 1, "values": [ 768.0 ] },
+        { "name": "Side", "type": "float", "count": 1, "values": [ 896.0 ] },
+        { "name": "Corner", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
         { "name": "Shadows", "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "Lamps", "type": "float", "count": 1, "values": [ 0.0 ] }
     ]

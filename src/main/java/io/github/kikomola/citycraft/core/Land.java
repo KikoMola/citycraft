@@ -169,8 +169,8 @@ public final class Land {
     }
 
     private static void spread(double[] map, double x, double z, double reach, double amount, Mix mix) {
-        for (int cx = Math.max(0, (int) (x - reach)); cx <= Math.min(Grid.SIZE - 1, (int) (x + reach)); cx++) {
-            for (int cz = Math.max(0, (int) (z - reach)); cz <= Math.min(Grid.SIZE - 1, (int) (z + reach)); cz++) {
+        for (int cx = Math.max(Grid.MIN, (int) Math.floor(x - reach)); cx <= Math.min(Grid.MAX - 1, (int) Math.floor(x + reach)); cx++) {
+            for (int cz = Math.max(Grid.MIN, (int) Math.floor(z - reach)); cz <= Math.min(Grid.MAX - 1, (int) Math.floor(z + reach)); cz++) {
                 double near = 1 - Math.hypot(cx + 0.5 - x, cz + 0.5 - z) / reach;
                 if (near > 0) {
                     int cell = Grid.index(cx, cz);

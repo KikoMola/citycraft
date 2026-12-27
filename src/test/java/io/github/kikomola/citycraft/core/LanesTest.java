@@ -80,7 +80,7 @@ class LanesTest {
         Road north = Lanes.road(signs.roads(), NODE, NORTH);
         assertEquals(Crossing.Sign.STOP, signs.roads().sign(NODE, north));
         RoadNetwork network = signs.roads();
-        assertEquals(network, RoadNetwork.unpack(network.packRoads(), network.packLevels(), network.packCrossings()));
+        assertEquals(network, RoadNetwork.unpack(network.packRoads(), network.packLevels(), network.packCrossings(), Parcels.HOME));
         assertEquals(network, city.roads().apply(city.roads().patchTo(network)));
         assertEquals(city.roads(), network.apply(network.patchTo(city.roads())));
         // Una obra en otro sitio no lo toca; en el cruce, los carriles vuelven a lo normal.

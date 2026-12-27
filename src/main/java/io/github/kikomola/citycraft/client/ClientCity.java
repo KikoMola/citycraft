@@ -68,7 +68,8 @@ public final class ClientCity {
     private final TrainTool trainTool;
     private final BoatTool boatTool;
     private final PlaneTool planeTool;
-    private final SunLight sun;
+    private final LandTool landTool;
+    private SunLight sun;
     private final Soundscape sounds;
     private City city;
     private Landscape landscape;
@@ -143,6 +144,7 @@ public final class ClientCity {
         trainTool = new TrainTool(this);
         boatTool = new BoatTool(this);
         planeTool = new PlaneTool(this);
+        landTool = new LandTool(this);
         sun = new SunLight(this);
         sounds = new Soundscape(this);
         count();
@@ -246,6 +248,10 @@ public final class ClientCity {
         landscape = new Landscape(terrain, city);
         camera.setLandscape(landscape);
         count();
+        if (!before.network().parcels().equals(roads.parcels())) {
+            sun.close(); // lo que alumbra crece con el terreno
+            sun = new SunLight(this);
+        }
         Set<Long> regions = new HashSet<>();
         before.network().changed(roads).forEach(road -> regions.addAll(Landscape.regions(road)));
         if (regions.isEmpty() && before.utilities() == utilities) {
@@ -446,6 +452,10 @@ public final class ClientCity {
         return tramTool;
     }
 
+    public LandTool landTool() {
+        return landTool;
+    }
+
     public PlaneTool planeTool() {
         return planeTool;
     }
@@ -537,6 +547,7 @@ public final class ClientCity {
         districtTool.cancel();
         busTool.drop();
         tool = tool == wanted ? null : wanted;
+        camera.overview(tool == Tool.LAND);
         showHelp &= tool == null; // se pisaria con el panel de la herramienta
     }
 
@@ -547,6 +558,7 @@ public final class ClientCity {
         districtTool.cancel();
         busTool.drop();
         tool = null;
+        camera.overview(false);
     }
 
     public boolean showHelp() {

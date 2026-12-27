@@ -85,8 +85,8 @@ class ZoneTest {
         assertEquals(Zone.RES_LOW, city.zones().at(Road.node(X + 5, Z + 1)));
         assertNull(city.zones().at(Road.node(X + 5, Z)));
         assertSame(city, city.paint(PLAINS, Zone.RES_LOW, Road.node(X + 5, Z + 1), Road.node(X + 5, Z + 1)));
-        assertSame(city, city.paint(PLAINS, Zone.RES_LOW, Road.node(-5, 0), Road.node(X, Z)));
-        City erased = city.paint(PLAINS, null, Road.node(0, 0), Road.node(Grid.SIZE - 1, Grid.SIZE - 1));
+        assertSame(city, city.paint(PLAINS, Zone.RES_LOW, Road.node(Grid.MIN - 1, 0), Road.node(X, Z)));
+        City erased = city.paint(PLAINS, null, Road.node(0, 0), Road.node(Grid.HOME - 1, Grid.HOME - 1));
         assertTrue(erased.zones().cells().isEmpty());
         assertEquals(erased.zones(), city.zones().apply(city.zones().patchTo(erased.zones())));
         assertEquals(city.zones(), Zones.unpack(city.zones().pack()));

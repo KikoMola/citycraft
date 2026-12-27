@@ -89,8 +89,8 @@ class TerrainTest {
     void treesStandOnGrass(MapKind kind) {
         Terrain terrain = new Terrain(kind, 5);
         int trees = 0;
-        for (int gz = 0; gz < Grid.BLOCKS / Terrain.GROVE; gz++) {
-            for (int gx = 0; gx < Grid.BLOCKS / Terrain.GROVE; gx++) {
+        for (int gz = 0; gz < Grid.HOME * Grid.CELL / Terrain.GROVE; gz++) {
+            for (int gx = 0; gx < Grid.HOME * Grid.CELL / Terrain.GROVE; gx++) {
                 Terrain.Tree tree = terrain.tree(gx, gz);
                 if (tree != null) {
                     trees++;

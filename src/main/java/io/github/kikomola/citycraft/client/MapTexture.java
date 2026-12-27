@@ -32,10 +32,10 @@ public final class MapTexture implements AutoCloseable {
         NativeImage image = new NativeImage(side, side, false);
         for (int py = 0; py < side; py++) {
             for (int px = 0; px < side; px++) {
-                int rgb = MapColors.shaded(terrain, px * step + step / 2, py * step + step / 2, step);
+                int rgb = MapColors.shaded(terrain, Grid.FROM + px * step + step / 2, Grid.FROM + py * step + step / 2, step);
                 if (deposits) {
-                    int cellX = Grid.cell(px * step + step / 2);
-                    int cellZ = Grid.cell(py * step + step / 2);
+                    int cellX = Grid.cell(Grid.FROM + px * step + step / 2);
+                    int cellZ = Grid.cell(Grid.FROM + py * step + step / 2);
                     Resource resource = terrain.richest(cellX, cellZ);
                     if (resource != null) {
                         rgb = MapColors.blend((px + py) % 4 < 2 ? 0.8 : 0.45, rgb, resource.color);
