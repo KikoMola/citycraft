@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
@@ -23,6 +24,7 @@ import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Crossing;
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Lanes;
 import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.Road;
@@ -111,6 +113,11 @@ final class TrafficScenery implements AutoCloseable {
 
     Traffic traffic() {
         return traffic;
+    }
+
+    /** Los segundos que lleva en marcha la ciudad, que se paran con ella. */
+    double clock() {
+        return tramClock;
     }
 
     /** Avisa de que la ciudad ha cambiado y de que alguien esta esperando a verlo. */
@@ -575,6 +582,7 @@ final class TrafficScenery implements AutoCloseable {
         }
         shelters(out, eye);
         platforms(out, eye);
+        entrances(out, eye);
         lights(out, eye, false);
         signs(out, eye);
         buffers.endBatch(RenderType.debugQuads());
@@ -620,6 +628,66 @@ final class TrafficScenery implements AutoCloseable {
                 Vehicle.platform(out, new Vec3(px - way.z * side, y, pz + way.x * side).subtract(eye), way, end ? 6 : 8, end);
             }
         });
+    }
+
+    /** Una boca de metro. @param way hacia donde baja su escalera */
+    private record Entrance(Vec3 at, Vec3 way) {
+    }
+
+    private List<Entrance> mouths = List.of();
+    @Nullable
+    private Landscape mouthsOf;
+    private Set<Integer> mouthsFor = Set.of();
+
+    /** Las bocas del metro, una en cada acera. */
+    private void entrances(VertexConsumer out, Vec3 eye) {
+        Set<Integer> stations = city.city().metro().stations();
+        if (mouthsOf != city.landscape() || !mouthsFor.equals(stations)) {
+            mouthsOf = city.landscape();
+            mouthsFor = stations;
+            mouths = new ArrayList<>();
+            stations.forEach(this::placeEntrances);
+        }
+        for (Entrance mouth : mouths) {
+            if (Math.hypot(mouth.at.x - city.camera().x(), mouth.at.z - city.camera().z()) < reach() * 1.4) {
+                Vehicle.entrance(out, mouth.at.subtract(eye), mouth.way);
+            }
+        }
+    }
+
+    /** Lo mas lejos de una estacion que va su boca, en bloques, y lo que ocupa a lo largo. */
+    private static final int MOUTH_REACH = 22;
+    private static final double MOUTH_HALF = 1.9;
+
+    /** Busca sitio en las dos aceras de la calle: en un cruce, apartado de el. */
+    private void placeEntrances(int node) {
+        RoadNetwork network = city.city().roads();
+        for (int side = -1; side <= 1; side += 2) {
+            Entrance best = null;
+            for (int along = 0; along <= MOUTH_REACH && best == null; along++) {
+                for (Road road : network.at(node)) {
+                    if (!road.type().street || !road.type().hasCars() && along == 0 && network.at(node).size() > 2) {
+                        continue;
+                    }
+                    Vec3 way = way(road, road.start() == node);
+                    double off = side * (road.type().sidewalk - 0.55);
+                    double x = Grid.center(Road.nodeX(node)) + way.x * along - way.z * off;
+                    double z = Grid.center(Road.nodeZ(node)) + way.z * along + way.x * off;
+                    if (isKerb(x, z) && isKerb(x + way.x * MOUTH_HALF, z + way.z * MOUTH_HALF) && isKerb(x - way.x * MOUTH_HALF, z - way.z * MOUTH_HALF)) {
+                        best = new Entrance(new Vec3(x, city.landscape().standY(road, x, z), z), way.scale(side));
+                        break;
+                    }
+                }
+            }
+            if (best != null) {
+                mouths.add(best);
+            }
+        }
+    }
+
+    private boolean isKerb(double x, double z) {
+        Landscape.Paving paving = city.landscape().column((int) Math.floor(x), (int) Math.floor(z)).paving();
+        return paving == Landscape.Paving.SIDEWALK || paving == Landscape.Paving.PLAZA;
     }
 
     /** Si delante de un coche cruza un tranvia. */

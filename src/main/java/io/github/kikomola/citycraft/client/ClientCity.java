@@ -19,6 +19,7 @@ import io.github.kikomola.citycraft.core.Hitch;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Land;
 import io.github.kikomola.citycraft.core.Milestone;
+import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Service;
 import io.github.kikomola.citycraft.core.Span;
@@ -61,6 +62,7 @@ public final class ClientCity {
     private final BusTool busTool;
     private final TramTool tramTool;
     private final TransitTool transitTool;
+    private final MetroTool metroTool;
     private final SunLight sun;
     private final Soundscape sounds;
     private City city;
@@ -131,6 +133,7 @@ public final class ClientCity {
         busTool = new BusTool(this);
         tramTool = new TramTool(this);
         transitTool = new TransitTool(this);
+        metroTool = new MetroTool(this);
         sun = new SunLight(this);
         sounds = new Soundscape(this);
         count();
@@ -172,11 +175,16 @@ public final class ClientCity {
             current.city = current.city.with(change.industry());
             current.count();
         } else if (message instanceof Payloads.TransitChange change && current != null) {
-            boolean dearer = !change.transit().fares().equals(current.city.transit().fares());
+            boolean dearer = !change.transit().fares().equals(current.city.transit().fares()) || !change.transit().metro().equals(current.city.metro());
+            Metro before = current.city.metro();
             current.city = current.city.with(change.transit());
             current.count();
             if (dearer) {
                 current.people.hurry();
+            }
+            Metro now = change.transit().metro();
+            if (!now.equals(before)) {
+                current.sound(now.tracks().size() < before.tracks().size() || now.stations().size() < before.stations().size() || now.lines().size() < before.lines().size());
             }
         } else if (message instanceof Payloads.StationChange change && current != null) {
             boolean less = change.stations().size() < current.city.stations().size();
@@ -423,6 +431,10 @@ public final class ClientCity {
         return tramTool;
     }
 
+    public MetroTool metroTool() {
+        return metroTool;
+    }
+
     public TransitTool transitTool() {
         return transitTool;
     }
@@ -538,7 +550,7 @@ public final class ClientCity {
 
     /** Si se ve lo que hay bajo tierra: con su vista, o al trazar un tunel. */
     boolean showsUnderground() {
-        return view == View.UNDERGROUND && tool() != Tool.SERVICES || tool() == Tool.ROADS && roadTool.digs();
+        return view == View.UNDERGROUND && tool() != Tool.SERVICES || tool() == Tool.ROADS && roadTool.digs() || metroTool.isOpen();
     }
 
     /** La capa de una vista de celdas. @param only si solo se quiere uno de sus servicios */

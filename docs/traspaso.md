@@ -198,7 +198,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
    tiempos de los semáforos, no**: es demasiado. Además, tres enlaces de autopista prefabricados: diamante, trompeta y
    trébol. Hecho, siguiendo tres capturas que mandó del mod. La trompeta es un enlace en T sin lazo.
 4. **Transbordos, panel de líneas y billetes**, con un precio por tipo de transporte y sin cocheras. Hasta 16 líneas. Hecho.
-5. **Metro**, hacia los 1.000 vecinos.
+5. **Metro**, desde los 1.000 vecinos. Hecho.
 
 Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis, monorraíl y teleférico.
 
@@ -400,6 +400,15 @@ Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis,
   tarda frente al coche y lo que cuestan los billetes. Lo que se espera depende de los vehículos de la línea.
 - **`core/Transit`** guarda los precios y lo que se saca al día, que apunta el servidor cuando recalcula el tráfico.
 - El registro de `City` ya tiene los 16 campos que admite un códec: lo nuevo va en `GameCodecs.Rest`.
+
+## Decidido en el metro
+
+- **`core/Metro`** va dentro de `Transit`: túneles (`Span`, de celda a celda), estaciones y líneas. Tiene su propia planta,
+  más abajo que los túneles de las carreteras, y no se cruza con nada. No hay bloques: solo se ve bajo tierra.
+- Una estación es una celda de calle. Si se quita la calle, se pierde; la línea se salta las que ya no están.
+- **`client/MetroTool`** apunta al plano de las vías y no al terreno, menos al poner una estación.
+- **`client/LineEditor`** es lo que comparten las líneas de autobús y de metro en el panel.
+- Las bocas buscan sitio en la acera más cercana, porque en un cruce no caben (`TrafficScenery.placeEntrances`).
 
 ## Decidido en el valor del suelo
 

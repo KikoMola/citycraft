@@ -62,6 +62,7 @@ final class Underground {
                 band(out, eye, network, road, -0.25, 0.25, LINE, 0.1);
             }
         }
+        MetroLines.draw(city, out, eye, city.people().clock());
         upload(out, modelView, projection);
         RenderSystem.disableBlend();
         RenderSystem.enableCull();

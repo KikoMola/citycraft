@@ -133,12 +133,16 @@ public final class GameEvents {
         change(context, game -> game.bank(message.loan().orElse(null)));
     }
 
+    public static void handleMetro(Payloads.DigMetro message, IPayloadContext context) {
+        change(context, game -> game.metro(message.what(), message.cells()));
+    }
+
     public static void handleFare(Payloads.SetFare message, IPayloadContext context) {
         change(context, game -> game.fare(message.mode(), message.fare()));
     }
 
     public static void handleChangeLine(Payloads.ChangeLine message, IPayloadContext context) {
-        change(context, game -> game.changeLine(message.index(), message.name(), message.color(), message.buses()));
+        change(context, game -> game.changeLine(message.metro(), message.index(), message.name(), message.color(), message.buses()));
     }
 
     public static void handleAddLine(Payloads.AddLine message, IPayloadContext context) {

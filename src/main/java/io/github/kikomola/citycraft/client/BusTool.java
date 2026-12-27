@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** La linea de autobus que se esta trazando, o la que se mira. */
-public final class BusTool {
+public final class BusTool implements LineEditor {
     private static final int NONE = -1;
     /** Los colores de las lineas, en su orden. */
     public static final int[] COLORS = {0xE8604C, 0x3F9BE8, 0xF2C230, 0x9B6BE0, 0x46C27A, 0xF08A3C, 0xE86AB0, 0x3CC8C8,
@@ -43,7 +43,7 @@ public final class BusTool {
         this.city = city;
     }
 
-    /** @return el indice de la linea elegida, o -1 */
+    @Override
     public int chosen() {
         if (chosen >= city.city().lines().size()) {
             chosen = NONE;
@@ -81,7 +81,7 @@ public final class BusTool {
         return route;
     }
 
-    /** Si se puede acabar ya la linea. */
+    @Override
     public boolean canFinish() {
         return stops.size() >= 2 && city.city().lines().size() < BusLine.MOST_LINES && BusLine.cost(stops.size()) <= city.city().money() && route() != null;
     }
@@ -98,6 +98,7 @@ public final class BusTool {
         }
     }
 
+    @Override
     public void finish() {
         if (canFinish()) {
             PacketDistributor.sendToServer(new Payloads.AddLine(List.copyOf(stops)));
@@ -105,14 +106,13 @@ public final class BusTool {
         }
     }
 
-    /** Cambia algo de la linea elegida. */
-    public void change(String name, int color, int buses) {
+    private void change(String name, int color, int buses) {
         if (chosen() != NONE) {
-            PacketDistributor.sendToServer(new Payloads.ChangeLine(chosen, name, color, buses));
+            PacketDistributor.sendToServer(new Payloads.ChangeLine(false, chosen, name, color, buses));
         }
     }
 
-    /** Le pone el color siguiente. */
+    @Override
     public void recolor() {
         if (chosen() != NONE) {
             BusLine line = city.city().lines().get(chosen);
@@ -120,14 +120,41 @@ public final class BusTool {
         }
     }
 
-    /** Le pone o le quita autobuses. */
-    public void rebus(int change) {
+    @Override
+    public String name() {
+        return city.city().lines().get(chosen).name();
+    }
+
+    @Override
+    public int paint() {
+        return color(city.city(), Math.max(0, chosen()));
+    }
+
+    @Override
+    public int vehicles() {
+        return city.city().lines().get(chosen).buses();
+    }
+
+    @Override
+    public int mostVehicles() {
+        return BusLine.MOST_BUSES;
+    }
+
+    @Override
+    public void rename(String name) {
+        BusLine line = city.city().lines().get(chosen);
+        change(name, line.color(), line.buses());
+    }
+
+    @Override
+    public void add(int change) {
         if (chosen() != NONE) {
             BusLine line = city.city().lines().get(chosen);
             change(line.name(), line.color(), Math.clamp(line.buses() + change, 1, BusLine.MOST_BUSES));
         }
     }
 
+    @Override
     public void removeChosen() {
         if (chosen() != NONE) {
             PacketDistributor.sendToServer(new Payloads.RemoveLine(chosen));

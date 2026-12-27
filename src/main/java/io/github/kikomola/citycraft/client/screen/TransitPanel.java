@@ -7,9 +7,11 @@ import java.util.Map;
 
 import io.github.kikomola.citycraft.client.BusTool;
 import io.github.kikomola.citycraft.client.ClientCity;
+import io.github.kikomola.citycraft.client.MetroTool;
 import io.github.kikomola.citycraft.client.TransitTool;
 import io.github.kikomola.citycraft.core.Accounts;
 import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Trams;
 import io.github.kikomola.citycraft.core.Transit;
@@ -46,6 +48,7 @@ final class TransitPanel {
         return switch (mode) {
             case BUS -> Ui.BUS;
             case TRAM -> Ui.TRAM;
+            case METRO -> Ui.METRO;
         };
     }
 
@@ -53,6 +56,7 @@ final class TransitPanel {
         return switch (mode) {
             case BUS -> 0xFFF08A6C;
             case TRAM -> 0xFFE8604C;
+            case METRO -> 0xFF6CC8F5;
         };
     }
 
@@ -71,6 +75,11 @@ final class TransitPanel {
         }
         for (int i = 0; i < traffic.trams().lines().size(); i++) {
             all.add(new Row(Transit.Mode.TRAM, i, Component.translatable("citycraft.tram.line", i + 1), BusTool.COLORS[i % BusTool.COLORS.length], traffic.trams().count(i), traffic.tramRiders().get(i), true));
+        }
+        for (int i = 0; i < now.metro().lines().size(); i++) {
+            Metro.Line line = now.metro().lines().get(i);
+            Component name = line.name().isEmpty() ? Component.translatable("citycraft.metro.name", i + 1) : Component.literal(line.name());
+            all.add(new Row(Transit.Mode.METRO, i, name, MetroTool.color(now.metro(), i), line.trains(), i < traffic.metroRiders().size() ? traffic.metroRiders().get(i) : 0, now.metro().route(line.stops()) != null));
         }
         return all;
     }
@@ -106,9 +115,12 @@ final class TransitPanel {
         List<Row> all = list(city);
         if (from + row < all.size()) {
             Row line = all.get(from + row);
-            city.transitTool().setPage(line.mode == Transit.Mode.BUS ? TransitTool.Page.BUS : TransitTool.Page.TRAM);
-            if (line.mode == Transit.Mode.BUS) {
-                city.busTool().choose(line.index);
+            city.transitTool().setPage(TransitTool.Page.valueOf(line.mode.name()));
+            switch (line.mode) {
+                case BUS -> city.busTool().choose(line.index);
+                case METRO -> city.metroTool().choose(line.index);
+                case TRAM -> {
+                }
             }
         }
     }

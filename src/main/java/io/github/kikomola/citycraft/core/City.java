@@ -115,8 +115,87 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return withStations(less).with(step, money + stationRefund(node), population, budget);
     }
 
-    /** Sin las estaciones que se han quedado sin via. */
+    // --- Metro ---
+
+    public Metro metro() {
+        return transit.metro();
+    }
+
+    private City pay(long cost, Metro now) {
+        return with(step, money - cost, population, budget).with(transit.with(now));
+    }
+
+    /** Hace un tunel de metro. Devuelve la misma ciudad si no se puede. */
+    public City digMetro(int from, int to) {
+        Metro.Draft draft = metro().draft(from, to, money);
+        return !budget.reached(Metro.FROM) || draft.problem() != null || draft.tracks().isEmpty() ? this : pay(draft.cost(), metro().withTracks(draft.tracks()));
+    }
+
+    /** Pone una estacion de metro. Devuelve la misma ciudad si no se puede. */
+    public City addMetroStation(int node) {
+        if (!budget.reached(Metro.FROM) || metro().stations().contains(node) || metro().stations().size() >= Metro.MOST_STATIONS || !Metro.canStop(roads, node) || Metro.STATION_COST > money) {
+            return this;
+        }
+        Set<Integer> more = new HashSet<>(metro().stations());
+        more.add(node);
+        return pay(Metro.STATION_COST, metro().withStations(more));
+    }
+
+    /** Lo que se recupera al quitar lo que hay de metro en una celda: la estacion, o si no, el tunel hasta la siguiente. */
+    public long metroRefund(int cell) {
+        return metro().stations().contains(cell) ? Metro.STATION_COST / 2 : (long) metro().stretch(cell).size() * Metro.TRACK_COST / 2;
+    }
+
+    public City removeMetro(int cell) {
+        long back = metroRefund(cell);
+        if (metro().stations().contains(cell)) {
+            Set<Integer> less = new HashSet<>(metro().stations());
+            less.remove(cell);
+            return pay(-back, metro().withStations(less));
+        }
+        Set<Span> gone = metro().stretch(cell);
+        return gone.isEmpty() ? this : pay(-back, metro().without(gone));
+    }
+
+    /** Pone una linea. No cuesta nada, que ya se han pagado los tuneles y las estaciones. */
+    public City addMetroLine(Metro.Line line) {
+        if (metro().lines().size() >= Metro.MOST_LINES || !metro().isValid(line)) {
+            return this;
+        }
+        List<Metro.Line> more = new ArrayList<>(metro().lines());
+        more.add(line);
+        return pay(0, metro().withLines(more));
+    }
+
+    public City removeMetroLine(int index) {
+        if (index < 0 || index >= metro().lines().size()) {
+            return this;
+        }
+        List<Metro.Line> less = new ArrayList<>(metro().lines());
+        less.remove(index);
+        return pay(0, metro().withLines(less));
+    }
+
+    /** Cambia como es una linea, pero no sus estaciones. */
+    public City changeMetroLine(int index, String name, int color, int trains) {
+        if (index < 0 || index >= metro().lines().size()) {
+            return this;
+        }
+        Metro.Line now = new Metro.Line(metro().lines().get(index).stops(), name, color, trains);
+        if (!now.isFine() || now.equals(metro().lines().get(index))) {
+            return this;
+        }
+        List<Metro.Line> all = new ArrayList<>(metro().lines());
+        all.set(index, now);
+        return pay(0, metro().withLines(all));
+    }
+
+    /** Sin las estaciones de tranvia que se han quedado sin via, ni las de metro que se han quedado sin calle. */
     private City withoutLostStations() {
+        Set<Integer> mouths = new HashSet<>(metro().stations());
+        if (mouths.removeIf(node -> !Metro.canStop(roads, node))) {
+            return with(transit.with(metro().withStations(mouths))).withoutLostStations();
+        }
         Map<Integer, Boolean> left = new HashMap<>(stations);
         left.keySet().removeIf(node -> !Trams.canStop(roads, node));
         return left.size() == stations.size() ? this : withStations(left);

@@ -16,6 +16,7 @@ import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.Loan;
+import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.RoadUpgrade;
@@ -25,6 +26,7 @@ import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.core.Transit;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.core.Zone;
+import io.github.kikomola.citycraft.network.Payloads;
 import io.github.kikomola.citycraft.world.CityChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -185,8 +187,22 @@ public final class CityGame extends SavedData {
         return change(city.fare(mode, fare));
     }
 
-    boolean changeLine(int index, String name, int color, int buses) {
-        return change(city.changeLine(index, name.strip(), color, buses));
+    boolean changeLine(boolean metro, int index, String name, int color, int vehicles) {
+        return change(metro ? city.changeMetroLine(index, name.strip(), color, vehicles) : city.changeLine(index, name.strip(), color, vehicles));
+    }
+
+    boolean metro(int what, List<Integer> cells) {
+        if (cells.isEmpty()) {
+            return false;
+        }
+        return change(switch (what) {
+            case Payloads.DigMetro.TUNNEL -> cells.size() < 2 ? city : city.digMetro(cells.get(0), cells.get(1));
+            case Payloads.DigMetro.STATION -> city.addMetroStation(cells.getFirst());
+            case Payloads.DigMetro.REMOVE -> city.removeMetro(cells.getFirst());
+            case Payloads.DigMetro.LINE -> city.addMetroLine(new Metro.Line(cells));
+            case Payloads.DigMetro.REMOVE_LINE -> city.removeMetroLine(cells.getFirst());
+            default -> city;
+        });
     }
 
     boolean addLine(BusLine line) {
