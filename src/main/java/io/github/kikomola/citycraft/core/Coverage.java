@@ -13,6 +13,8 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.TreeSet;
 
+import javax.annotation.Nullable;
+
 /**
  * A quien atiende cada edificio publico. No se guarda: sale de lo construido. Cada uno llega hasta cierta distancia yendo
  * por las calles y tiene un maximo de vecinos y empleos; si no hay para todos, se atiende primero a los mas cercanos.
@@ -20,6 +22,8 @@ import java.util.TreeSet;
 public final class Coverage {
     /** El tanto por ciento de mas que atiende un edificio al que ayuda otro, como la carcel a las comisarias. */
     private static final int HELP = 50;
+    /** Lo cerca que parece quedar lo de una maravilla. */
+    private static final double FROM_AFAR = 0.5;
     public static final Coverage NONE = new Coverage(Set.of());
 
     /** Lo de un servicio: a quien llega, y lo cerca que queda cada esquina, de 0 a 1. */
@@ -43,6 +47,8 @@ public final class Coverage {
     /** Los que pueden atender los que funcionan, si no es lo de siempre. */
     private final Map<Integer, Integer> most = new HashMap<>();
     private final Set<Service> needed;
+    /** Las maravillas que funcionan, que atienden a toda la ciudad. */
+    private final Map<BuildingKind, Building> wonders = new EnumMap<>(BuildingKind.class);
     /** Los edificios parados por falta de luz o de agua. */
     private final Set<Integer> stopped = new HashSet<>();
 
@@ -59,6 +65,8 @@ public final class Coverage {
         for (Building building : utilities.buildings()) {
             if (building.load() > 0 && !power.served().contains(building.key()) || building.water() > 0 && !water.served().contains(building.key())) {
                 coverage.stopped.add(building.key());
+            } else if (building.kind().isWonder()) {
+                coverage.wonders.put(building.kind(), building);
             }
         }
         Map<Building, Set<Integer>> doors = new HashMap<>();
@@ -78,6 +86,9 @@ public final class Coverage {
                 BuildingKind kind = from.kind();
                 if (kind.serves == 0) {
                     continue;
+                }
+                if (service == Service.BURIAL && coverage.has(BuildingKind.LIFE_INSTITUTE)) {
+                    coverage.most.put(from.key(), kind.serves * 2); // se muere la mitad de gente
                 }
                 if (doors.computeIfAbsent(from, key -> streets(network, key)).stream().anyMatch(helped::contains)) {
                     coverage.most.put(from.key(), kind.serves * (100 + HELP) / 100);
@@ -99,8 +110,37 @@ public final class Coverage {
                     reach.given += need;
                 }
             }
+            // Donde no llega nadie llega la maravilla, aunque quede lejos.
+            Building wonder = wonder(service) == null ? null : coverage.wonders.get(wonder(service));
+            if (wonder != null) {
+                network.roads().stream().filter(road -> road.type().street).forEach(road -> reach.near.merge(road.start(), FROM_AFAR, Math::max));
+                for (Building to : asking) {
+                    if (reach.served.putIfAbsent(to.key(), wonder.key()) == null) {
+                        coverage.used.merge(wonder.key(), to.room(), Integer::sum);
+                        reach.given += to.room();
+                    }
+                }
+            }
         }
         return coverage;
+    }
+
+    /** La maravilla que da un servicio a toda la ciudad, o {@code null}. */
+    @Nullable
+    private static BuildingKind wonder(Service service) {
+        return switch (service) {
+            case HEALTH -> BuildingKind.LIFE_INSTITUTE;
+            case LEISURE -> BuildingKind.OLYMPIC_STADIUM;
+            case NURSERY, PRIMARY, SECONDARY, UNIVERSITY -> BuildingKind.GREAT_LIBRARY;
+            case FIRE -> BuildingKind.WATCHTOWER;
+            case POLICE -> BuildingKind.PALACE_OF_JUSTICE;
+            case GARBAGE, BURIAL -> null;
+        };
+    }
+
+    /** Si una maravilla esta hecha y funciona. */
+    public boolean has(BuildingKind wonder) {
+        return wonders.containsKey(wonder);
     }
 
     /** Si un edificio tiene la luz y el agua que necesita. */

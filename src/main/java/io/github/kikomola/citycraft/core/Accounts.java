@@ -41,7 +41,7 @@ public record Accounts(long homes, long shops, long industry, long offices, long
                 transport += kind.upkeep;
                 continue;
             }
-            if (kind.service != null) {
+            if (kind.service != null || kind.isWonder()) {
                 services += kind.upkeep;
             } else if (kind.isPlant()) {
                 power += kind.upkeep;

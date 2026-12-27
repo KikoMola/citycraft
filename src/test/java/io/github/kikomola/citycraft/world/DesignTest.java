@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
+import io.github.kikomola.citycraft.core.Feat;
 import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Service;
@@ -53,7 +54,7 @@ class DesignTest {
         }
 
         private int at(int x, int y, int z) {
-            return ((x - building.x() * Grid.CELL) * 64 + z - building.z() * Grid.CELL) * HEIGHT + y;
+            return ((x - building.x() * Grid.CELL) * 128 + z - building.z() * Grid.CELL) * HEIGHT + y;
         }
 
         @Override
@@ -162,6 +163,29 @@ class DesignTest {
                 assertTrue(paper.top > 3 && paper.top < TALLEST, kind.id() + " " + paper.top);
                 assertTrue(Silhouette.of(building).size() > 1);
             }
+        }
+    }
+
+    /** Las maravillas: caben, son grandes de verdad y cada una es la de un logro. */
+    @Test
+    void wondersFitTheirLot() {
+        List<BuildingKind> wonders = Arrays.stream(BuildingKind.values()).filter(BuildingKind::isWonder).toList();
+        assertEquals(Arrays.stream(Feat.values()).filter(feat -> feat.wonder() != null).count(), wonders.size());
+        for (BuildingKind kind : wonders) {
+            assertEquals(Service.Group.WONDERS, kind.group());
+            assertEquals(kind, kind.feat().wonder());
+            assertTrue(kind.beauty() > 0 && kind.cost >= 150_000, kind.id());
+            Set<Integer> sizes = new HashSet<>();
+            for (int i = 0; i < 16; i++) {
+                Building building = new Building(kind, 20 + i / 4, 20, GROUND, i % 4, false);
+                Paper paper = new Paper(building);
+                Wonders.paint(paper, building);
+                assertEquals(0, paper.outside, kind.id());
+                assertTrue(paper.top > 30 && paper.top < TALLEST, kind.id() + " " + paper.top);
+                assertTrue(Silhouette.of(building).size() > 5);
+                sizes.add(paper.blocks.size());
+            }
+            assertEquals(1, sizes.size(), kind.id());
         }
     }
 

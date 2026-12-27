@@ -61,6 +61,8 @@ public record Silhouette(int x, int z, int width, int depth, int top, int side, 
             Quays.paint(sketch, building);
         } else if (building.kind().isRail()) {
             Stations.paint(sketch, building);
+        } else if (building.kind().isWonder()) {
+            Wonders.paint(sketch, building);
         } else if (building.kind().zone != null) {
             ZonePainter.paint(sketch, building);
         } else if (building.kind().isTrade()) {

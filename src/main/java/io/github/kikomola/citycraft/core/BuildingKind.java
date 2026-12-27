@@ -135,7 +135,13 @@ public enum BuildingKind {
     CARGO_PORT(6, 4, 32_000, 160, Milestone.BIG_CITY),
     /** Un aerodromo, y un aeropuerto grande: la terminal da a la calle y la pista queda al fondo. */
     AIRFIELD(20, 8, 60_000, 300, Site.STREET, Milestone.BIG_CITY),
-    AIRPORT(32, 12, 180_000, 800, Site.STREET, Milestone.CAPITAL);
+    AIRPORT(32, 12, 180_000, 800, Site.STREET, Milestone.CAPITAL),
+    /** Las maravillas: cada una se abre con un logro y vale para toda la ciudad. */
+    LIFE_INSTITUTE(6, 5, 260_000, 1_300, Site.STREET, 400, 0, 160),
+    OLYMPIC_STADIUM(9, 7, 320_000, 1_400, Site.STREET, 700, 0, 120),
+    GREAT_LIBRARY(6, 5, 220_000, 1_200, Site.STREET, 220, 0, 30),
+    WATCHTOWER(4, 4, 160_000, 700, Site.STREET, 150, 0, 60),
+    PALACE_OF_JUSTICE(7, 5, 240_000, 1_100, Site.STREET, 260, 0, 40);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -273,6 +279,17 @@ public enum BuildingKind {
         return this == AIRFIELD || this == AIRPORT;
     }
 
+    /** Si es una maravilla, de las que solo hay una de cada por ciudad. */
+    public boolean isWonder() {
+        return feat() != null;
+    }
+
+    /** El logro que la abre, si es una maravilla. */
+    @Nullable
+    public Feat feat() {
+        return Arrays.stream(Feat.values()).filter(feat -> feat.wonder() == this).findFirst().orElse(null);
+    }
+
     /** Si guarda o vende mercancias. */
     public boolean isTrade() {
         return holds > 0 || !sells.isEmpty();
@@ -361,6 +378,9 @@ public enum BuildingKind {
             case ARCH -> 20;
             case CASTLE -> 24;
             case COLOSSUS -> 26;
+            case OLYMPIC_STADIUM -> 10;
+            case WATCHTOWER -> 18;
+            case LIFE_INSTITUTE, GREAT_LIBRARY, PALACE_OF_JUSTICE -> 26;
             default -> 0;
         };
     }
@@ -371,6 +391,7 @@ public enum BuildingKind {
         return switch (this) {
             case SPORTS, BASKETBALL, TENNIS, SKATE_PARK, CLIMBING, SWIMMING_POOL, GYMNASIUM, STADIUM -> Service.Group.SPORT;
             case STATUE, OBELISK, CLOCK_TOWER, OLD_MILL, LIGHTHOUSE, ARCH, CASTLE, COLOSSUS -> Service.Group.MONUMENTS;
+            case LIFE_INSTITUTE, OLYMPIC_STADIUM, GREAT_LIBRARY, WATCHTOWER, PALACE_OF_JUSTICE -> Service.Group.WONDERS;
             default -> service == null ? null : service.group;
         };
     }

@@ -15,7 +15,9 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
     public enum Problem {
         OUTSIDE, OCCUPIED, WATER, UNEVEN, NO_ROAD, NO_SHORE, MONEY, TOO_SMALL,
         /** El agua que tiene al lado no sale del mapa. */
-        NO_SEA;
+        NO_SEA,
+        /** Una maravilla sin su logro, y una que ya esta hecha. */
+        NO_FEAT, UNIQUE;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -65,12 +67,19 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         }
         if (quay) {
             Problem shore = Boats.shore(terrain, building);
-            return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : shore != null ? shore
+            return new BuildingDraft(building, closed(city, kind) != null ? closed(city, kind) : occupied ? Problem.OCCUPIED : shore != null ? shore
                     : kind == BuildingKind.CARGO_PORT && Boats.passage(terrain, city.roads(), building) == null ? Problem.NO_SEA : kind.cost > city.money() ? Problem.MONEY : null);
         }
-        return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > (kind.isAirport() ? Airport.UNEVEN : UNEVEN) ? Problem.UNEVEN
+        return new BuildingDraft(building, closed(city, kind) != null ? closed(city, kind) : occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > (kind.isAirport() ? Airport.UNEVEN : UNEVEN) ? Problem.UNEVEN
                 : kind.site == BuildingKind.Site.STREET && !road ? Problem.NO_ROAD
                 : kind.site == BuildingKind.Site.SHORE && !onShore(terrain, building) ? Problem.NO_SHORE : kind.cost > city.money() ? Problem.MONEY : null);
+    }
+
+    /** Lo que impide poner algo en cualquier sitio, o {@code null}. */
+    @Nullable
+    private static Problem closed(City city, BuildingKind kind) {
+        return !city.budget().allows(kind) ? kind.isWonder() ? Problem.NO_FEAT : Problem.TOO_SMALL
+                : kind.isWonder() && city.utilities().buildings().stream().anyMatch(building -> building.kind() == kind) ? Problem.UNIQUE : null;
     }
 
     /** Con el raton en su centro y la fachada hacia la calle, si la hay. */
@@ -111,7 +120,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
                         continue;
                     }
                     BuildingDraft draft = of(terrain, city, kind, x, z, facing);
-                    if (draft.problem == null || draft.problem == Problem.MONEY || draft.problem == Problem.TOO_SMALL) {
+                    if (draft.problem == null || draft.problem == Problem.MONEY || draft.problem == closed(city, kind)) {
                         least = cost;
                         best = draft;
                     }
@@ -193,7 +202,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         BuildingDraft first = null;
         for (Spot spot : spots.subList(0, Math.min(TRIES, spots.size()))) {
             BuildingDraft draft = of(terrain, city, kind, spot.x, spot.z, spot.facing);
-            if (draft.problem == null || draft.problem == Problem.MONEY || draft.problem == Problem.TOO_SMALL) {
+            if (draft.problem == null || draft.problem == Problem.MONEY || draft.problem == closed(city, kind)) {
                 return draft;
             }
             first = first == null ? draft : first;
