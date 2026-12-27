@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -97,5 +100,71 @@ class WonderTest {
         City buried = city.with(city.roads(), city.utilities().with(cemetery));
         City longer = buried.with(buried.roads(), buried.utilities().with(new Building(BuildingKind.LIFE_INSTITUTE, X + 16, Z + 1, level)));
         assertEquals(2 * coverage(buried).most(cemetery), coverage(longer).most(cemetery));
+    }
+
+    private static City with(City city, BuildingKind kind) {
+        return supplied(city.with(city.roads(), city.utilities().with(new Building(kind, X + 18, Z + 1, city.roads().level(Road.node(X, Z))))));
+    }
+
+    /** El arbol limpia el aire de toda la ciudad, y la noria trae la mitad mas de gente. */
+    @Test
+    void someChangeTheWholeCity() {
+        City city = town();
+        City green = with(city, BuildingKind.ANCIENT_TREE);
+        assertTrue(coverage(green).has(BuildingKind.ANCIENT_TREE));
+        double before = Land.of(supplied(city), coverage(supplied(city))).pollution(X + 5, Z - 3);
+        assertEquals(before / 2, Land.of(green, coverage(green)).pollution(X + 5, Z - 3), 0.01);
+        assertTrue(before > 10);
+        City fair = with(city, BuildingKind.GREAT_WHEEL);
+        List<Road> street = new ArrayList<>();
+        Map<Integer, Integer> levels = new HashMap<>();
+        for (int x = X + 30; x < Grid.MAX + 20; x++) {
+            street.add(Road.between(Road.node(x, Z), Road.node(x + 1, Z), RoadType.STREET));
+            levels.put(Road.node(x + 1, Z), city.roads().level(Road.node(X, Z)));
+        }
+        fair = fair.with(fair.roads().with(street, levels), fair.utilities());
+        int dark = Traffic.of(fair).visitors();
+        assertTrue(dark > 50, "visitantes " + dark);
+        assertEquals(dark * 1.5, Traffic.of(fair, coverage(fair)).visitors(), 1);
+    }
+
+    /** La corona da luz ella sola, sin humo. */
+    @Test
+    void theCrownLightsTheCity() {
+        City city = town();
+        int level = city.roads().level(Road.node(X, Z));
+        City crowned = city.with(city.roads(), city.utilities().with(new Building(BuildingKind.SOLAR_CROWN, X + 18, Z + 1, level)));
+        PowerStatus power = new Landscape(PLAINS, crowned).power();
+        assertEquals(20_000, power.supply());
+        assertEquals(0, power.dark());
+        assertEquals(0, BuildingKind.SOLAR_CROWN.pollution());
+        assertEquals(BuildingKind.SOLAR_CROWN, Feat.CLEAN.wonder());
+    }
+
+    /** Lo que se exporta vale mas, pero no se exporta mas. */
+    @Test
+    void exportsSellForMore() {
+        City city = supplied(town());
+        int level = city.roads().level(Road.node(X, Z));
+        for (int i = 0; i < 3; i++) {
+            city = city.with(city.roads(), city.utilities().with(new Building(BuildingKind.QUARRY, X + 20 + 3 * i, Z - 2, level)));
+        }
+        City shown = city.with(city.roads(), city.utilities().with(new Building(BuildingKind.EXPO_PALACE, X + 16, Z + 1, level)));
+        Trade plain = Trade.of(city, coverage(city));
+        Trade best = Trade.of(shown, coverage(shown));
+        assertTrue(coverage(shown).has(BuildingKind.EXPO_PALACE));
+        assertTrue(plain.sent() > 0);
+        assertEquals(plain.sent(), best.sent());
+        assertEquals(plain.earned() * 1.3, best.earned(), 1);
+    }
+
+    /** Con el intercambiador, las lineas llevan a mas gente. */
+    @Test
+    void linesCarryMore() {
+        City city = town().addLine(new BusLine(List.of(Road.node(X + 1, Z), Road.node(X + 10, Z))));
+        int level = city.roads().level(Road.node(X, Z));
+        city = city.with(city.roads(), city.utilities().with(new Building(BuildingKind.STORE, X + 26, Z + 1, level))).addLine(new BusLine(List.of(Road.node(X + 1, Z), Road.node(X + 26, Z))));
+        City joined = with(city, BuildingKind.TRANSIT_HUB);
+        assertTrue(Traffic.of(joined, coverage(joined)).riders() > Traffic.of(joined).riders());
     }
 }

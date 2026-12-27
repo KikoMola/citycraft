@@ -9,6 +9,8 @@ import java.util.Arrays;
 public final class Land {
     /** Lo que vale el campo sin nada alrededor. */
     private static final double BARE = 30;
+    /** Lo que queda de la contaminacion con el arbol milenario. */
+    private static final double BREATH = 0.5;
     /** Lo mas que suma tener vecinos, tiendas y fabricas cerca. */
     private static final double MOST_BUILT = 22;
     /** Lo que se nota cada punto de contaminacion. */
@@ -77,7 +79,7 @@ public final class Land {
                 }
             } else if (kind == BuildingKind.FOUNTAIN) {
                 stamp(nice, x, z, 9, 16);
-            } else if (kind.service == Service.LEISURE) {
+            } else if (kind.service == Service.LEISURE || kind.isWonder()) {
                 stamp(nice, x, z, (kind.group() == Service.Group.MONUMENTS || kind.isWonder() ? 6 : 4) + kind.width * 1.5, kind.beauty());
             } else if (kind == BuildingKind.PRISON) {
                 stamp(nice, x, z, 9, -14); // nadie la quiere cerca
@@ -135,9 +137,10 @@ public final class Land {
                 raise(noise, building.centerX() / Grid.CELL, building.centerZ() / Grid.CELL, 9, CARGO_NOISE);
             }
         }
+        boolean tree = coverage.has(BuildingKind.ANCIENT_TREE);
         for (int i = 0; i < land.value.length; i++) {
-            land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
-            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + culture[i] + walks[i] - party[i] + city.districts().in(Road.node(i % Grid.SIZE, i / Grid.SIZE)).value()
+            land.pollution[i] = Math.min(100, (land.pollution[i] + Math.min(20, noise[i])) * (tree ? BREATH : 1));
+            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + culture[i] + walks[i] - party[i] + city.districts().in(Road.node(Grid.cellX(i), Grid.cellZ(i))).value()
                     - DIRT * land.pollution[i] - city.jam() / 5.0, 0, 100);
         }
         return land;

@@ -15,6 +15,8 @@ import java.util.Map;
 public final class Trade {
     /** Lo que se gana de mas vendiendo en una tienda de la ciudad, en tanto por ciento del precio. */
     public static final int RETAIL = 150;
+    /** Lo que se saca de mas por lo que se exporta con el palacio de exposiciones, en tanto por ciento. */
+    static final int SHOWN = 30;
 
     /**
      * Lo de una mercancia.
@@ -79,12 +81,13 @@ public final class Trade {
             }
             kind.sells.forEach(good -> trade.shelves.merge(good, kind.serves, Integer::sum));
         }
-        trade.settle(city, special, generic);
+        trade.settle(city, special, generic, coverage.has(BuildingKind.EXPO_PALACE) ? 100 + SHOWN : 100);
         trade.ship(Freight.gates(city));
         return trade;
     }
 
-    private void settle(City city, Map<Good, Integer> special, int generic) {
+    /** @param abroad lo que pagan fuera, en tanto por ciento de lo normal */
+    private void settle(City city, Map<Good, Integer> special, int generic, int abroad) {
         Industry industry = city.industry();
         Map<Good, Integer> made = new EnumMap<>(Good.class);
         Map<Good, Integer> used = new EnumMap<>(Good.class);
@@ -130,7 +133,7 @@ public final class Trade {
             crowded += Math.max(0, kept - own);
             int sent = away + over + Math.max(0, -kept - draw) - Math.max(0, kept);
             flows.put(good, new Flow(here, need, buyers, bought, sent, kept, wanted));
-            earned += (long) sent * good.price * market / 100 + (long) buyers * good.price * RETAIL / 100;
+            earned += (long) sent * good.price * market / 100 * abroad / 100 + (long) buyers * good.price * RETAIL / 100;
             spent += (long) bought * good.price * market / 100;
         }
         earned /= 10_000;

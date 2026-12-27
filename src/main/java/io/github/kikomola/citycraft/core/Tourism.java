@@ -13,6 +13,8 @@ public final class Tourism {
     static final int BY_BOAT = 20;
     static final int BY_PROPELLER = 20;
     static final int BY_JET = 45;
+    /** Los que vienen de mas con la gran noria, en tanto por ciento. */
+    static final int WHEEL = 50;
     /** Entre cuantos sitios se reparten. */
     private static final int SIGHTS = 6;
 
@@ -29,7 +31,7 @@ public final class Tourism {
             return 260;
         }
         if (kind.isWonder()) {
-            return kind == BuildingKind.OLYMPIC_STADIUM ? 1_200 : kind.cost / 500;
+            return kind == BuildingKind.OLYMPIC_STADIUM ? 1_200 : kind == BuildingKind.GREAT_WHEEL ? 700 : kind.cost / 500;
         }
         if (kind.group() == Service.Group.MONUMENTS) {
             return kind.cost / 130;

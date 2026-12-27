@@ -22,6 +22,7 @@ import org.joml.Matrix4f;
 
 import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
+import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.Crossing;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
@@ -184,7 +185,8 @@ final class TrafficScenery implements AutoCloseable {
             stale = false;
             waited = 0;
             City now = city.city(); // es inmutable: se puede calcular aparte sin que nadie la toque
-            pending = CompletableFuture.supplyAsync(() -> Traffic.of(now), Util.backgroundExecutor());
+            Coverage coverage = city.landscape().coverage();
+            pending = CompletableFuture.supplyAsync(() -> Traffic.of(now, coverage), Util.backgroundExecutor());
         }
         if (ticks++ % 10 == 0) {
             lookAround();
