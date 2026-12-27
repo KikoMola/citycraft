@@ -33,7 +33,7 @@ class WaterTest {
         /** El primer sitio de la orilla en una fila, y lo coloca: una bomba si aun no hay ninguna. */
         private Building shore(int z) {
             BuildingKind kind = city.utilities().buildings().isEmpty() ? BuildingKind.PUMP : BuildingKind.DRAIN;
-            for (int x = 40; x < Grid.SIZE - 2; x++) {
+            for (int x = 40; x < Grid.HOME - 2; x++) {
                 City next = city.place(PLAINS, kind, x, z);
                 if (next != city) {
                     city = next;

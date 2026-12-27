@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class DistrictTest {
     private static final Terrain PLAINS = new Terrain(MapKind.PLAINS, 1);
-    private static final int ALL = Road.node(Grid.SIZE - 1, Grid.SIZE - 1);
+    private static final int ALL = Road.node(Grid.HOME - 1, Grid.HOME - 1);
 
     private static City ruled(City city, District.Rule... rules) {
         return city.paintDistrict(0, Road.node(0, 0), ALL).setDistrict(0, new District("Centro", Set.of(rules)));
@@ -25,7 +25,7 @@ class DistrictTest {
         assertEquals(Map.of(2, District.NEW), city.districts().all());
         assertSame(city, city.paintDistrict(2, Road.node(11, 10), Road.node(12, 11)));
         assertSame(city, city.paintDistrict(Districts.MOST, Road.node(1, 1), Road.node(2, 2)));
-        assertSame(city, city.paintDistrict(0, Road.node(-1, 1), Road.node(2, 2)));
+        assertSame(city, city.paintDistrict(0, Road.node(Grid.MIN - 1, 1), Road.node(2, 2)));
         assertEquals(5, city.paintDistrict(Districts.NONE, Road.node(10, 10), Road.node(10, 10)).districts().cells(2).size());
         assertEquals(Districts.EMPTY, city.removeDistrict(2).districts());
     }

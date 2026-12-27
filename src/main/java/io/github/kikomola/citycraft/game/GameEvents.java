@@ -129,6 +129,10 @@ public final class GameEvents {
         change(context, game -> game.tax(message.group(), message.percent()));
     }
 
+    public static void handleLand(Payloads.BuyLand message, IPayloadContext context) {
+        change(context, game -> game.buy(message.parcel()));
+    }
+
     public static void handleBank(Payloads.Bank message, IPayloadContext context) {
         change(context, game -> game.bank(message.loan().orElse(null)));
     }

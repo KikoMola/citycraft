@@ -18,7 +18,7 @@ class TourismTest {
     /** Una calle que sale del mapa, con una central al lado, y al otro lado lo que haya que ver. */
     private static City city(boolean train, BuildingKind... sights) {
         City city = new City(0, 10_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, 1_000, Budget.START.turn(0, 5_000));
-        city = city.build(PLAINS, new RoadOrder(RoadType.RAIL, X, Z, Grid.SIZE - 1, Z, false));
+        city = city.build(PLAINS, new RoadOrder(RoadType.RAIL, X, Z, Grid.HOME - 1, Z, false));
         int station = Road.node(X + 5, Z);
         if (train) {
             city = city.addRailStation(PLAINS, station, new Rail.Station(Rail.Kind.TERMINAL, 1));
@@ -27,7 +27,7 @@ class TourismTest {
         int level = city.roads().level(station);
         List<Road> street = new ArrayList<>();
         Map<Integer, Integer> levels = new HashMap<>();
-        for (int x = X; x < Grid.SIZE + 20; x++) {
+        for (int x = X; x < Grid.MAX + 20; x++) {
             street.add(Road.between(Road.node(x, Z + 4), Road.node(x + 1, Z + 4), RoadType.STREET));
             levels.put(Road.node(x, Z + 4), level);
             levels.put(Road.node(x + 1, Z + 4), level);

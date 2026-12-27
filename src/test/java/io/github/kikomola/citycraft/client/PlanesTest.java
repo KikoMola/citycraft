@@ -24,8 +24,8 @@ class PlanesTest {
         City empty = new City(0, 10_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, 0, new Budget(9, 9, 9, 9, null, 0, 0, 5_000, false, false));
         int width = facing % 2 == 0 ? kind.width : kind.depth;
         int depth = facing % 2 == 0 ? kind.depth : kind.width;
-        for (int x = 2; x + width < Grid.SIZE - 2; x += 2) {
-            for (int z = 2; z + depth < Grid.SIZE - 2; z += 2) {
+        for (int x = 2; x + width < Grid.HOME - 2; x += 2) {
+            for (int z = 2; z + depth < Grid.HOME - 2; z += 2) {
                 RoadOrder order = switch (facing) {
                     case 0 -> new RoadOrder(RoadType.STREET, x, z - 1, x + 6, z - 1, false, false, false);
                     case 1 -> new RoadOrder(RoadType.STREET, x + width, z, x + width, z + 6, false, false, false);
@@ -50,7 +50,7 @@ class PlanesTest {
                 City city = city(terrain, kind, facing);
                 // Con un poco de todo alrededor, y cosas altas.
                 for (BuildingKind other : BuildingKind.values()) {
-                    for (int x = 1; x < Grid.SIZE && other.zone == null && !other.isTransport(); x += 7) {
+                    for (int x = 1; x < Grid.HOME && other.zone == null && !other.isTransport(); x += 7) {
                         city = city.place(terrain, other, x, (x * 5 + other.ordinal() * 3) % 90, 0);
                     }
                 }

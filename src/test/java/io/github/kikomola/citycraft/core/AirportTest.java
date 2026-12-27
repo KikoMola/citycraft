@@ -18,8 +18,8 @@ class AirportTest {
     /** Una calle que sigue fuera del mapa, con casas y un aerodromo. */
     private static City city(int population) {
         City city = new City(0, 10_000_000, population, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, population, Budget.START.turn(0, 5_000));
-        for (int z = 6; z < Grid.SIZE - 16; z += 2) {
-            for (int x = 4; x + 24 < Grid.SIZE; x += 4) {
+        for (int z = 6; z < Grid.HOME - 16; z += 2) {
+            for (int x = 4; x + 24 < Grid.HOME; x += 4) {
                 City street = city.build(PLAINS, new RoadOrder(RoadType.AVENUE, x, z, x + 23, z, false));
                 City built = street.place(PLAINS, BuildingKind.AIRFIELD, x, z + 1, 0);
                 built = built == street ? street.place(PLAINS, BuildingKind.AIRFIELD, x, z + 2, 0) : built;
@@ -35,7 +35,7 @@ class AirportTest {
         int level = built.roads().level(Road.node(x + 10, z));
         List<Road> street = new ArrayList<>();
         Map<Integer, Integer> levels = new HashMap<>();
-        for (int at = x + 23; at < Grid.SIZE + 20; at++) {
+        for (int at = x + 23; at < Grid.MAX + 20; at++) {
             street.add(Road.between(Road.node(at, z), Road.node(at + 1, z), RoadType.AVENUE));
             levels.put(Road.node(at + 1, z), level);
         }

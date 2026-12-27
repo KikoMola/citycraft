@@ -31,7 +31,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     /** Lo que sube como poco un paso elevado sobre la calzada de abajo. */
     static final int CLEARANCE = 6;
     /** Lo mas largo que se traza de una vez. */
-    private static final int MAX_LENGTH = 2 * Grid.SIZE;
+    private static final int MAX_LENGTH = 2 * Grid.HOME;
 
     public enum Problem {
         OUTSIDE, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY, WATER,
@@ -48,7 +48,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     }
 
     public static RoadDraft of(Terrain terrain, City city, RoadOrder order) {
-        if (!Grid.contains(order.fromX(), order.fromZ()) || !Grid.contains(order.toX(), order.toZ())) {
+        if (!city.parcels().contains(order.fromX(), order.fromZ()) || !city.parcels().contains(order.toX(), order.toZ())) {
             return new RoadDraft(List.of(), List.of(), Map.of(), 0, 0, Problem.OUTSIDE);
         }
         if (order.under() && order.type() != RoadType.RAMP) {
@@ -82,7 +82,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
                 path = lifted == null ? path : lifted;
             }
         }
-        if (path.size() > MAX_LENGTH || path.stream().anyMatch(node -> !Grid.contains(Road.nodeX(node), Road.nodeZ(node)))) {
+        if (path.size() > MAX_LENGTH || path.stream().anyMatch(node -> !network.owns(node))) {
             problem = Problem.OUTSIDE;
         }
         Map<Integer, Integer> levels = levels(terrain, network, path, type.maxRise, pins, floors);
@@ -153,7 +153,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         RoadType type = order.type();
         List<Integer> path = new ArrayList<>(order.path());
         int last = path.size() - 1;
-        if (last < 1 || path.size() > MAX_LENGTH || path.stream().anyMatch(node -> !Grid.contains(Road.nodeX(node), Road.nodeZ(node)))) {
+        if (last < 1 || path.size() > MAX_LENGTH || path.stream().anyMatch(node -> !network.owns(node))) {
             return new RoadDraft(path.subList(0, 1), List.of(), Map.of(path.getFirst(), wanted(terrain, path.getFirst())), 0, 0, last < 1 ? null : Problem.OUTSIDE);
         }
         int from = network.hasNode(path.getFirst()) ? network.level(path.getFirst()) : wanted(terrain, path.getFirst());

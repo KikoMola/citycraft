@@ -22,14 +22,14 @@ class FreightTest {
     /** Una via hasta el borde, una terminal y una calle con fabricas. */
     private static City city(boolean outside, BuildingKind factory, int count) {
         City city = new City(0, 10_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, 1_000, Budget.START.turn(0, 5_000));
-        city = city.build(PLAINS, new RoadOrder(RoadType.RAIL, X, Z, outside ? Grid.SIZE - 1 : X + 20, Z, false));
+        city = city.build(PLAINS, new RoadOrder(RoadType.RAIL, X, Z, outside ? Grid.HOME - 1 : X + 20, Z, false));
         City built = city.addRailStation(PLAINS, STATION, new Rail.Station(Rail.Kind.CARGO, 1));
         assertEquals(1, built.utilities().buildings().size());
         assertEquals(city.money() - Rail.Kind.CARGO.cost, built.money());
         List<Road> street = new ArrayList<>();
         Map<Integer, Integer> levels = new HashMap<>();
         int level = built.roads().level(STATION);
-        for (int x = X; x < Grid.SIZE + 20; x++) {
+        for (int x = X; x < Grid.MAX + 20; x++) {
             street.add(Road.between(Road.node(x, STREET), Road.node(x + 1, STREET), RoadType.STREET));
             levels.put(Road.node(x, STREET), level);
             levels.put(Road.node(x + 1, STREET), level);
@@ -46,7 +46,7 @@ class FreightTest {
     }
 
     private static int highway(City city) {
-        return Traffic.of(city).load(city.roads().road(Road.between(Road.node(Grid.SIZE - 2, STREET), Road.node(Grid.SIZE - 1, STREET), RoadType.STREET).key()), true);
+        return Traffic.of(city).load(city.roads().road(Road.between(Road.node(Grid.HOME - 2, STREET), Road.node(Grid.HOME - 1, STREET), RoadType.STREET).key()), true);
     }
 
     @Test

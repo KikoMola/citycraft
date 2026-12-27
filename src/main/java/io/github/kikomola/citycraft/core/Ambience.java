@@ -47,7 +47,7 @@ public record Ambience(double traffic, double nature, double water, double fire)
                 }
                 all++;
                 Building building = city.utilities().at(Road.node(cellX, cellZ));
-                if (terrain.isWater((int) px, (int) pz)) {
+                if (terrain.isWater((int) Math.floor(px), (int) Math.floor(pz))) {
                     wet++;
                 } else if (building == null || building.kind().service == Service.LEISURE) {
                     open += building != null ? 3 : 1; // en un parque hay mas pajaros

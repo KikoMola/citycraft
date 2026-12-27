@@ -141,6 +141,11 @@ public final class CityGame extends SavedData {
         return change(city.roundabout(terrain, type, x, z));
     }
 
+    /** @return si se ha podido comprar la casilla */
+    boolean buy(int parcel) {
+        return change(city.buy(terrain, parcel));
+    }
+
     /** @return si se ha podido demoler */
     boolean demolish(int road) {
         return change(city.demolish(road));

@@ -22,6 +22,7 @@ import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.PowerStatus;
+import io.github.kikomola.citycraft.core.Parcels;
 import io.github.kikomola.citycraft.core.Rail;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
@@ -48,16 +49,34 @@ final class CityRenderer {
     private CityRenderer() {
     }
 
-    /** El limite del mapa, con una linea discontinua pegada al terreno. */
+    /** El limite del terreno de la ciudad, con una linea discontinua pegada al suelo. */
     static void border(ClientCity city, Vec3 eye) {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
         Landscape terrain = city.landscape();
-        for (int from = 0; from < Grid.BLOCKS; from += DASH_AND_GAP) {
-            for (int along = from; along < from + DASH; along++) {
-                for (int side = 0; side <= Grid.BLOCKS; side += Grid.BLOCKS) {
-                    quad(out, terrain, eye, along, side - BORDER_WIDTH, along + 1, side + BORDER_WIDTH);
-                    quad(out, terrain, eye, side - BORDER_WIDTH, along, side + BORDER_WIDTH, along + 1);
+        Parcels parcels = city.city().parcels();
+        int length = Parcels.SIDE * Grid.CELL;
+        for (int parcel = 0; parcel < Parcels.COUNT; parcel++) {
+            if (!parcels.owns(parcel)) {
+                continue;
+            }
+            int cellX = Parcels.cellX(parcel);
+            int cellZ = Parcels.cellZ(parcel);
+            for (int side = 0; side <= 1; side++) {
+                int beside = side == 0 ? -1 : Parcels.SIDE;
+                double x = (cellX + side * Parcels.SIDE) * Grid.CELL;
+                double z = (cellZ + side * Parcels.SIDE) * Grid.CELL;
+                boolean open = !parcels.contains(cellX + beside, cellZ);
+                boolean end = !parcels.contains(cellX, cellZ + beside);
+                for (int from = 0; from < length && (open || end); from += DASH_AND_GAP) {
+                    for (int along = from; along < from + DASH; along++) {
+                        if (open) {
+                            quad(out, terrain, eye, x - BORDER_WIDTH, cellZ * Grid.CELL + along, x + BORDER_WIDTH, cellZ * Grid.CELL + along + 1);
+                        }
+                        if (end) {
+                            quad(out, terrain, eye, cellX * Grid.CELL + along, z - BORDER_WIDTH, cellX * Grid.CELL + along + 1, z + BORDER_WIDTH);
+                        }
+                    }
                 }
             }
         }
@@ -104,7 +123,7 @@ final class CityRenderer {
             }
             Road road = tool.target();
             if (road != null) {
-                int color = City.canDemolish(road) ? 0xA0000000 | BAD : 0x60808080;
+                int color = city.city().canDemolish(road) ? 0xA0000000 | BAD : 0x60808080;
                 Roundabout ring = city.city().roads().roundabout(road);
                 if (ring != null) {
                     circle(ribbon, ring, color);

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
@@ -129,7 +130,7 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
                 int from = Road.node(Road.nodeX(node) + dx * i, Road.nodeZ(node) + dz * i);
                 int to = Road.node(Road.nodeX(node) + dx * (i + 1), Road.nodeZ(node) + dz * (i + 1));
                 Road road = network.road(Road.between(from, to, RoadType.RAIL).key());
-                good = road != null && road.type() == RoadType.RAIL && Grid.contains(Road.nodeX(from), Road.nodeZ(from)) && Grid.contains(Road.nodeX(to), Road.nodeZ(to))
+                good = road != null && road.type() == RoadType.RAIL && network.owns(road)
                         && Math.abs(network.level(from) - network.level(node)) <= uneven && Math.abs(network.level(to) - network.level(node)) <= uneven && (i == -REACH || network.at(from).size() == 2);
             }
             if (good) {
@@ -213,50 +214,45 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
 
     // --- Lo de fuera ---
 
-    /** Donde una via que llega al borde del mapa sigue hacia fuera. */
-    private static List<Integer> beyond(int node) {
-        int x = Road.nodeX(node);
-        int z = Road.nodeZ(node);
-        List<Integer> ways = new ArrayList<>();
-        if (x == 0) {
-            ways.add(4);
+    /** Si desde el borde del terreno de la ciudad se sale del mapa en linea recta sin volver a entrar en ella. */
+    private static boolean leadsOut(RoadNetwork network, int node, int way) {
+        if (way % 2 != 0 || !network.owns(node)) {
+            return false;
         }
-        if (x == Grid.SIZE - 1) {
-            ways.add(0);
+        int x = Road.nodeX(node) + DX[way];
+        int z = Road.nodeZ(node) + DZ[way];
+        for (; Grid.contains(x, z); x += DX[way], z += DZ[way]) {
+            if (network.parcels().contains(x, z)) {
+                return false;
+            }
         }
-        if (z == 0) {
-            ways.add(6);
-        }
-        if (z == Grid.SIZE - 1) {
-            ways.add(2);
-        }
-        return ways;
+        return true;
     }
 
     private static final int[] DX = {1, 1, 0, -1, -1, -1, 0, 1};
     private static final int[] DZ = {0, 1, 1, 1, 0, -1, -1, -1};
 
-    private static boolean isInside(Road road) {
-        return City.canDemolish(road);
-    }
-
     /** Alarga hasta fuera las vias que llegan al borde, y quita lo de fuera de las que ya no llegan. */
     static RoadNetwork extend(Terrain terrain, RoadNetwork network) {
         RoadNetwork now = trim(network);
-        for (Road road : now.roads().stream().filter(road -> road.type() == RoadType.RAIL && isInside(road)).sorted(Comparator.comparingInt(Road::key)).toList()) {
+        for (Road road : now.roads().stream().filter(road -> road.type() == RoadType.RAIL && network.owns(road)).sorted(Comparator.comparingInt(Road::key)).toList()) {
             for (int node : new int[] {road.start(), road.end()}) {
                 if (!Road.isGround(node)) {
                     continue;
                 }
                 int arrival = (Lanes.arm(road, node) + 4) % 8;
-                for (int way : beyond(node)) {
+                for (int way = 0; way < 8; way += 2) {
                     int turn = Math.floorMod(way - arrival + 3, 8) - 3;
-                    if (Math.abs(turn) > 1 || now.at(node).stream().anyMatch(other -> !isInside(other))) {
+                    if (Math.abs(turn) > 1 || !leadsOut(now, node, way) || now.at(node).stream().anyMatch(outside(now))) {
                         continue;
                     }
                     List<Integer> path = new ArrayList<>();
                     for (int i = 0; i <= BEYOND; i++) {
                         path.add(Road.node(Road.nodeX(node) + DX[way] * i, Road.nodeZ(node) + DZ[way] * i));
+                    }
+                    // Por fuera pasa la autopista, y no hay quien le haga un puente.
+                    if (path.stream().skip(1).anyMatch(now::hasNode)) {
+                        continue;
                     }
                     Map<Integer, Integer> levels = RoadDraft.levels(terrain, now, path, RoadType.RAIL.maxRise, Map.of(), Map.of());
                     if (levels != null) {
@@ -277,16 +273,14 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
         Set<Integer> loose = new HashSet<>();
         List<Integer> queue = new ArrayList<>();
         for (Road road : network.roads()) {
-            if (road.type() == RoadType.RAIL && !isInside(road)) {
+            if (road.type() == RoadType.RAIL && !network.owns(road)) {
                 loose.add(road.key());
             }
         }
         if (loose.isEmpty()) {
             return network;
         }
-        for (int node : exits(network)) {
-            queue.add(node);
-        }
+        queue.addAll(edges(network));
         for (int i = 0; i < queue.size(); i++) {
             int node = queue.get(i);
             for (Road road : network.at(node)) {
@@ -298,19 +292,28 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
         return loose.isEmpty() ? network : network.without(loose);
     }
 
-    /** Las celdas del borde por las que una via sale del mapa. */
-    public static List<Integer> exits(RoadNetwork network) {
+    private static Predicate<Road> outside(RoadNetwork network) {
+        return road -> !network.owns(road);
+    }
+
+    /** Las celdas por las que una via sale del terreno de la ciudad. */
+    private static List<Integer> edges(RoadNetwork network) {
         Set<Integer> nodes = new HashSet<>();
         for (Road road : network.roads()) {
-            if (road.type() == RoadType.RAIL && !isInside(road)) {
+            if (road.type() == RoadType.RAIL && !network.owns(road)) {
                 for (int node : new int[] {road.start(), road.end()}) {
-                    if (Grid.contains(Road.nodeX(node), Road.nodeZ(node)) && network.at(node).stream().anyMatch(Rail::isInside)) {
+                    if (network.owns(node) && network.at(node).stream().anyMatch(network::owns)) {
                         nodes.add(node);
                     }
                 }
             }
         }
         return nodes.stream().sorted().toList();
+    }
+
+    /** Las celdas por las que una via sale del mapa, y no solo a un trozo sin comprar. */
+    public static List<Integer> exits(RoadNetwork network) {
+        return edges(network).stream().filter(node -> network.at(node).stream().filter(outside(network)).anyMatch(road -> leadsOut(network, node, Lanes.arm(road, node)))).toList();
     }
 
     /**
@@ -356,7 +359,7 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
     /** Como se llega de fuera a una estacion por una salida, o {@code null} si no se puede. */
     @Nullable
     private static Regional arrival(RoadNetwork network, int exit, int station) {
-        Road outer = network.at(exit).stream().filter(road -> !isInside(road)).findFirst().orElseThrow();
+        Road outer = network.at(exit).stream().filter(outside(network)).findFirst().orElseThrow();
         Step inside = path(network, exit, station, (Lanes.arm(outer, exit) + 4) % 8, false);
         if (inside == null) {
             return null;
@@ -428,7 +431,7 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
             for (Road road : network.at(leg.node)) {
                 int way = Lanes.arm(road, leg.node);
                 int turn = Math.floorMod(way - leg.heading + 3, 8) - 3;
-                if (road.type() != RoadType.RAIL || Math.abs(turn) > 1 || !isInside(road)) {
+                if (road.type() != RoadType.RAIL || Math.abs(turn) > 1 || !network.owns(road)) {
                     continue;
                 }
                 int key = road.key() << 1 | (road.start() == leg.node ? 0 : 1);

@@ -27,7 +27,7 @@ public record RoundaboutDraft(Roundabout roundabout, List<Integer> removed, Map<
         List<Integer> nodes = ring.nodes();
         long cost = (long) type.cost * nodes.size();
         int margin = type.ring + 1;
-        if (!Grid.contains(x - margin, z - margin) || !Grid.contains(x + margin, z + margin)) {
+        if (!city.parcels().contains(x - margin, z - margin, 2 * margin + 1, 2 * margin + 1)) {
             return new RoundaboutDraft(ring, List.of(), Map.of(), cost, RoadDraft.Problem.OUTSIDE);
         }
         RoadNetwork network = city.roads();

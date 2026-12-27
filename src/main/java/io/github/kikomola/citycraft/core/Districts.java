@@ -53,13 +53,16 @@ public final class Districts {
     }
 
     /** Pinta un rectangulo. Si el barrio no existia, se funda. @param id su numero, o {@link #NONE} para quitar los que haya */
-    Districts paint(int id, int from, int to) {
+    Districts paint(Parcels parcels, int id, int from, int to) {
         if (id != NONE && (id < 0 || id >= MOST) || !Grid.contains(Road.nodeX(from), Road.nodeZ(from)) || !Grid.contains(Road.nodeX(to), Road.nodeZ(to))) {
             return this;
         }
         Map<Integer, Integer> next = new HashMap<>(cells);
         boolean changed = false;
         for (int cell : inside(from, to)) {
+            if (id != NONE && !parcels.contains(Road.nodeX(cell), Road.nodeZ(cell))) {
+                continue;
+            }
             Integer old = id == NONE ? next.remove(cell) : next.put(cell, id);
             changed |= (old == null ? NONE : old) != id;
         }

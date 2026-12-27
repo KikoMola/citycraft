@@ -179,8 +179,8 @@ class RoadTest {
             Random random = new Random(seed);
             City city = new City(0, 10_000_000, 0, City.found(terrain).roads(), Utilities.EMPTY).with(0, 10_000_000, 0, Budget.START.turn(0, 1_000));
             for (int i = 0; i < 80; i++) {
-                int x = random.nextInt(Grid.SIZE);
-                int z = random.nextInt(Grid.SIZE);
+                int x = random.nextInt(Grid.HOME);
+                int z = random.nextInt(Grid.HOME);
                 RoadOrder order = new RoadOrder(types[random.nextInt(types.length)], x, z, x + random.nextInt(31) - 15, z + random.nextInt(31) - 15, random.nextBoolean(), random.nextInt(3) == 0);
                 RoadDraft draft = RoadDraft.of(terrain, city, order);
                 City next = city.build(terrain, order);

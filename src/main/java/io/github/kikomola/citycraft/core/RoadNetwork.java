@@ -13,20 +13,23 @@ import javax.annotation.Nullable;
 
 /** Todas las carreteras y la altura a la que pasan por cada celda. Inmutable: cada obra da una red nueva. */
 public final class RoadNetwork {
-    public static final RoadNetwork EMPTY = new RoadNetwork(Map.of(), new HashMap<>(), Map.of());
+    public static final RoadNetwork EMPTY = new RoadNetwork(Map.of(), new HashMap<>(), Map.of(), Parcels.HOME);
 
     private final Map<Integer, Road> roads;
     /** El bloque de calzada mas alto en el centro de cada celda con carretera. */
     private final Map<Integer, Integer> levels;
     /** Lo que se ha decidido en cada cruce, por su nodo. */
     private final Map<Integer, Crossing> crossings;
+    /** El terreno que es de la ciudad: lo de fuera ni se construye ni se quita. */
+    private final Parcels parcels;
     /** Los carriles de los cruces por los que ya se ha preguntado. */
     private final Map<Integer, Set<Integer>> links = new ConcurrentHashMap<>();
     private final Map<Integer, List<Road>> byNode = new HashMap<>();
     private final List<Roundabout> roundabouts = new ArrayList<>();
 
-    private RoadNetwork(Map<Integer, Road> roads, Map<Integer, Integer> levels, Map<Integer, Crossing> crossings) {
+    private RoadNetwork(Map<Integer, Road> roads, Map<Integer, Integer> levels, Map<Integer, Crossing> crossings, Parcels parcels) {
         this.roads = roads;
+        this.parcels = parcels;
         this.crossings = crossings;
         this.levels = levels;
         for (Road road : roads.values()) {
@@ -52,8 +55,28 @@ public final class RoadNetwork {
      * Lo que cambia de una red a otra: tramos que se quitan, por su clave, y tramos y alturas que se ponen.
      *
      * @param crossed si cambia algo de los cruces, que entonces van todos
+     * @param parcels   el terreno, como en {@link Parcels}
      */
-    public record Patch(List<Integer> removed, List<Integer> roads, List<Integer> levels, boolean crossed, List<Integer> crossings) {
+    public record Patch(List<Integer> removed, List<Integer> roads, List<Integer> levels, boolean crossed, List<Integer> crossings, int parcels) {
+    }
+
+    public Parcels parcels() {
+        return parcels;
+    }
+
+    /** La misma red, con mas terreno. */
+    RoadNetwork with(Parcels wider) {
+        return new RoadNetwork(roads, new HashMap<>(levels), crossings, wider);
+    }
+
+    /** Si un nodo cae en terreno de la ciudad. */
+    public boolean owns(int node) {
+        return parcels.contains(Road.nodeX(node), Road.nodeZ(node));
+    }
+
+    /** Si un tramo cae entero en terreno de la ciudad. */
+    public boolean owns(Road road) {
+        return parcels.contains(road.x(), road.z()) && parcels.contains(road.endX(), road.endZ());
     }
 
     public RoadNetwork with(Collection<Road> added, Map<Integer, Integer> newLevels) {
@@ -61,20 +84,20 @@ public final class RoadNetwork {
         added.forEach(road -> all.put(road.key(), road));
         Map<Integer, Integer> heights = new HashMap<>(levels);
         newLevels.forEach(heights::putIfAbsent); // lo ya construido no cambia de altura
-        return keep(new RoadNetwork(all, heights, Map.of()));
+        return keep(new RoadNetwork(all, heights, Map.of(), parcels));
     }
 
     /** Pone unas celdas a la misma altura. */
     RoadNetwork level(Collection<Integer> nodes, int level) {
         Map<Integer, Integer> heights = new HashMap<>(levels);
         nodes.forEach(node -> heights.put(node, level));
-        return heights.equals(levels) ? this : new RoadNetwork(roads, heights, crossings);
+        return heights.equals(levels) ? this : new RoadNetwork(roads, heights, crossings, parcels);
     }
 
     public RoadNetwork without(Collection<Integer> keys) {
         Map<Integer, Road> all = new HashMap<>(roads);
         keys.forEach(all::remove);
-        return keep(new RoadNetwork(all, new HashMap<>(levels), Map.of()));
+        return keep(new RoadNetwork(all, new HashMap<>(levels), Map.of(), parcels));
     }
 
     /** Pasa a una red nueva lo decidido en los cruces. Donde han cambiado las calles, los carriles vuelven a lo normal. */
@@ -92,7 +115,7 @@ public final class RoadNetwork {
                 kept.put(node, now);
             }
         });
-        return new RoadNetwork(next.roads, next.levels, kept);
+        return new RoadNetwork(next.roads, next.levels, kept, parcels);
     }
 
     /** Lo decidido en un cruce. */
@@ -123,7 +146,7 @@ public final class RoadNetwork {
         } else {
             all.put(node, now);
         }
-        return new RoadNetwork(roads, levels, all);
+        return new RoadNetwork(roads, levels, all, parcels);
     }
 
     /** A donde lleva cada carril en un cruce. */
@@ -315,11 +338,11 @@ public final class RoadNetwork {
     }
 
     public static RoadNetwork unpack(List<Integer> roads, List<Integer> levels) {
-        return unpack(roads, levels, List.of());
+        return unpack(roads, levels, List.of(), Parcels.HOME);
     }
 
-    public static RoadNetwork unpack(List<Integer> roads, List<Integer> levels, List<Integer> crossings) {
-        return EMPTY.apply(new Patch(List.of(), roads, levels, true, crossings));
+    public static RoadNetwork unpack(List<Integer> roads, List<Integer> levels, List<Integer> crossings, Parcels parcels) {
+        return EMPTY.apply(new Patch(List.of(), roads, levels, true, crossings, parcels.owned()));
     }
 
     public Patch patchTo(RoadNetwork next) {
@@ -335,7 +358,7 @@ public final class RoadNetwork {
                 heights.add(packLevel(entry));
             }
         });
-        return new Patch(roads.keySet().stream().filter(key -> !next.roads.containsKey(key)).toList(), added, heights, !crossings.equals(next.crossings), crossings.equals(next.crossings) ? List.of() : next.packCrossings());
+        return new Patch(roads.keySet().stream().filter(key -> !next.roads.containsKey(key)).toList(), added, heights, !crossings.equals(next.crossings), crossings.equals(next.crossings) ? List.of() : next.packCrossings(), next.parcels.owned());
     }
 
     public RoadNetwork apply(Patch patch) {
@@ -344,7 +367,7 @@ public final class RoadNetwork {
         patch.roads().stream().map(Road::unpack).forEach(road -> all.put(road.key(), road));
         Map<Integer, Integer> heights = new HashMap<>(levels);
         patch.levels().forEach(packed -> heights.put(packed >>> 8, packed & 0xFF));
-        return new RoadNetwork(all, heights, patch.crossed() ? Crossing.unpack(patch.crossings()) : crossings);
+        return new RoadNetwork(all, heights, patch.crossed() ? Crossing.unpack(patch.crossings()) : crossings, new Parcels(patch.parcels()));
     }
 
     /** Los tramos que no son iguales en las dos redes, con lo que habia y con lo que hay. */
@@ -365,7 +388,7 @@ public final class RoadNetwork {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof RoadNetwork network && roads.equals(network.roads) && levels.equals(network.levels) && crossings.equals(network.crossings);
+        return other instanceof RoadNetwork network && roads.equals(network.roads) && levels.equals(network.levels) && crossings.equals(network.crossings) && parcels.equals(network.parcels);
     }
 
     @Override

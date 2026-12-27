@@ -93,10 +93,10 @@ final class Highway {
         int towardX = side == 1 ? -1 : side == 3 ? 1 : 0;
         int towardZ = side == 0 ? 1 : side == 2 ? -1 : 0;
         int along = towardX != 0 ? startX : startZ;
-        int inside = towardX + towardZ > 0 ? along - SHORT : Grid.SIZE - 1 - along - SHORT;
+        int inside = towardX + towardZ > 0 ? along - SHORT : Grid.HOME - 1 - along - SHORT;
         List<Integer> path = new ArrayList<>();
         for (int i = -BEYOND; i <= inside; i++) {
-            int at = towardX + towardZ > 0 ? i : Grid.SIZE - 1 - i;
+            int at = towardX + towardZ > 0 ? i : Grid.HOME - 1 - i;
             path.add(towardX != 0 ? Road.node(at, startZ + aside) : Road.node(startX + aside, at));
         }
         return path;
@@ -112,7 +112,7 @@ final class Highway {
             int x = (int) Grid.center(cellX);
             int z = (int) Grid.center(cellZ);
             int y = terrain.groundY(x, z);
-            double weight = Grid.contains(cellX, cellZ) ? 3 : 1;
+            double weight = Parcels.HOME.contains(cellX, cellZ) ? 3 : 1;
             cost += terrain.isWater(x, z) ? 3 * weight : 0;
             cost += i == 0 ? 0 : Math.max(0, Math.abs(y - before) - 1) * weight;
             before = y;

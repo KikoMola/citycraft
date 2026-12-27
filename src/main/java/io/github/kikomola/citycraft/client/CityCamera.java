@@ -6,6 +6,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Parcels;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Terrain;
 import net.minecraft.util.Mth;
@@ -53,8 +54,8 @@ public final class CityCamera {
         if (!over.isEmpty()) {
             // El primer enlace, un poco a la izquierda para que no lo tapen los controles.
             targetDistance = distance = Math.min(FIRST_DISTANCE, MAX_DISTANCE);
-            targetX = x = clamp(over.stream().mapToDouble(road -> road.worldX(0.5)).average().orElseThrow() + distance * 0.35);
-            targetZ = z = clamp(over.stream().mapToDouble(road -> road.worldZ(0.5)).average().orElseThrow());
+            targetX = x = clamp(over.stream().mapToDouble(road -> road.worldX(0.5)).average().orElseThrow() + distance * 0.35, true);
+            targetZ = z = clamp(over.stream().mapToDouble(road -> road.worldZ(0.5)).average().orElseThrow(), false);
         }
         y = groundLevel(x, z);
     }
@@ -75,8 +76,8 @@ public final class CityCamera {
         for (double far = MIN_DISTANCE; far < 600; far += 1) {
             Vec3 at = eye.add(forward.scale(far));
             if (at.y <= groundLevel(at.x, at.z)) {
-                targetX = x = clamp(at.x);
-                targetZ = z = clamp(at.z);
+                targetX = x = clamp(at.x, true);
+                targetZ = z = clamp(at.z, false);
                 y = groundLevel(x, z);
                 targetDistance = distance = Math.min(far, MAX_DISTANCE);
                 return;
@@ -113,13 +114,13 @@ public final class CityCamera {
     }
 
     public void pan(double dx, double dz) {
-        targetX = clamp(targetX + dx);
-        targetZ = clamp(targetZ + dz);
+        targetX = clamp(targetX + dx, true);
+        targetZ = clamp(targetZ + dz, false);
     }
 
     public void lookAt(double worldX, double worldZ) {
-        targetX = clamp(worldX);
-        targetZ = clamp(worldZ);
+        targetX = clamp(worldX, true);
+        targetZ = clamp(worldZ, false);
     }
 
     /** Se acerca o se aleja sin que se mueva el punto que hay bajo el raton. */
@@ -145,8 +146,60 @@ public final class CityCamera {
         targetYaw = yaw + Mth.wrapDegrees(NORTH - yaw);
     }
 
-    private static double clamp(double value) {
-        return Mth.clamp(value, 0, Grid.BLOCKS);
+    /** No se sale del terreno de la ciudad: hasta el borde de lo que tenga mas lejos por cada lado. */
+    private double clamp(double value, boolean alongX) {
+        double least = 0;
+        double most = Grid.HOME * Grid.CELL;
+        for (int parcel = 0; parcel < Parcels.COUNT; parcel++) {
+            if (landscape.network().parcels().owns(parcel)) {
+                double from = (alongX ? Parcels.cellX(parcel) : Parcels.cellZ(parcel)) * Grid.CELL;
+                least = Math.min(least, from);
+                most = Math.max(most, from + Parcels.SIDE * Grid.CELL);
+            }
+        }
+        return Mth.clamp(value, least, most);
+    }
+
+    // --- El mapa entero ---
+
+    /** Desde donde cabe el mapa entero en la pantalla, y lo que se corre hacia abajo para que no lo tapen los controles. */
+    private static final double ABOVE = 2_250;
+    private static final double SHIFT = 130;
+
+    /** Lo que se miraba antes de subir a ver el mapa entero: x, z, distancia, giro e inclinacion. */
+    @Nullable
+    private double[] before;
+
+    /** Sube a ver el mapa entero, o vuelve a donde se estaba. */
+    void overview(boolean wanted) {
+        if (wanted == (before != null)) {
+            return;
+        }
+        if (wanted) {
+            before = new double[] {targetX, targetZ, targetDistance, targetYaw, targetPitch};
+            targetX = (Grid.FROM + Grid.TO) / 2.0;
+            targetZ = (Grid.FROM + Grid.TO) / 2.0 + SHIFT;
+            targetDistance = ABOVE;
+            faceNorth();
+            targetPitch = MAX_PITCH;
+        } else {
+            targetX = before[0];
+            targetZ = before[1];
+            targetDistance = before[2];
+            targetYaw = yaw + Mth.wrapDegrees(before[3] - yaw);
+            targetPitch = before[4];
+            before = null;
+        }
+    }
+
+    /** Llega ya a donde iba. */
+    public void settle() {
+        x = targetX;
+        z = targetZ;
+        distance = targetDistance;
+        yaw = targetYaw;
+        pitch = targetPitch;
+        y = groundLevel(x, z);
     }
 
     void update(double seconds) {
@@ -216,7 +269,7 @@ public final class CityCamera {
         for (double far = from; far < from + 900; far += 0.4) {
             Vec3 at = eye.add(ray.scale(far));
             if (at.y <= landscape.standY(at.x, at.z)) {
-                return at.x >= 0 && at.z >= 0 && at.x < Grid.BLOCKS && at.z < Grid.BLOCKS ? at : null;
+                return Grid.holds(at.x, at.z) ? at : null;
             }
         }
         return null;

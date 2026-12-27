@@ -58,7 +58,7 @@ public final class Lanes {
     public static boolean isOpen(RoadNetwork network, int node) {
         List<Road> here = network.at(node);
         return here.stream().noneMatch(road -> road.type().ring > 0) && here.stream().filter(road -> road.type().hasCars()).count() > 1
-                && (here.size() > 2 || network.isJunction(node)) && here.stream().allMatch(City::canDemolish);
+                && (here.size() > 2 || network.isJunction(node)) && here.stream().allMatch(network::owns);
     }
 
     /** Lo que se gira al ir de un brazo a otro, en octavos de vuelta: negativo a la izquierda, 0 recto, positivo a la derecha. */

@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.client.MapTexture;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.MapKind;
 import io.github.kikomola.citycraft.core.Resource;
 import io.github.kikomola.citycraft.core.Terrain;
@@ -154,7 +155,7 @@ public class SetupScreen extends Screen {
         if (thumbnails.isEmpty() || seed != shownSeed) {
             shownSeed = seed;
             for (MapKind each : MapKind.values()) {
-                close(thumbnails.put(each, new MapTexture(new Terrain(each, seed), 12)));
+                close(thumbnails.put(each, new MapTexture(new Terrain(each, seed), 16)));
             }
             choose(kind);
         }
@@ -164,7 +165,7 @@ public class SetupScreen extends Screen {
         kind = wanted;
         close(preview);
         Terrain terrain = new Terrain(kind, seed());
-        preview = new MapTexture(terrain, 3, true);
+        preview = new MapTexture(terrain, 4, true);
         survey = terrain.survey();
     }
 
@@ -207,6 +208,11 @@ public class SetupScreen extends Screen {
         int mx = x + (w - size - legend - 8) / 2;
         preview.draw(g, mx, y + 8, size);
         g.renderOutline(mx - 1, y + 7, size + 2, size + 2, Ui.LINE);
+        // El terreno con el que se empieza; el resto se compra
+        int from = -Grid.MIN * size / Grid.SIZE;
+        int home = Grid.HOME * size / Grid.SIZE;
+        g.renderOutline(mx + from - 1, y + 7 + from, home + 2, home + 2, 0xA0000000);
+        g.renderOutline(mx + from, y + 8 + from, home, home, 0xF0FFFFFF);
         // Lo que hay para sacar, junto al mapa
         int ly = y + 8;
         Ui.heading(g, Component.translatable("citycraft.setup.resources"), mx + size + 8, ly);

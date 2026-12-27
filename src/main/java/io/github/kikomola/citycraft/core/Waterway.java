@@ -28,8 +28,8 @@ public final class Waterway {
 
     /** Si por una celda pasa un barco pequeno: hay agua en el centro y a los lados. */
     public boolean isOpen(int x, int z) {
-        int index = (z + BEYOND) * SPAN + x + BEYOND;
-        if (x < -BEYOND || z < -BEYOND || x >= Grid.SIZE + BEYOND || z >= Grid.SIZE + BEYOND) {
+        int index = (z - Grid.MIN + BEYOND) * SPAN + x - Grid.MIN + BEYOND;
+        if (x < Grid.MIN - BEYOND || z < Grid.MIN - BEYOND || x >= Grid.MAX + BEYOND || z >= Grid.MAX + BEYOND) {
             return false;
         }
         if (known[index] == 0) {

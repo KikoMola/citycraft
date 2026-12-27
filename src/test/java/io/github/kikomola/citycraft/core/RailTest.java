@@ -103,18 +103,18 @@ class RailTest {
     void tracksToTheEdgeBringTrainsFromOutside() {
         City city = line();
         assertTrue(city.rail().regionals(city.roads()).isEmpty());
-        City joined = city.build(PLAINS, new RoadOrder(RoadType.RAIL, X + 36, Z, Grid.SIZE - 1, Z, false));
+        City joined = city.build(PLAINS, new RoadOrder(RoadType.RAIL, X + 36, Z, Grid.HOME - 1, Z, false));
         assertNotSame(city, joined);
-        assertEquals(List.of(Road.node(Grid.SIZE - 1, Z)), Rail.exits(joined.roads()));
+        assertEquals(List.of(Road.node(Grid.HOME - 1, Z)), Rail.exits(joined.roads()));
         List<Rail.Regional> trains = joined.rail().regionals(joined.roads());
         assertEquals(1, trains.size());
         assertEquals(at(3, 0), trains.getFirst().station());
-        assertTrue(Road.nodeX(trains.getFirst().route().cells().getFirst()) > Grid.SIZE + 50);
+        assertTrue(Road.nodeX(trains.getFirst().route().cells().getFirst()) > Grid.HOME + 50);
         // Lo de fuera no se toca, y se va con el ultimo tramo de dentro.
-        Road outer = joined.roads().roads().stream().filter(road -> !City.canDemolish(road)).findFirst().orElseThrow();
+        Road outer = joined.roads().roads().stream().filter(road -> !joined.roads().owns(road)).findFirst().orElseThrow();
         assertSame(joined, joined.demolish(outer.key()));
-        City cut = joined.demolish(Road.between(Road.node(Grid.SIZE - 2, Z), Road.node(Grid.SIZE - 1, Z), RoadType.RAIL).key());
-        assertTrue(cut.roads().roads().stream().allMatch(City::canDemolish));
+        City cut = joined.demolish(Road.between(Road.node(Grid.HOME - 2, Z), Road.node(Grid.HOME - 1, Z), RoadType.RAIL).key());
+        assertTrue(cut.roads().roads().stream().allMatch(cut.roads()::owns));
         assertTrue(Rail.exits(cut.roads()).isEmpty());
     }
 }

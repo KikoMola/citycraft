@@ -39,8 +39,8 @@ class PowerTest {
                 Terrain terrain = new Terrain(kind, seed);
                 int calm = 0;
                 int windy = 0;
-                for (int x = 0; x < Grid.SIZE; x += 2) {
-                    for (int z = 0; z < Grid.SIZE; z += 2) {
+                for (int x = 0; x < Grid.HOME; x += 2) {
+                    for (int z = 0; z < Grid.HOME; z += 2) {
                         int power = BuildingKind.WIND.power(terrain, x, z);
                         assertTrue(power >= BuildingKind.CALM && power <= BuildingKind.GALE);
                         calm += power < 140 ? 1 : 0;
@@ -59,7 +59,7 @@ class PowerTest {
         assertNull(BuildingDraft.of(PLAINS, city, BuildingKind.WIND, X + 3, Z + 1).problem());
         assertNull(BuildingDraft.of(PLAINS, city, BuildingKind.COAL, X + 1, Z + 1).problem());
         assertEquals(BuildingDraft.Problem.NO_ROAD, BuildingDraft.of(PLAINS, city, BuildingKind.COAL, X + 1, Z + 3).problem());
-        assertEquals(BuildingDraft.Problem.OUTSIDE, BuildingDraft.of(PLAINS, city, BuildingKind.COAL, Grid.SIZE - 2, 5).problem());
+        assertEquals(BuildingDraft.Problem.OUTSIDE, BuildingDraft.of(PLAINS, city, BuildingKind.COAL, Grid.HOME - 2, 5).problem());
         assertEquals(BuildingDraft.Problem.OUTSIDE, BuildingDraft.of(PLAINS, city, BuildingKind.COAL, Integer.MAX_VALUE, 5).problem());
         City built = city.place(PLAINS, BuildingKind.COAL, X + 1, Z + 1);
         assertEquals(city.money() - BuildingKind.COAL.cost, built.money());

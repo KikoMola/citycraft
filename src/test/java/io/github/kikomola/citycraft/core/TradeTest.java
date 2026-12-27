@@ -24,7 +24,7 @@ class TradeTest {
         int x = 2;
         int z = 2;
         for (BuildingKind kind : kinds) {
-            if (x + kind.width >= Grid.SIZE) {
+            if (x + kind.width >= Grid.HOME) {
                 x = 2;
                 z += 6;
             }
@@ -72,8 +72,8 @@ class TradeTest {
                 for (Resource resource : Resource.values()) {
                     int cells = 0;
                     double nearest = 999;
-                    for (int x = 0; x < Grid.SIZE; x++) {
-                        for (int z = 0; z < Grid.SIZE; z++) {
+                    for (int x = 0; x < Grid.HOME; x++) {
+                        for (int z = 0; z < Grid.HOME; z++) {
                             if (terrain.deposit(resource, x, z) >= Resource.LEAST) {
                                 assertTrue(terrain.isDry(x, z));
                                 cells++;
@@ -82,7 +82,7 @@ class TradeTest {
                         }
                     }
                     String where = kind + " " + seed + " " + resource + ": " + cells + " celdas, a " + Math.round(nearest);
-                    assertTrue(cells > 120 && cells < Grid.SIZE * Grid.SIZE / 4, where);
+                    assertTrue(cells > 120 && cells < Grid.HOME * Grid.HOME / 4, where);
                     assertTrue(nearest < 40, where);
                 }
             }
@@ -177,7 +177,7 @@ class TradeTest {
     @Test
     void districtsSpecialise() {
         City town = new Simulation(PLAINS).advance(ZoneTest.zoned(), 480 * Calendar.STEPS_PER_TURN);
-        int all = Road.node(Grid.SIZE - 1, Grid.SIZE - 1);
+        int all = Road.node(Grid.HOME - 1, Grid.HOME - 1);
         City grown = town.with(town.step(), 500_000, town.population(), Budget.START.turn(0, 5_000));
         Branch branch = best(grown);
         City special = grown.paintDistrict(0, Road.node(0, 0), all).setDistrict(0, District.NEW.specialised(branch));

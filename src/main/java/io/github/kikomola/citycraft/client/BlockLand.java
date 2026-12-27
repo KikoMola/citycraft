@@ -24,6 +24,7 @@ import org.joml.Matrix4f;
 import io.github.kikomola.citycraft.CityCraft;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Landscape;
+import io.github.kikomola.citycraft.core.Parcels;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.world.CityBiomeSource;
 import io.github.kikomola.citycraft.world.CityBuilder;
@@ -53,9 +54,10 @@ final class BlockLand implements AutoCloseable {
     private static final int SIDE = BlockTile.SIDE;
     /** Hasta donde se llega a ver con la camara lo mas lejos e inclinada que puede, en cuadros. */
     private static final int REACH = 960 / SIDE;
-    private static final int ROW = Grid.BLOCKS / SIDE;
-    /** Los cuadros que se guardan. El mapa entero son 576; el resto es lo que se asoma por fuera. */
-    private static final int MOST = 1_100;
+    /** Los cuadros de cada lado de una casilla. */
+    private static final int ROW = Parcels.SIDE * Grid.CELL / SIDE;
+    /** Los que se guardan de fuera del terreno de la ciudad, que son los que se asoman por sus bordes. */
+    private static final int MOST = 520;
     /** Los chunks pintados que se guardan para no pintarlos otra vez con el cuadro de al lado. */
     private static final int PAINTED = 320;
     /** Lo que se tarda como mucho en subir mallas en un fotograma, en nanosegundos. */
@@ -214,13 +216,18 @@ final class BlockLand implements AutoCloseable {
         }
     }
 
-    /** Lo del mapa que no se ve, para que al moverse ya este hecho. */
+    /** Lo del terreno de la ciudad que no se ve, para que al moverse ya este hecho. Lo que no es suyo, solo cuando se mira. */
     @Nullable
     private Tile spare(double x, double z) {
         Tile best = null;
-        for (int i = 0; i < ROW * ROW; i++) {
-            int tileX = i % ROW;
-            int tileZ = i / ROW;
+        Parcels parcels = city.city().parcels();
+        for (int i = 0; i < Parcels.COUNT * ROW * ROW; i++) {
+            int parcel = i / (ROW * ROW);
+            if (!parcels.owns(parcel)) {
+                continue;
+            }
+            int tileX = Parcels.cellX(parcel) * Grid.CELL / SIDE + i % ROW;
+            int tileZ = Parcels.cellZ(parcel) * Grid.CELL / SIDE + i / ROW % ROW;
             Tile tile = tiles.get(key(tileX, tileZ));
             if (tile != null && (tile.busy || !tile.stale)) {
                 continue;
@@ -301,11 +308,13 @@ final class BlockLand implements AutoCloseable {
 
     /** Suelta lo que hace mas que no se ve, si ya hay demasiado. */
     private void forget() {
-        if (tiles.size() <= MOST) {
+        Parcels parcels = city.city().parcels();
+        int most = MOST + Integer.bitCount(parcels.owned()) * ROW * ROW;
+        if (tiles.size() <= most) {
             return;
         }
-        List<Tile> old = tiles.values().stream().filter(tile -> !tile.busy && tile.seen < frame && (tile.x < 0 || tile.z < 0 || tile.x >= ROW || tile.z >= ROW))
-                .sorted(Comparator.comparingLong(tile -> tile.seen)).limit(tiles.size() - MOST).toList();
+        List<Tile> old = tiles.values().stream().filter(tile -> !tile.busy && tile.seen < frame && !parcels.contains(tile.x * SIDE / Grid.CELL, tile.z * SIDE / Grid.CELL))
+                .sorted(Comparator.comparingLong(tile -> tile.seen)).limit(tiles.size() - most).toList();
         old.forEach(tile -> {
             tile.close();
             tiles.remove(key(tile.x, tile.z));

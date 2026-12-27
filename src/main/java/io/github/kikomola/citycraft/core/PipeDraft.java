@@ -30,7 +30,7 @@ public record PipeDraft(List<Integer> path, List<Span> pipes, long cost, @Nullab
         int z = Road.nodeZ(from);
         int toX = Road.nodeX(to);
         int toZ = Road.nodeZ(to);
-        if (!Grid.contains(x, z) || !Grid.contains(toX, toZ)) {
+        if (!city.parcels().contains(x, z) || !city.parcels().contains(toX, toZ)) {
             return new PipeDraft(List.of(), List.of(), 0, Problem.PIPE_OUTSIDE);
         }
         List<Integer> path = new ArrayList<>(List.of(Road.node(x, z)));
@@ -48,7 +48,7 @@ public record PipeDraft(List<Integer> path, List<Span> pipes, long cost, @Nullab
             path.add(Road.node(x, z));
         }
         long cost = (long) pipes.size() * COST;
-        return new PipeDraft(path, pipes, cost, cost > city.money() ? Problem.MONEY : null);
+        return new PipeDraft(path, pipes, cost, path.stream().anyMatch(cell -> !city.roads().owns(cell)) ? Problem.PIPE_OUTSIDE : cost > city.money() ? Problem.MONEY : null);
     }
 
     public boolean isValid() {

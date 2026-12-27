@@ -30,8 +30,8 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
     public static BuildingDraft of(Terrain terrain, City city, BuildingKind kind, int x, int z, int facing) {
         int width = facing % 2 == 0 ? kind.width : kind.depth;
         int depth = facing % 2 == 0 ? kind.depth : kind.width;
-        if (!Grid.contains(x, z) || !Grid.contains(x + width - 1, z + depth - 1)) {
-            return new BuildingDraft(new Building(kind, Math.clamp(x, 0, Grid.SIZE - width), Math.clamp(z, 0, Grid.SIZE - depth), Terrain.WATER_Y + 1, facing, false),
+        if (!city.parcels().contains(x, z, width, depth)) {
+            return new BuildingDraft(new Building(kind, Math.clamp(x, Grid.MIN, Grid.MAX - width), Math.clamp(z, Grid.MIN, Grid.MAX - depth), Terrain.WATER_Y + 1, facing, false),
                     Problem.OUTSIDE);
         }
         boolean wet = false;
@@ -183,7 +183,7 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
                     int x = (int) Math.round(worldX / Grid.CELL - width / 2.0) + dx;
                     int z = (int) Math.round(worldZ / Grid.CELL - depth / 2.0) + dz;
                     // Primero lo que no cuesta nada mirar.
-                    if (Grid.contains(x, z) && Grid.contains(x + width - 1, z + depth - 1) && Boats.shore(terrain, new Building(kind, x, z, Terrain.WATER_Y + 1, facing, false)) == null) {
+                    if (city.parcels().contains(x, z, width, depth) && Boats.shore(terrain, new Building(kind, x, z, Terrain.WATER_Y + 1, facing, false)) == null) {
                         spots.add(new Spot(x, z, facing, Math.hypot(x + width / 2.0 - worldX / Grid.CELL, z + depth / 2.0 - worldZ / Grid.CELL)));
                     }
                 }
@@ -198,8 +198,8 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
             }
             first = first == null ? draft : first;
         }
-        return first != null ? first : new BuildingDraft(new Building(kind, Math.clamp((int) Math.round(worldX / Grid.CELL - kind.width / 2.0), 0, Grid.SIZE - kind.width),
-                Math.clamp((int) Math.round(worldZ / Grid.CELL - kind.depth / 2.0), 0, Grid.SIZE - kind.depth), Terrain.WATER_Y + 1, 0, false), Problem.NO_SHORE);
+        return first != null ? first : new BuildingDraft(new Building(kind, Math.clamp((int) Math.round(worldX / Grid.CELL - kind.width / 2.0), Grid.MIN, Grid.MAX - kind.width),
+                Math.clamp((int) Math.round(worldZ / Grid.CELL - kind.depth / 2.0), Grid.MIN, Grid.MAX - kind.depth), Terrain.WATER_Y + 1, 0, false), Problem.NO_SHORE);
     }
 
     /** Cuantos de esos sitios se prueban del todo. */
