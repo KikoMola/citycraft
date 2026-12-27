@@ -111,13 +111,52 @@ class TrafficTest {
         assertSame(city, city.addLine(line(X, Z, X, Z)));
         assertSame(city, city.addLine(line(X, Z, X, Z + 9)));
         City full = city;
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < BusLine.MOST_LINES + 4; i++) {
             full = full.addLine(line(X, Z, X + 5, Z));
         }
         assertEquals(BusLine.MOST_LINES, full.lines().size());
         // Si se corta la calle, la linea deja de funcionar.
         City cut = city.addLine(line(X + 1, Z, X + 18, Z)).demolish(Road.node(X + 10, Z) << 2);
         assertNull(Traffic.of(cut).lines().getFirst().route());
+    }
+
+    /** Una linea acaba donde empieza la otra: se llega cambiando de una a otra. */
+    @Test
+    void peopleChangeLines() {
+        City city = commuters(RoadType.AVENUE, 200).with(0, 10_000, 200, Budget.START);
+        City half = city.addLine(line(X + 1, Z, X + 7, Z));
+        assertEquals(0, Traffic.of(half).lines().getFirst().riders());
+        Traffic both = Traffic.of(half.addLine(line(X + 9, Z, X + 18, Z)));
+        assertTrue(both.lines().get(0).riders() > 5, "viajeros " + both.lines().get(0).riders());
+        assertEquals(both.lines().get(0).riders(), both.lines().get(1).riders());
+        assertEquals(both.changes(), both.lines().get(0).riders());
+        // Mejor una directa.
+        assertTrue(Traffic.of(city.addLine(line(X + 1, Z, X + 18, Z))).lines().getFirst().riders() > both.lines().get(0).riders());
+        // Y si quedan lejos una de otra, nadie anda tanto.
+        assertEquals(0, Traffic.of(half.addLine(line(X + 15, Z, X + 18, Z))).changes());
+    }
+
+    @Test
+    void faresAndBusesMoveRiders() {
+        City city = commuters(RoadType.AVENUE, 300).with(0, 10_000, 300, Budget.START).addLine(line(X + 1, Z, X + 18, Z));
+        Traffic free = Traffic.of(city);
+        assertEquals(0, free.income());
+        City paid = city.fare(Transit.Mode.BUS, 100);
+        Traffic dear = Traffic.of(paid);
+        assertTrue(dear.lines().getFirst().riders() < free.lines().getFirst().riders());
+        assertTrue(Math.abs(dear.income() - 2 * dear.lines().getFirst().riders()) <= 2);
+        City booked = paid.with(dear);
+        assertEquals(dear.income(), Accounts.of(booked).tickets());
+        assertEquals(Accounts.of(paid).balance() + dear.income(), Accounts.of(booked).balance());
+        // Con mas autobuses se espera menos y caben mas.
+        City more = city.changeLine(0, "La larga", 3, 4);
+        assertTrue(Traffic.of(more).lines().getFirst().riders() > free.lines().getFirst().riders());
+        assertEquals("La larga", more.lines().getFirst().name());
+        assertTrue(Accounts.of(more).transport() > Accounts.of(city).transport());
+        assertSame(city, city.changeLine(0, "", -1, 0));
+        assertSame(city, city.changeLine(0, "", 99, 1));
+        assertSame(city, city.changeLine(1, "", 0, 1));
+        assertSame(city, city.fare(Transit.Mode.BUS, 999));
     }
 
     /** Entre dos calles paralelas igual de largas, va por la que tiene carril bus. */

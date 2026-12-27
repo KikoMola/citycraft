@@ -197,7 +197,7 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
    para elegir qué hace cada carril. Se elige a dónde va cada carril, y se ponen semáforos, stops o preferencia. **Los
    tiempos de los semáforos, no**: es demasiado. Además, tres enlaces de autopista prefabricados: diamante, trompeta y
    trébol. Hecho, siguiendo tres capturas que mandó del mod. La trompeta es un enlace en T sin lazo.
-4. **Transbordos, panel de líneas y billetes**, con un precio por tipo de transporte y sin cocheras. Hasta 16 líneas.
+4. **Transbordos, panel de líneas y billetes**, con un precio por tipo de transporte y sin cocheras. Hasta 16 líneas. Hecho.
 5. **Metro**, hacia los 1.000 vecinos.
 
 Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis, monorraíl y teleférico.
@@ -391,6 +391,15 @@ Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis,
 - Coge el autobús quien tiene una parada de la misma línea a ocho celdas de casa y del trabajo: tres de cada diez, y
   hasta seis si toda la vuelta va por carril bus. Esos viajes ya no cargan las calles (`Traffic.board`).
 - Un autobús por cada dos paradas. Cuestan dinero al día, y no se cobra billete.
+
+## Decidido en los transbordos
+
+- **`core/Passengers`** busca para cada vivienda y sitio de trabajo el camino más corto a pie y con hasta tres líneas. Se
+  calcula desde el sitio de trabajo, en vueltas, así vale para todas las viviendas.
+- De los que pueden, sube una parte: según lo cómodo que es cada transporte, menos un 9 por transbordo, y según lo que se
+  tarda frente al coche y lo que cuestan los billetes. Lo que se espera depende de los vehículos de la línea.
+- **`core/Transit`** guarda los precios y lo que se saca al día, que apunta el servidor cuando recalcula el tráfico.
+- El registro de `City` ya tiene los 16 campos que admite un códec: lo nuevo va en `GameCodecs.Rest`.
 
 ## Decidido en el valor del suelo
 

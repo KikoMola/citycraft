@@ -242,7 +242,7 @@ public final class ClientEvents {
                 city.people().drawLayer(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             } else if (view != null && view.tool != null && !busy) {
                 city.scenery().drawLayer(view.tool, eye, event.getModelViewMatrix(), event.getProjectionMatrix());
-            } else if (view != null && view != View.UNDERGROUND && !busy) {
+            } else if (view != null && view != View.UNDERGROUND && view != View.TRANSIT && !busy) {
                 city.heat(view, only).draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             }
             if (city.showsUnderground()) {

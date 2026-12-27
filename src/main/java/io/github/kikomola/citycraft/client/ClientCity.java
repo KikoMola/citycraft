@@ -60,6 +60,7 @@ public final class ClientCity {
     private final DistrictTool districtTool;
     private final BusTool busTool;
     private final TramTool tramTool;
+    private final TransitTool transitTool;
     private final SunLight sun;
     private final Soundscape sounds;
     private City city;
@@ -129,6 +130,7 @@ public final class ClientCity {
         districtTool = new DistrictTool(this);
         busTool = new BusTool(this);
         tramTool = new TramTool(this);
+        transitTool = new TransitTool(this);
         sun = new SunLight(this);
         sounds = new Soundscape(this);
         count();
@@ -169,6 +171,13 @@ public final class ClientCity {
         } else if (message instanceof Payloads.IndustryChange change && current != null) {
             current.city = current.city.with(change.industry());
             current.count();
+        } else if (message instanceof Payloads.TransitChange change && current != null) {
+            boolean dearer = !change.transit().fares().equals(current.city.transit().fares());
+            current.city = current.city.with(change.transit());
+            current.count();
+            if (dearer) {
+                current.people.hurry();
+            }
         } else if (message instanceof Payloads.StationChange change && current != null) {
             boolean less = change.stations().size() < current.city.stations().size();
             current.city = current.city.withStations(change.stations());
@@ -412,6 +421,10 @@ public final class ClientCity {
 
     public TramTool tramTool() {
         return tramTool;
+    }
+
+    public TransitTool transitTool() {
+        return transitTool;
     }
 
     public BusTool busTool() {

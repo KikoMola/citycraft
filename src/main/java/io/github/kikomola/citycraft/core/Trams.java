@@ -449,6 +449,11 @@ public final class Trams {
         return (long) of(city).count() * TRAM_UPKEEP + (long) city.stations().size() * STATION_UPKEEP;
     }
 
+    /** Los tranvias que pasan por una linea, repartidos con las demas de la ronda. */
+    public int count(int line) {
+        return Math.max(1, room(line) / ROOM);
+    }
+
     /** Viajeros al dia que caben en una linea: los de sus tranvias, repartidos con las demas de la ronda. */
     int room(int line) {
         for (Round round : rounds) {

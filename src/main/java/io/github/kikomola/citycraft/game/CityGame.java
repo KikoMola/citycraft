@@ -22,6 +22,7 @@ import io.github.kikomola.citycraft.core.RoadUpgrade;
 import io.github.kikomola.citycraft.core.Simulation;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
+import io.github.kikomola.citycraft.core.Transit;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.world.CityChunkGenerator;
@@ -178,6 +179,14 @@ public final class CityGame extends SavedData {
     /** @param loan {@code null} para acabar de pagar el que haya */
     boolean bank(@Nullable Loan loan) {
         return change(loan == null ? city.repay() : city.borrow(loan));
+    }
+
+    boolean fare(Transit.Mode mode, int fare) {
+        return change(city.fare(mode, fare));
+    }
+
+    boolean changeLine(int index, String name, int color, int buses) {
+        return change(city.changeLine(index, name.strip(), color, buses));
     }
 
     boolean addLine(BusLine line) {

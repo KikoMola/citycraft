@@ -30,8 +30,6 @@ public final class TramTool {
 
     private final ClientCity city;
     private Mode mode = Mode.END;
-    /** Si se esta con el tranvia y no con el autobus. */
-    private boolean open;
     private int hover = NONE;
     /** Si el raton esta sobre una calle en la que no cabe una estacion. */
     private boolean wrong;
@@ -41,11 +39,7 @@ public final class TramTool {
     }
 
     public boolean isOpen() {
-        return open && city.tool() == Tool.TRANSPORT;
-    }
-
-    public void setOpen(boolean wanted) {
-        open = wanted;
+        return city.transitTool().isOpen(TransitTool.Page.TRAM);
     }
 
     public Mode mode() {

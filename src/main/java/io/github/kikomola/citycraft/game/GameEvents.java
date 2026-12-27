@@ -133,6 +133,14 @@ public final class GameEvents {
         change(context, game -> game.bank(message.loan().orElse(null)));
     }
 
+    public static void handleFare(Payloads.SetFare message, IPayloadContext context) {
+        change(context, game -> game.fare(message.mode(), message.fare()));
+    }
+
+    public static void handleChangeLine(Payloads.ChangeLine message, IPayloadContext context) {
+        change(context, game -> game.changeLine(message.index(), message.name(), message.color(), message.buses()));
+    }
+
     public static void handleAddLine(Payloads.AddLine message, IPayloadContext context) {
         change(context, game -> game.addLine(new BusLine(message.stops())));
     }
@@ -200,6 +208,9 @@ public final class GameEvents {
         }
         if (before.lines() != now.lines()) {
             PacketDistributor.sendToAllPlayers(new Payloads.LineChange(now.lines()));
+        }
+        if (!before.transit().equals(now.transit())) {
+            PacketDistributor.sendToAllPlayers(new Payloads.TransitChange(now.transit()));
         }
         if (!before.industry().equals(now.industry())) {
             PacketDistributor.sendToAllPlayers(new Payloads.IndustryChange(now.industry()));

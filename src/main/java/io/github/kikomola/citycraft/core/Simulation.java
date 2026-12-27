@@ -82,7 +82,7 @@ public final class Simulation {
     private City turn(City city) {
         look(city);
         City next = store(books(specialise(grade(grow(learn(collect(Fires.turn(live(city), coverage))))))));
-        return Calendar.turns(city.step()) % TRAFFIC_TURNS == 0 ? next.withJam(Traffic.of(next).jam()) : next;
+        return Calendar.turns(city.step()) % TRAFFIC_TURNS == 0 ? next.with(Traffic.of(next)) : next;
     }
 
     /** Mete y saca de los almacenes lo del turno. */

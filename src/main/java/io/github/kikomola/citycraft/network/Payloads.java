@@ -21,6 +21,7 @@ import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.RoadUpgrade;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Utilities;
+import io.github.kikomola.citycraft.core.Transit;
 import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
@@ -111,6 +112,47 @@ public final class Payloads {
 
         @Override
         public Type<LineChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Servidor a cliente: los billetes. */
+    public record TransitChange(Transit transit) implements CustomPacketPayload {
+        public static final Type<TransitChange> TYPE = new Type<>(CityCraft.id("transit_change"));
+        public static final StreamCodec<ByteBuf, TransitChange> CODEC = ByteBufCodecs.fromCodec(GameCodecs.TRANSIT).map(TransitChange::new, TransitChange::transit);
+
+        @Override
+        public Type<TransitChange> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: cambiar lo que cuesta un billete. */
+    public record SetFare(Transit.Mode mode, int fare) implements CustomPacketPayload {
+        public static final Type<SetFare> TYPE = new Type<>(CityCraft.id("set_fare"));
+        public static final StreamCodec<ByteBuf, SetFare> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.RIDE), SetFare::mode,
+                ByteBufCodecs.VAR_INT, SetFare::fare,
+                SetFare::new);
+
+        @Override
+        public Type<SetFare> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: cambiar el nombre, el color o los autobuses de una linea. */
+    public record ChangeLine(int index, String name, int color, int buses) implements CustomPacketPayload {
+        public static final Type<ChangeLine> TYPE = new Type<>(CityCraft.id("change_line"));
+        public static final StreamCodec<ByteBuf, ChangeLine> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ChangeLine::index,
+                ByteBufCodecs.stringUtf8(BusLine.NAME_LENGTH), ChangeLine::name,
+                ByteBufCodecs.INT, ChangeLine::color,
+                ByteBufCodecs.VAR_INT, ChangeLine::buses,
+                ChangeLine::new);
+
+        @Override
+        public Type<ChangeLine> type() {
             return TYPE;
         }
     }

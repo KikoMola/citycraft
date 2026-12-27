@@ -218,10 +218,14 @@ final class TrafficScenery implements AutoCloseable {
         for (int line = 0; line < Math.min(lines.size(), traffic.lines().size()); line++) {
             Traffic.Route route = traffic.lines().get(line).route();
             int index = line;
+            int count = route == null ? 0 : Math.min(lines.get(line).buses(), Math.max(1, route.legs().size() / 4));
+            int paint = BusTool.color(city.city(), line);
+            if (buses.stream().filter(bus -> bus.line == index).count() != count || buses.stream().anyMatch(bus -> bus.line == index && ((Car) bus).color != paint)) {
+                buses.removeIf(bus -> bus.line == index);
+            }
             if (route == null || buses.stream().anyMatch(bus -> bus.line == index)) {
                 continue;
             }
-            int count = Math.min(lines.get(line).buses(), Math.max(1, route.legs().size() / 4));
             for (int i = 0; i < count; i++) {
                 Bus bus = new Bus(line, route, route.legs().size() * i / count);
                 bus.plan(city.city().roads());
@@ -452,7 +456,7 @@ final class TrafficScenery implements AutoCloseable {
         private double waiting;
 
         Bus(int line, Traffic.Route route, int leg) {
-            super(route.legs().get(leg).road(), route.legs().get(leg).forward(), 0, Vehicle.BUS, BusTool.COLORS[line % BusTool.COLORS.length]);
+            super(route.legs().get(leg).road(), route.legs().get(leg).forward(), 0, Vehicle.BUS, BusTool.color(city.city(), line));
             this.line = line;
             this.route = route;
             this.leg = leg - 1;
@@ -665,7 +669,7 @@ final class TrafficScenery implements AutoCloseable {
             if (route == null) {
                 continue;
             }
-            int color = BusTool.COLORS[line % BusTool.COLORS.length];
+            int color = BusTool.color(city.city(), line);
             for (int stop : route.stops()) {
                 Traffic.Leg leg = route.legs().get(stop);
                 Road road = leg.road();

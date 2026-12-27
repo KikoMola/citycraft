@@ -6,6 +6,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.BusLine;
+import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.network.Payloads;
@@ -16,7 +17,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class BusTool {
     private static final int NONE = -1;
     /** Los colores de las lineas, en su orden. */
-    public static final int[] COLORS = {0xE8604C, 0x3F9BE8, 0xF2C230, 0x9B6BE0, 0x46C27A, 0xF08A3C, 0xE86AB0, 0x3CC8C8};
+    public static final int[] COLORS = {0xE8604C, 0x3F9BE8, 0xF2C230, 0x9B6BE0, 0x46C27A, 0xF08A3C, 0xE86AB0, 0x3CC8C8,
+            0xB23A2E, 0x2C5FA8, 0xA8842A, 0x5E3FA0, 0x2F7D4A, 0xA9D25A, 0x9A5A3A, 0xC9D3DE};
+
+    /** El color de una linea: el que se le ha puesto, o el que le toca. */
+    public static int color(City city, int line) {
+        int chosen = line < city.lines().size() ? city.lines().get(line).color() : -1;
+        return COLORS[chosen < 0 ? line % COLORS.length : chosen];
+    }
 
     private final ClientCity city;
     /** La linea elegida, o -1 si se esta trazando una nueva. */
@@ -94,6 +102,29 @@ public final class BusTool {
         if (canFinish()) {
             PacketDistributor.sendToServer(new Payloads.AddLine(List.copyOf(stops)));
             stops.clear();
+        }
+    }
+
+    /** Cambia algo de la linea elegida. */
+    public void change(String name, int color, int buses) {
+        if (chosen() != NONE) {
+            PacketDistributor.sendToServer(new Payloads.ChangeLine(chosen, name, color, buses));
+        }
+    }
+
+    /** Le pone el color siguiente. */
+    public void recolor() {
+        if (chosen() != NONE) {
+            BusLine line = city.city().lines().get(chosen);
+            change(line.name(), ((line.color() < 0 ? chosen : line.color()) + 1) % COLORS.length, line.buses());
+        }
+    }
+
+    /** Le pone o le quita autobuses. */
+    public void rebus(int change) {
+        if (chosen() != NONE) {
+            BusLine line = city.city().lines().get(chosen);
+            change(line.name(), line.color(), Math.clamp(line.buses() + change, 1, BusLine.MOST_BUSES));
         }
     }
 
