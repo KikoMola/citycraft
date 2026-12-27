@@ -54,7 +54,7 @@ class ShipsTest {
     void shipsStayAfloatAndKeepMoving() {
         for (MapKind kind : MapKind.values()) {
             Terrain terrain = new Terrain(kind, 1);
-            City city = new City(0, 10_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, 0, new Budget(9, 9, 9, 9, null, 0, 0, 2_000, false));
+            City city = new City(0, 10_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, 0, new Budget(9, 9, 9, 9, null, 0, 0, 2_000, false, false));
             List<Integer> piers = new ArrayList<>();
             city = place(terrain, city, BuildingKind.FERRY_PIER, 3, piers);
             city = city.addFerryLine(terrain, new Metro.Line(piers, "", -1, 3));

@@ -69,7 +69,7 @@ public final class CityGame extends SavedData {
     }
 
     private static CityGame found(CitySetup setup, Terrain terrain) {
-        CityGame game = new CityGame(setup, terrain, City.found(terrain));
+        CityGame game = new CityGame(setup, terrain, City.found(terrain, setup.creative()));
         game.fresh = true;
         game.setDirty();
         return game;

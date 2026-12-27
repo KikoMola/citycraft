@@ -1,7 +1,9 @@
 package io.github.kikomola.citycraft.client.screen;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
@@ -39,6 +41,7 @@ public class SetupScreen extends Screen {
     private final Map<MapKind, MapTexture> thumbnails = new EnumMap<>(MapKind.class);
     private String name = "";
     private MapKind kind = MapKind.PLAINS;
+    private boolean creative;
     private String seedText = randomSeed();
     /** El mapa elegido, y la semilla con la que se dibujo. */
     private MapTexture preview;
@@ -98,6 +101,18 @@ public class SetupScreen extends Screen {
 
         addRenderableWidget(new UiButton(MARGIN, height - 24, 80, 18, Component.translatable("gui.back"), false, this::onClose));
         addRenderableWidget(found);
+        // Las dos formas de jugar, entre los dos botones de abajo
+        int mode = Math.min(90, (width - MARGIN * 2 - 80 - 130 - 24) / 2);
+        List<UiButton> modes = new ArrayList<>();
+        for (boolean each : new boolean[] {false, true}) {
+            UiButton button = new UiButton(width - MARGIN - 130 - 12 - (each ? 1 : 2) * (mode + 2), height - 24, mode, 18, Component.translatable("citycraft.setup." + (each ? "creative" : "normal")), false, () -> {
+                creative = each;
+                modes.forEach(other -> other.setSelected(modes.indexOf(other) == (each ? 1 : 0)));
+            });
+            button.setTooltip(Tooltip.create(Component.translatable("citycraft.setup." + (each ? "creative" : "normal") + ".desc")));
+            button.setSelected(creative == each);
+            modes.add(addRenderableWidget(button));
+        }
         redraw();
     }
 
@@ -254,7 +269,7 @@ public class SetupScreen extends Screen {
     }
 
     private void found() {
-        CitySetup setup = new CitySetup(name, kind, seed());
+        CitySetup setup = new CitySetup(name, kind, seed(), creative);
         String folder;
         try {
             // Carpeta en ASCII: una tilde en la ruta falla en sistemas sin locale UTF-8.

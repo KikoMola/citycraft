@@ -24,9 +24,9 @@ public final class Traffic {
     private static final int FREIGHT = 40;
     /** A cuantos sitios, como mucho, se reparten los camiones que no salen de la ciudad. */
     private static final int HUBS = 6;
-    /** Entre cuantos sitios de trabajo se reparten todos los viajes, y a cuantos va cada vivienda. */
-    private static final int PLACES = 10;
-    private static final int CHOICES = 3;
+    /** A cuantos trabajos va la gente de cada vivienda, y de cuantos se busca el camino: los que quedan juntos comparten el suyo. */
+    private static final int CHOICES = 4;
+    private static final int PLACES = 48;
 
     /** Que parte de lo que cabe en la calle deja pasar un semaforo. Una rotonda no quita nada. */
     private static final double LIGHTS = 0.75;
@@ -329,6 +329,55 @@ public final class Traffic {
         return trucks - left + graph.travel(outside, door, left, load);
     }
 
+    /**
+     * Donde trabaja la gente de una vivienda. Cada trabajo saca un numero para cada vivienda, mejor cuanto mas grande es, y se
+     * va a los mejores: asi, al levantar o tirar uno, los demas siguen yendo a donde iban.
+     */
+    static int[] choose(Building home, List<Building> places) {
+        int[] best = new int[Math.min(CHOICES, places.size())];
+        double[] scores = new double[best.length];
+        Arrays.fill(scores, Double.MAX_VALUE);
+        for (int place = 0; place < places.size(); place++) {
+            double luck = ((Noise.hash(home.key(), places.get(place).key(), 21) >>> 11) + 1) * 0x1p-53;
+            double score = -Math.log(luck) / Math.max(1, places.get(place).room());
+            int at = place;
+            for (int i = 0; i < best.length; i++) {
+                if (score < scores[i]) {
+                    double worse = scores[i];
+                    int out = best[i];
+                    scores[i] = score;
+                    best[i] = at;
+                    score = worse;
+                    at = out;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Como llegar a cada sitio. Si son muchos, los de una misma manzana, y si hace falta los de un mismo barrio, comparten camino. */
+    private static List<Tree> trees(Graph graph, List<Building> places) {
+        int side = 1;
+        while (blocks(places, side).size() > PLACES) {
+            side++;
+        }
+        Map<Integer, Tree> trees = new HashMap<>();
+        blocks(places, side).forEach((block, place) -> trees.put(block, graph.tree(graph.access(place))));
+        int size = side;
+        return places.stream().map(place -> trees.get(block(place, size))).toList();
+    }
+
+    /** El primer sitio de cada cuadro de unas celdas de lado. */
+    private static Map<Integer, Building> blocks(List<Building> places, int side) {
+        Map<Integer, Building> blocks = new HashMap<>();
+        places.forEach(place -> blocks.putIfAbsent(block(place, side), place));
+        return blocks;
+    }
+
+    private static int block(Building place, int side) {
+        return Grid.index(place.x() / side, place.z() / side);
+    }
+
     public static Traffic of(City city) {
         List<Building> homes = new ArrayList<>();
         List<Building> jobs = new ArrayList<>();
@@ -348,13 +397,8 @@ public final class Traffic {
         Trams trams = Trams.of(city);
         Passengers passengers = new Passengers(rides(city, routes, trams), city.transit());
         long[] load = new long[graph.size];
-        // Con unos pocos destinos, siempre los mismos mientras sigan en pie, basta para ver por donde se llena todo.
-        List<Building> places = jobs.stream().filter(job -> graph.access(job) != null)
-                .sorted(Comparator.comparingLong(job -> Noise.hash(job.key(), 5, 9))).limit(PLACES).toList();
-        List<Tree> trees = new ArrayList<>();
-        for (Building place : places) {
-            trees.add(graph.tree(graph.access(place)));
-        }
+        List<Building> places = jobs.stream().filter(job -> graph.access(job) != null).toList();
+        List<Tree> trees = trees(graph, places);
         List<Passengers.Way> ways = places.stream().map(passengers::way).toList();
         Road border = graph.border();
         Tree outside = border == null ? null : graph.tree(border);
@@ -392,9 +436,9 @@ public final class Traffic {
             if (leaving > 0) {
                 total += graph.travel(outside, door, leaving - passengers.board(home, away, graph.driving(outside, door), leaving), load);
             }
-            for (int i = 0; i < CHOICES && !trees.isEmpty(); i++) {
-                int place = (int) Math.floorMod(Noise.hash(home.key(), i, 21), (long) trees.size());
-                long going = (people - abroad) / CHOICES;
+            int[] chosen = choose(home, places);
+            for (int place : chosen) {
+                long going = (people - abroad) / chosen.length;
                 going -= passengers.board(home, places.get(place), ways.get(place), graph.driving(trees.get(place), door), going);
                 long pedalling = graph.cycles(trees.get(place), door, going);
                 bikes += pedalling;
@@ -609,6 +653,42 @@ public final class Traffic {
     private record Tree(int[] costTo, int[] next, int[] costFrom, int[] previous) {
     }
 
+    /** Numeros de menor a mayor: lo que se tarda en llegar a un arco, y el arco. */
+    private static final class Heap {
+        private long[] all = new long[256];
+        private int size;
+
+        void add(long value) {
+            if (size == all.length) {
+                all = Arrays.copyOf(all, size * 2);
+            }
+            int at = size++;
+            while (at > 0 && all[(at - 1) / 2] > value) {
+                all[at] = all[(at - 1) / 2];
+                at = (at - 1) / 2;
+            }
+            all[at] = value;
+        }
+
+        long poll() {
+            long top = all[0];
+            long last = all[--size];
+            int at = 0;
+            for (int child = 1; child < size; child = at * 2 + 1) {
+                if (child + 1 < size && all[child + 1] < all[child]) {
+                    child++;
+                }
+                if (all[child] >= last) {
+                    break;
+                }
+                all[at] = all[child];
+                at = child;
+            }
+            all[at] = last;
+            return top;
+        }
+    }
+
     /** La red con un arco por cada sentido de cada tramo. Los caminos van de arco en arco, que asi se saben los giros. */
     private static final class Graph {
         private final RoadNetwork network;
@@ -618,6 +698,10 @@ public final class Traffic {
         private final Map<Integer, List<Integer>> leaving = new HashMap<>();
         private final Map<Integer, List<Integer>> arriving = new HashMap<>();
         private final Map<Integer, Integer> index = new HashMap<>();
+        @Nullable
+        private int[][] ahead;
+        @Nullable
+        private int[][] behind;
         /** Lo que en los cruces va de cada arco a cada brazo, en centesimas. */
         private final long[] moves;
         /** Los arcos que acaban en un cruce. */
@@ -858,32 +942,50 @@ public final class Traffic {
             return new Tree(to[0], to[1], from[0], from[1]);
         }
 
+        /** Los arcos por los que se puede seguir desde cada uno, o desde los que se llega a el. Mirar los giros es lo que mas tarda. */
+        private int[][] around(boolean back) {
+            int[][] around = back ? behind : ahead;
+            if (around == null) {
+                around = new int[size][];
+                for (int way = 0; way < size; way++) {
+                    int here = way;
+                    int node = back == forward[way] ? roads[way].start() : roads[way].end();
+                    around[way] = (back ? arriving : leaving).getOrDefault(node, List.of()).stream().mapToInt(other -> other)
+                            .filter(other -> back ? turns(network, roads[other], forward[other], roads[here], forward[here]) : turns(network, roads[here], forward[here], roads[other], forward[other])).toArray();
+                }
+                if (back) {
+                    behind = around;
+                } else {
+                    ahead = around;
+                }
+            }
+            return around;
+        }
+
         /** @param back si se busca hacia atras: como llegar al sitio, y no como salir de el */
         private int[][] search(Road place, boolean back) {
             int[] costs = new int[size];
             int[] steps = new int[size];
             Arrays.fill(costs, Integer.MAX_VALUE);
             Arrays.fill(steps, -1);
-            PriorityQueue<Long> queue = new PriorityQueue<>();
+            Heap queue = new Heap();
             for (boolean ahead : new boolean[] {true, false}) {
                 Integer way = index.get(way(place, ahead));
                 if (way != null) {
                     costs[way] = 0;
-                    queue.add((long) way);
+                    queue.add(way);
                 }
             }
-            while (!queue.isEmpty()) {
+            int[][] around = around(back);
+            while (queue.size > 0) {
                 long top = queue.poll();
                 int way = (int) top;
                 if (top >>> 32 != costs[way]) {
                     continue;
                 }
-                int node = back == forward[way] ? roads[way].start() : roads[way].end();
-                for (int other : (back ? arriving : leaving).getOrDefault(node, List.of())) {
-                    int before = back ? other : way;
-                    int after = back ? way : other;
+                for (int other : around[way]) {
                     int cost = costs[way] + cost(other);
-                    if (cost < costs[other] && turns(network, roads[before], forward[before], roads[after], forward[after])) {
+                    if (cost < costs[other]) {
                         costs[other] = cost;
                         steps[other] = way;
                         queue.add((long) cost << 32 | other);

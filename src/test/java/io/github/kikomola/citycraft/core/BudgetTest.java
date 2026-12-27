@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
+
 import org.junit.jupiter.api.Test;
 
 class BudgetTest {
@@ -16,7 +18,7 @@ class BudgetTest {
     private static City spender(long money, int peak) {
         City city = new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).build(PLAINS, new RoadOrder(RoadType.STREET, 30, 30, 40, 30, false))
                 .place(PLAINS, BuildingKind.COAL, 32, 31);
-        return city.with(0, money, 0, new Budget(9, 9, 9, 9, null, 0, 0, peak, false));
+        return city.with(0, money, 0, new Budget(9, 9, 9, 9, null, 0, 0, peak, false, false));
     }
 
     private static City later(City city, int days) {
@@ -96,5 +98,23 @@ class BudgetTest {
         assertTrue(Accounts.of(city).balance() > 0, Accounts.of(city).toString());
         City squeezed = new Simulation(PLAINS).advance(city.tax(Zone.Group.HOMES, 20), 6 * DAY);
         assertTrue(squeezed.population() < city.population() / 2);
+    }
+
+    /** En creativo no hay cuentas: todo abierto, la caja siempre llena y sin quiebra ni prestamos. */
+    @Test
+    void creativeCitiesNeverRunOut() {
+        City city = City.found(PLAINS, true);
+        assertEquals(Budget.ENDLESS, city.money());
+        assertTrue(Arrays.stream(Milestone.values()).allMatch(city.budget()::reached));
+        assertEquals(Milestone.HAMLET, city.budget().milestone());
+        City grown = city.with(city.step(), -5_000, 900, city.budget().turn(-5_000, 900));
+        assertEquals(Budget.ENDLESS, grown.money());
+        assertEquals(Milestone.CITY, grown.budget().milestone());
+        for (int i = 0; i < 50 * Calendar.TURNS_PER_DAY; i++) {
+            grown = grown.with(grown.step(), -5_000, 900, grown.budget().turn(-5_000, 900));
+        }
+        assertFalse(grown.budget().broke() || grown.budget().isGrown());
+        assertSame(grown, grown.borrow(Loan.values()[0]));
+        assertTrue(new Simulation(PLAINS).advance(grown.with(grown.step(), 0, 900, grown.budget().tax(Zone.Group.HOMES, 3)), 200).budget().creative());
     }
 }

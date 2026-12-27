@@ -327,7 +327,7 @@ public final class ClientCity {
         }
         if (stepCity != city) {
             stepCity = city;
-            start = start == null && !city.budget().reached(Milestone.VILLAGE) ? City.found(terrain).roads() : start;
+            start = start == null && city.budget().milestone() == Milestone.HAMLET ? City.found(terrain).roads() : start;
             step = start == null ? null : FirstStep.of(city, landscape, start);
         }
         return step;

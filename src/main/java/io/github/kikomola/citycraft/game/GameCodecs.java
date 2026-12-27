@@ -60,7 +60,8 @@ public final class GameCodecs {
     public static final Codec<CitySetup> SETUP = RecordCodecBuilder.create(i -> i.group(
             NAME.fieldOf("name").forGetter(CitySetup::name),
             MAP.fieldOf("map").forGetter(CitySetup::map),
-            Codec.LONG.fieldOf("seed").forGetter(CitySetup::seed)
+            Codec.LONG.fieldOf("seed").forGetter(CitySetup::seed),
+            Codec.BOOL.optionalFieldOf("creative", false).forGetter(CitySetup::creative)
     ).apply(i, CitySetup::new));
 
     /** Cada tramo y cada altura van en un solo numero. */
@@ -185,9 +186,10 @@ public final class GameCodecs {
             Codec.INT.fieldOf("loan_days").forGetter(Budget::loanTurns),
             Codec.INT.fieldOf("red_days").forGetter(Budget::redTurns),
             Codec.INT.fieldOf("peak").forGetter(Budget::peak),
-            Codec.BOOL.fieldOf("broke").forGetter(Budget::broke)
-    ).apply(i, (homes, shops, industry, offices, loan, loanTurns, redTurns, peak, broke) ->
-            new Budget(homes, shops, industry, offices, loan.orElse(null), loanTurns, redTurns, peak, broke)));
+            Codec.BOOL.fieldOf("broke").forGetter(Budget::broke),
+            Codec.BOOL.optionalFieldOf("creative", false).forGetter(Budget::creative)
+    ).apply(i, (homes, shops, industry, offices, loan, loanTurns, redTurns, peak, broke, creative) ->
+            new Budget(homes, shops, industry, offices, loan.orElse(null), loanTurns, redTurns, peak, broke, creative)));
 
     /** Cada estacion de tranvia en un numero: su celda y si es un final. */
     public static final Codec<Map<Integer, Boolean>> STATIONS = NUMBERS.xmap(

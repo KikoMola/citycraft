@@ -1064,7 +1064,7 @@ public class CityScreen extends Screen {
         eye.setSelected(city.view() != null);
         sun.setSelected(city.showSun());
         closeGuide.visible = city.firstStep() != null && city.view() == null && !city.showsDeposits() && !city.showHelp() && !city.utilityTool().isPlanning();
-        openGuide.visible = city.showHelp() && !SunOptions.GUIDE.get() && !city.city().budget().reached(Milestone.VILLAGE);
+        openGuide.visible = city.showHelp() && !SunOptions.GUIDE.get() && city.city().budget().milestone() == Milestone.HAMLET;
         sound.setSelected(city.showSound());
         volume.visible = city.showSound();
         sunMenu.forEach(widget -> widget.visible = city.showSun());
@@ -1096,7 +1096,7 @@ public class CityScreen extends Screen {
         boolean owes = city.city().budget().loan() != null;
         taxes.forEach(button -> button.visible = city.showBudget());
         loans.forEach((loan, button) -> {
-            button.visible = city.showBudget() && !owes;
+            button.visible = city.showBudget() && !owes && !city.city().budget().creative();
             button.active = city.city().budget().reached(loan.from);
         });
         repay.visible = city.showBudget() && owes;
@@ -1877,6 +1877,10 @@ public class CityScreen extends Screen {
         g.fill(x + 8, row + 1, right, row + 2, Ui.LINE);
         g.drawString(font, Component.translatable("citycraft.budget.total"), x + 8, row + 6, Ui.TEXT, false);
         amount(g, accounts.balance(), right, row + 6);
+        if (now.creative()) {
+            Ui.paragraph(g, Component.translatable("citycraft.budget.creative"), x + 8, BUDGET_Y + 156, BUDGET_WIDTH - 16, Ui.MUTED);
+            return;
+        }
         g.drawString(font, now.loan() == null ? Component.translatable("citycraft.budget.borrow")
                 : Component.translatable("citycraft.budget.days", Math.ceilDiv(now.loanTurns(), Calendar.TURNS_PER_DAY)), x + 8, BUDGET_Y + 156, Ui.MUTED, false);
     }
@@ -2431,7 +2435,11 @@ public class CityScreen extends Screen {
     }
 
     /** Los objetivos, y lo que trae el siguiente. */
-    private static int goalsHeight(Milestone now) {
+    private static int goalsHeight(Budget budget) {
+        Milestone now = budget.milestone();
+        if (budget.creative()) {
+            return 26 + Milestone.values().length * GOAL + 19; // sin premios
+        }
         return GOALS_HEIGHT + (now.next() == null ? 0 : moreGifts(now.next()));
     }
 
@@ -2440,7 +2448,7 @@ public class CityScreen extends Screen {
         int right = x + GOALS_WIDTH - 8;
         int y = BUDGET_Y + 7;
         Milestone now = city.city().budget().milestone();
-        Ui.panel(g, x, BUDGET_Y, GOALS_WIDTH, goalsHeight(now));
+        Ui.panel(g, x, BUDGET_Y, GOALS_WIDTH, goalsHeight(city.city().budget()));
         Ui.heading(g, Component.translatable("citycraft.milestones"), x + 8, y);
         y += 14;
         for (Milestone milestone : Milestone.values()) {
@@ -2464,6 +2472,9 @@ public class CityScreen extends Screen {
         g.fill(x + 8, y, right, y + 3, Ui.DARK);
         g.fill(x + 8, y, x + 8 + (right - x - 8) * Math.min(people, next.population) / next.population, y + 3, Ui.ACCENT);
         g.drawString(font, Component.translatable("citycraft.milestones.progress", Ui.number(people), Ui.number(next.population)), x + 8, y + 7, Ui.MUTED, false);
+        if (city.city().budget().creative()) {
+            return;
+        }
         y += 19;
         Ui.heading(g, Component.translatable("citycraft.milestones.next", name(next)), x + 8, y);
         prize(g, next, right, y);
@@ -2483,16 +2494,22 @@ public class CityScreen extends Screen {
         Ui.scaled(g, title, x + (PARTY_WIDTH - font.width(title) * 1.5F) / 2, PARTY_Y + 9, 1.5F, Ui.TEXT);
         Component name = Component.literal(city.setup().name());
         g.drawString(font, Ui.fit(name, PARTY_WIDTH / 2 - 12), x + 10, PARTY_Y + 28, Ui.MUTED, false);
-        prize(g, reached, x + PARTY_WIDTH - 10, PARTY_Y + 28);
-        if (!reached.buildings().isEmpty()) {
+        if (!creative()) {
+            prize(g, reached, x + PARTY_WIDTH - 10, PARTY_Y + 28);
+        }
+        if (!creative() && !reached.buildings().isEmpty()) {
             Ui.heading(g, Component.translatable("citycraft.milestones.opens"), x + 10, PARTY_Y + 42);
             gifts(g, reached, x + 10, PARTY_Y + 53);
         }
         g.pose().popPose();
     }
 
+    private static boolean creative() {
+        return ClientCity.current().city().budget().creative();
+    }
+
     private static int partyHeight(Milestone reached) {
-        return reached.buildings().isEmpty() ? 44 : 80 + moreGifts(reached);
+        return creative() || reached.buildings().isEmpty() ? 44 : 80 + moreGifts(reached);
     }
 
     private void prize(GuiGraphics g, Milestone milestone, int right, int y) {
@@ -2582,7 +2599,7 @@ public class CityScreen extends Screen {
         g.fill(x, top + 17, x + DATE_WIDTH, top + 18, Ui.RAISED);
         g.fill(x, top + 17, x + progress, top + 18, Ui.ACCENT);
 
-        String money = Ui.number(city.city().money());
+        String money = city.city().budget().creative() ? "\u221e" : Ui.number(city.city().money());
         int right = width - 8 - font.width(money);
         g.drawString(font, money, right, top + 8, city.city().money() < 0 ? Ui.BAD : Ui.MONEY, false);
         right -= 14;
@@ -2834,7 +2851,7 @@ public class CityScreen extends Screen {
             bottom = BUDGET_Y + BUDGET_HEIGHT;
         } else if (city.showGoals()) {
             left = width - 4 - GOALS_WIDTH;
-            bottom = BUDGET_Y + goalsHeight(city.city().budget().milestone());
+            bottom = BUDGET_Y + goalsHeight(city.city().budget());
         } else if (city.showSun()) {
             left = width - 4 - SUN_WIDTH;
             bottom = BUDGET_Y + SUN_HEIGHT;
@@ -2864,7 +2881,7 @@ public class CityScreen extends Screen {
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
         overPanel |= closeGuide != null && closeGuide.visible && mouseX >= 4 && mouseX < 4 + GUIDE_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + GUIDE_HEIGHT;
         overPanel |= city != null && city.showSound() && mouseX >= width - 4 - SOUND_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SOUND_HEIGHT;
-        overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + goalsHeight(city.city().budget().milestone());
+        overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + goalsHeight(city.city().budget());
         return mouseY >= height - BAR || overPanel || overParty(mouseX, mouseY) || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }
 

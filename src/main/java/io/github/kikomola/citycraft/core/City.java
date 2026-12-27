@@ -39,9 +39,18 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
     public static final int EDUCATED = 1_000;
     public static final long STARTING_MONEY = 70_000;
 
+    public City {
+        money = budget.creative() ? Budget.ENDLESS : money;
+    }
+
     /** Una ciudad recien fundada, solo con la autopista que la une con el resto del mundo. */
     public static City found(Terrain terrain) {
-        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), Budget.START, 0, List.of(), Map.of(), 0, Map.of(), Map.of(), Districts.EMPTY, Industry.NONE, Transit.START);
+        return found(terrain, false);
+    }
+
+    /** @param creative si se juega sin cuentas */
+    public static City found(Terrain terrain, boolean creative) {
+        return new City(0, STARTING_MONEY, 0, Highway.lay(terrain), Utilities.EMPTY, Zones.EMPTY, Map.of(), creative ? Budget.CREATIVE : Budget.START, 0, List.of(), Map.of(), 0, Map.of(), Map.of(), Districts.EMPTY, Industry.NONE, Transit.START);
     }
 
     public Calendar date() {
@@ -459,7 +468,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Pide un prestamo. Devuelve la misma ciudad si no se lo dan: solo hay uno a la vez. */
     public City borrow(Loan loan) {
-        return budget.loan() != null || !budget.reached(loan.from) ? this : with(step, money + loan.amount, population, budget.borrow(loan));
+        return budget.creative() || budget.loan() != null || !budget.reached(loan.from) ? this : with(step, money + loan.amount, population, budget.borrow(loan));
     }
 
     /** Acaba de pagar el prestamo. Devuelve la misma ciudad si no lo hay o no llega el dinero. */
