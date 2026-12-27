@@ -82,7 +82,10 @@ public final class Simulation {
     private City turn(City city) {
         look(city);
         City next = store(books(specialise(grade(grow(learn(collect(Fires.turn(live(city), coverage))))))));
-        return Calendar.turns(city.step()) % TRAFFIC_TURNS == 0 ? next.with(Traffic.of(next)) : next;
+        Traffic traffic = Calendar.turns(city.step()) % TRAFFIC_TURNS == 0 ? Traffic.of(next) : null;
+        next = traffic == null ? next : next.with(traffic);
+        Feats feats = Feats.turn(city, next, coverage, land(next), traffic, TRAFFIC_TURNS);
+        return feats == next.budget().feats() ? next : next.with(next.step(), next.money(), next.population(), next.budget().with(feats));
     }
 
     /** Mete y saca de los almacenes lo del turno. */

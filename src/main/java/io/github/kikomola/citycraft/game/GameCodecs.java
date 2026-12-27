@@ -29,6 +29,8 @@ import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Districts;
+import io.github.kikomola.citycraft.core.Feat;
+import io.github.kikomola.citycraft.core.Feats;
 import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Grade;
 import io.github.kikomola.citycraft.core.Industry;
@@ -179,6 +181,11 @@ public final class GameCodecs {
     private static final Codec<Integer> TAX = Codec.intRange(0, Budget.MAX_TAX);
     public static final Codec<Loan> LOAN = byId(Loan.values(), Loan::id);
     public static final Codec<Zone.Group> ZONE_GROUP = byId(Zone.Group.values(), group -> group.name().toLowerCase(Locale.ROOT));
+    private static final Codec<Feat> FEAT = byId(Feat.values(), Feat::id);
+    private static final Codec<Feats> FEATS = RecordCodecBuilder.create(i -> i.group(
+            Codec.unboundedMap(FEAT, Codec.INT).optionalFieldOf("progress", Map.of()).forGetter(Feats::progress),
+            FEAT.listOf().optionalFieldOf("done", List.of()).forGetter(feats -> feats.done().stream().sorted().toList())
+    ).apply(i, (progress, done) -> new Feats(progress, Set.copyOf(done))));
     public static final Codec<Budget> BUDGET = RecordCodecBuilder.create(i -> i.group(
             TAX.fieldOf("homes").forGetter(Budget::homes),
             TAX.fieldOf("shops").forGetter(Budget::shops),
@@ -189,9 +196,10 @@ public final class GameCodecs {
             Codec.INT.fieldOf("red_days").forGetter(Budget::redTurns),
             Codec.INT.fieldOf("peak").forGetter(Budget::peak),
             Codec.BOOL.fieldOf("broke").forGetter(Budget::broke),
-            Codec.BOOL.optionalFieldOf("creative", false).forGetter(Budget::creative)
-    ).apply(i, (homes, shops, industry, offices, loan, loanTurns, redTurns, peak, broke, creative) ->
-            new Budget(homes, shops, industry, offices, loan.orElse(null), loanTurns, redTurns, peak, broke, creative)));
+            Codec.BOOL.optionalFieldOf("creative", false).forGetter(Budget::creative),
+            FEATS.optionalFieldOf("feats", Feats.NONE).forGetter(Budget::feats)
+    ).apply(i, (homes, shops, industry, offices, loan, loanTurns, redTurns, peak, broke, creative, feats) ->
+            new Budget(homes, shops, industry, offices, loan.orElse(null), loanTurns, redTurns, peak, broke, creative, feats)));
 
     /** Cada estacion de tranvia en un numero: su celda y si es un final. */
     public static final Codec<Map<Integer, Boolean>> STATIONS = NUMBERS.xmap(

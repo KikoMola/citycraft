@@ -55,6 +55,8 @@ import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.Crossing;
 import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Districts;
+import io.github.kikomola.citycraft.core.Feat;
+import io.github.kikomola.citycraft.core.Feats;
 import io.github.kikomola.citycraft.core.FirstStep;
 import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Interchange;
@@ -137,8 +139,10 @@ public class CityScreen extends Screen {
     private static final int GOALS_WIDTH = 210;
     private static final int GOALS_HEIGHT = 161;
     private static final int GOAL = 10;
+    private static final int FEAT = 15;
     private static final int PARTY_WIDTH = 230;
     private static final int PARTY_Y = 30;
+    private static final int WON_HEIGHT = 61;
     private static final int PRIZE = 18;
     /** Los dibujos que caben en una fila. */
     private static final int GIFTS = 10;
@@ -215,6 +219,8 @@ public class CityScreen extends Screen {
     private final List<UiButton> taxes = new ArrayList<>();
     private UiButton repay;
     private UiButton budget;
+    /** Los hitos y los logros. */
+    private final List<UiButton> goalTabs = new ArrayList<>();
     private UiButton eye;
     private UiButton sun;
     /** Los que quitan y vuelven a poner los primeros pasos. */
@@ -326,6 +332,11 @@ public class CityScreen extends Screen {
         int right = width - 4 - TOP_BUTTON;
         addRenderableWidget(topButton(right, "citycraft.city.menu", UiButton.glyph(Ui.MENU), this::openMenu));
         help = addRenderableWidget(topButton(right - 21, "citycraft.city.help", UiButton.glyph(Ui.HELP), city::toggleHelp));
+        goalTabs.clear();
+        for (boolean feats : new boolean[] {false, true}) {
+            goalTabs.add(addRenderableWidget(new UiButton(width - 4 - GOALS_WIDTH + 8 + (feats ? (GOALS_WIDTH - 13) / 2 + 3 : 0), BUDGET_Y + 5, (GOALS_WIDTH - 19) / 2, 15,
+                    Component.translatable(feats ? "citycraft.feats" : "citycraft.milestones.tab"), false, () -> ClientCity.current().setShowFeats(feats))));
+        }
         budget = addRenderableWidget(topButton(right - 42, "citycraft.budget", (g, fx, fy, w, h, color) -> g.renderItem(EMERALD, fx + 1, fy + 1), city::toggleBudget));
         eye = addRenderableWidget(topButton(right - 63, "citycraft.views", UiButton.glyph(Ui.EYE), city::toggleViews));
         int column = 0;
@@ -1078,6 +1089,10 @@ public class CityScreen extends Screen {
         openGuide.visible = city.showHelp() && !SunOptions.GUIDE.get() && city.city().budget().milestone() == Milestone.HAMLET;
         sound.setSelected(city.showSound());
         volume.visible = city.showSound();
+        goalTabs.forEach(tab -> {
+            tab.visible = city.showGoals();
+            tab.setSelected(city.showFeats() == (goalTabs.indexOf(tab) == 1));
+        });
         sunMenu.forEach(widget -> widget.visible = city.showSun());
         sunSliders.forEach(slider -> slider.active = !SunOptions.MOVES.get());
         sunStill.setSelected(!SunOptions.MOVES.get());
@@ -1369,6 +1384,8 @@ public class CityScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         if (city.reached() != null) {
             party(g, city, city.reached());
+        } else if (city.won() != null) {
+            won(g, city.won());
         }
         List<Component> hint = utility.isPlanning() ? industry.hint(city, mouseX, mouseY) : List.of();
         if (!hint.isEmpty()) {
@@ -1376,6 +1393,13 @@ public class CityScreen extends Screen {
             g.pose().translate(0, 0, 400);
             card(g, hint, 0, mouseX, mouseY);
             g.pose().popPose();
+        } else if (overFeat(city, mouseX, mouseY) != null) {
+            Feat feat = overFeat(city, mouseX, mouseY);
+            List<Component> about = new ArrayList<>(List.of(Component.translatable("citycraft.feat." + feat.id()), Component.translatable("citycraft.feat." + feat.id() + ".goal", Ui.number(feat.goal))));
+            if (feat.isStreak() && city.city().population() < Feats.FROM) {
+                about.add(Component.translatable("citycraft.feats.from", Ui.number(Feats.FROM)));
+            }
+            card(g, about, 0, mouseX, mouseY);
         } else if (free && inspected != null) {
             inspection(g, city, mouseX, mouseY);
         } else if (free && city.zoneTool().hoverReason() != null) {
@@ -2458,12 +2482,16 @@ public class CityScreen extends Screen {
     }
 
     /** Los objetivos, y lo que trae el siguiente. */
-    private static int goalsHeight(Budget budget) {
+    private static int goalsHeight(ClientCity city) {
+        Budget budget = city.city().budget();
+        if (city.showFeats()) {
+            return 28 + Feat.values().length * FEAT;
+        }
         Milestone now = budget.milestone();
         if (budget.creative()) {
-            return 26 + Milestone.values().length * GOAL + 19; // sin premios
+            return 32 + Milestone.values().length * GOAL + 19; // sin premios
         }
-        return GOALS_HEIGHT + (now.next() == null ? 0 : moreGifts(now.next()));
+        return GOALS_HEIGHT + 6 + (now.next() == null ? 0 : moreGifts(now.next()));
     }
 
     private void goalsPanel(GuiGraphics g, ClientCity city) {
@@ -2471,9 +2499,12 @@ public class CityScreen extends Screen {
         int right = x + GOALS_WIDTH - 8;
         int y = BUDGET_Y + 7;
         Milestone now = city.city().budget().milestone();
-        Ui.panel(g, x, BUDGET_Y, GOALS_WIDTH, goalsHeight(city.city().budget()));
-        Ui.heading(g, Component.translatable("citycraft.milestones"), x + 8, y);
-        y += 14;
+        Ui.panel(g, x, BUDGET_Y, GOALS_WIDTH, goalsHeight(city));
+        y += 20;
+        if (city.showFeats()) {
+            feats(g, city, x, right, y);
+            return;
+        }
         for (Milestone milestone : Milestone.values()) {
             boolean done = milestone.compareTo(now) <= 0;
             if (milestone == now) {
@@ -2505,6 +2536,44 @@ public class CityScreen extends Screen {
         if (next.population == Budget.GROWN) {
             g.drawString(font, Component.translatable("citycraft.milestones.risk"), x + 8, y + 33 + moreGifts(next), Ui.BAD, false);
         }
+    }
+
+    /** Los logros, cada uno con lo que lleva. */
+    private void feats(GuiGraphics g, ClientCity city, int x, int right, int y) {
+        Feats feats = city.city().budget().feats();
+        for (Feat feat : Feat.values()) {
+            boolean done = feats.has(feat);
+            g.fill(x + 9, y + 1, x + 14, y + 6, done ? Ui.MONEY : Ui.LINE);
+            String count = done ? "" : Component.translatable("citycraft.feats.count", Ui.number(feats.count(feat)), Ui.number(feat.goal)).getString();
+            g.drawString(font, Ui.fit(Component.translatable("citycraft.feat." + feat.id()), right - x - 26 - font.width(count)), x + 20, y, done ? Ui.TEXT : Ui.MUTED, false);
+            g.drawString(font, count, right - font.width(count), y, Ui.MUTED, false);
+            if (!done) {
+                g.fill(x + 20, y + 10, right, y + 11, Ui.DARK);
+                g.fill(x + 20, y + 10, x + 20 + (int) ((right - x - 20) * feats.part(feat)), y + 11, Ui.ACCENT);
+            }
+            y += FEAT;
+        }
+    }
+
+    /** El logro que hay bajo el raton, o {@code null}. */
+    @Nullable
+    private Feat overFeat(ClientCity city, int mouseX, int mouseY) {
+        int row = Math.floorDiv(mouseY - BUDGET_Y - 25, FEAT);
+        return !city.showGoals() || !city.showFeats() || mouseX < width - 4 - GOALS_WIDTH || mouseX >= width - 4 || row < 0 || row >= Feat.values().length ? null : Feat.values()[row];
+    }
+
+    /** El logro que se acaba de conseguir. */
+    private void won(GuiGraphics g, Feat feat) {
+        int x = (width - PARTY_WIDTH) / 2;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        Ui.box(g, x, PARTY_Y, PARTY_WIDTH, WON_HEIGHT, Ui.PANEL, Ui.ACCENT);
+        Component name = Component.translatable("citycraft.feat." + feat.id());
+        Component goal = Component.translatable("citycraft.feat." + feat.id() + ".goal", Ui.number(feat.goal));
+        g.drawString(font, Component.translatable("citycraft.feats.won"), x + 10, PARTY_Y + 8, Ui.ACCENT, false);
+        Ui.scaled(g, name, x + 10, PARTY_Y + 20, 1.5F, Ui.TEXT);
+        Ui.paragraph(g, goal, x + 10, PARTY_Y + 37, PARTY_WIDTH - 20, Ui.MUTED);
+        g.pose().popPose();
     }
 
     /** Lo que se acaba de conseguir, unos segundos o hasta que se pulse. */
@@ -2606,7 +2675,8 @@ public class CityScreen extends Screen {
 
     private boolean overParty(double mouseX, double mouseY) {
         Milestone reached = ClientCity.current() == null ? null : ClientCity.current().reached();
-        return reached != null && Math.abs(mouseX - width / 2.0) < PARTY_WIDTH / 2.0 && mouseY >= PARTY_Y && mouseY < PARTY_Y + partyHeight(reached);
+        int tall = reached != null ? partyHeight(reached) : ClientCity.current() != null && ClientCity.current().won() != null ? WON_HEIGHT : 0;
+        return Math.abs(mouseX - width / 2.0) < PARTY_WIDTH / 2.0 && mouseY >= PARTY_Y && mouseY < PARTY_Y + tall;
     }
 
     private void bar(GuiGraphics g, ClientCity city) {
@@ -2920,7 +2990,7 @@ public class CityScreen extends Screen {
             bottom = BUDGET_Y + BUDGET_HEIGHT;
         } else if (city.showGoals()) {
             left = width - 4 - GOALS_WIDTH;
-            bottom = BUDGET_Y + goalsHeight(city.city().budget());
+            bottom = BUDGET_Y + goalsHeight(city);
         } else if (city.showSun()) {
             left = width - 4 - SUN_WIDTH;
             bottom = BUDGET_Y + SUN_HEIGHT;
@@ -2950,7 +3020,7 @@ public class CityScreen extends Screen {
         overPanel |= city != null && city.showBudget() && mouseX >= budgetX() && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + BUDGET_HEIGHT;
         overPanel |= closeGuide != null && closeGuide.visible && mouseX >= 4 && mouseX < 4 + GUIDE_WIDTH && mouseY >= VIEWS_Y && mouseY < VIEWS_Y + GUIDE_HEIGHT;
         overPanel |= city != null && city.showSound() && mouseX >= width - 4 - SOUND_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + SOUND_HEIGHT;
-        overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + goalsHeight(city.city().budget());
+        overPanel |= city != null && city.showGoals() && mouseX >= width - 4 - GOALS_WIDTH && mouseY >= BUDGET_Y && mouseY < BUDGET_Y + goalsHeight(city);
         return mouseY >= height - BAR || overPanel || overParty(mouseX, mouseY) || overAlerts(mouseX, mouseY) || getChildAt(mouseX, mouseY).filter(child -> child.isMouseOver(mouseX, mouseY)).isPresent();
     }
 

@@ -15,8 +15,13 @@ import javax.annotation.Nullable;
  * @param peak     los vecinos que ha llegado a tener la ciudad
  * @param broke    si ha quebrado: la partida se ha perdido
  * @param creative si se juega sin cuentas: el dinero no se acaba, no se quiebra y todo esta abierto
+ * @param feats    lo que lleva hecho de cada logro
  */
-public record Budget(int homes, int shops, int industry, int offices, @Nullable Loan loan, int loanTurns, int redTurns, int peak, boolean broke, boolean creative) {
+public record Budget(int homes, int shops, int industry, int offices, @Nullable Loan loan, int loanTurns, int redTurns, int peak, boolean broke, boolean creative, Feats feats) {
+    public Budget(int homes, int shops, int industry, int offices, @Nullable Loan loan, int loanTurns, int redTurns, int peak, boolean broke, boolean creative) {
+        this(homes, shops, industry, offices, loan, loanTurns, redTurns, peak, broke, creative, Feats.NONE);
+    }
+
     public static final int MAX_TAX = 20;
     /** El impuesto que ni atrae ni espanta. */
     public static final int FAIR_TAX = 9;
@@ -68,11 +73,15 @@ public record Budget(int homes, int shops, int industry, int offices, @Nullable 
 
     Budget tax(Zone.Group group, int percent) {
         return new Budget(group == Zone.Group.HOMES ? percent : homes, group == Zone.Group.SHOPS ? percent : shops,
-                group == Zone.Group.INDUSTRY ? percent : industry, group == Zone.Group.OFFICES ? percent : offices, loan, loanTurns, redTurns, peak, broke, creative);
+                group == Zone.Group.INDUSTRY ? percent : industry, group == Zone.Group.OFFICES ? percent : offices, loan, loanTurns, redTurns, peak, broke, creative, feats);
     }
 
     Budget borrow(@Nullable Loan taken) {
-        return new Budget(homes, shops, industry, offices, taken, taken == null ? 0 : taken.days * Calendar.TURNS_PER_DAY, redTurns, peak, broke, creative);
+        return new Budget(homes, shops, industry, offices, taken, taken == null ? 0 : taken.days * Calendar.TURNS_PER_DAY, redTurns, peak, broke, creative, feats);
+    }
+
+    Budget with(Feats now) {
+        return now == feats ? this : new Budget(homes, shops, industry, offices, loan, loanTurns, redTurns, peak, broke, creative, now);
     }
 
     /** Pasa un turno. @param money lo que queda en caja al acabarlo */
@@ -80,6 +89,6 @@ public record Budget(int homes, int shops, int industry, int offices, @Nullable 
         int left = Math.max(0, loanTurns - 1);
         int red = money < 0 ? redTurns + 1 : 0;
         int most = Math.max(peak, population);
-        return new Budget(homes, shops, industry, offices, left == 0 ? null : loan, left, red, most, broke || !creative && most >= GROWN && red >= RED_DAYS * Calendar.TURNS_PER_DAY, creative);
+        return new Budget(homes, shops, industry, offices, left == 0 ? null : loan, left, red, most, broke || !creative && most >= GROWN && red >= RED_DAYS * Calendar.TURNS_PER_DAY, creative, feats);
     }
 }

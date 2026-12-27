@@ -55,6 +55,9 @@ class TextsTest {
         for (MapKind kind : MapKind.values()) {
             keys.addAll(List.of("map." + kind.id(), "map." + kind.id() + ".desc"));
         }
+        for (Feat feat : Feat.values()) {
+            keys.addAll(List.of("feat." + feat.id(), "feat." + feat.id() + ".goal"));
+        }
         for (Speed speed : Speed.values()) {
             keys.add("speed." + speed.id());
         }

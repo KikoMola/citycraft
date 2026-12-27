@@ -12,6 +12,10 @@
 - Al abrir esa herramienta se ve el mapa entero desde arriba, con sus precios y lo que hay en cada casilla. Se dibuja con
   poco detalle para que no pese; al volver, la ciudad se ve como siempre.
 - Las vías que salían por una casilla pasan a ser tuyas al comprarla, y siguen saliendo del mapa.
+- Logros, en la segunda pestaña de los objetivos (O). Son diez, y se ve por dónde va cada uno: enterrar a 2.000 vecinos,
+  tener 12 sitios de deporte con el estadio, que 3.000 vecinos acaben los estudios, apagar 15 incendios, 60 días seguidos
+  con policía o sin centrales de carbón, 50.000 viajeros, 20.000 mercancías exportadas, 30 parques con el aire limpio y
+  50.000 visitantes. Una vez conseguidos, no se pierden.
 
 ## 0.5.0
 
