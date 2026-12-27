@@ -796,9 +796,8 @@
   "citycraft.transit.income": "A day",
   "citycraft.transit.cheaper": "Cheaper fare: more people ride",
   "citycraft.transit.dearer": "Dearer fare: fewer people ride",
-  "citycraft.transit.free": "Free",
   "citycraft.transit.none": "No lines yet",
-  "citycraft.transit.changes": "Changes a day: %s",
+  "citycraft.transit.changes": "Transfers: %s",
   "citycraft.transit.net": "Fares minus costs: %s",
   "citycraft.tram.line": "Tram %s",
   "citycraft.bus.rename": "Line name",
@@ -885,5 +884,9 @@
   "citycraft.build.airfield": "Airfield",
   "citycraft.build.airfield.desc": "A short runway for propeller planes",
   "citycraft.build.airport": "Airport",
-  "citycraft.build.airport.desc": "Jets land here"
+  "citycraft.build.airport.desc": "Jets land here",
+  "citycraft.budget.visitors": "Visitors",
+  "citycraft.building.visitors": "Visitors a day: %s",
+  "citycraft.transit.visitors": "Visitors: %s",
+  "citycraft.boat.regional": "Ferry from outside"
 }

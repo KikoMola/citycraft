@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  * por el camino mas corto. No se guarda: sale de lo construido y de los vecinos.
  */
 public final class Traffic {
-    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), List.of(), List.of(), List.of(), Map.of(), Map.of(), 0, 0, RoadNetwork.EMPTY);
+    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), List.of(), List.of(), List.of(), Map.of(), Map.of(), 0, 0, 0, RoadNetwork.EMPTY);
     /** Viajes al dia, de ida, por cada cien vecinos. */
     private static final int TRIPS = 60;
     /** De ellos, los que van fuera de la ciudad. */
@@ -54,6 +54,7 @@ public final class Traffic {
     private final List<Integer> ferryRiders;
     private final Map<Integer, Integer> cargo;
     private final Map<Integer, Integer> flyers;
+    private final int visitors;
     private final int income;
     private final int changes;
     private final RoadNetwork network;
@@ -88,7 +89,7 @@ public final class Traffic {
     public record Line(@Nullable Route route, int riders) {
     }
 
-    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, List<Integer> metroRiders, List<Integer> trainRiders, List<Integer> ferryRiders, Map<Integer, Integer> cargo, Map<Integer, Integer> flyers, int income, int changes, RoadNetwork network) {
+    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, List<Integer> metroRiders, List<Integer> trainRiders, List<Integer> ferryRiders, Map<Integer, Integer> cargo, Map<Integer, Integer> flyers, int visitors, int income, int changes, RoadNetwork network) {
         this.loads = loads;
         this.turning = turning;
         this.queues = queues;
@@ -103,6 +104,7 @@ public final class Traffic {
         this.ferryRiders = ferryRiders;
         this.cargo = cargo;
         this.flyers = flyers;
+        this.visitors = visitors;
         this.income = income;
         this.changes = changes;
         this.network = network;
@@ -132,9 +134,14 @@ public final class Traffic {
         return trainRiders;
     }
 
-    /** Viajeros al dia de cada linea de ferry. */
+    /** Viajeros al dia de cada linea de ferry, y detras, de los que vienen de fuera a cada muelle. */
     public List<Integer> ferryRiders() {
         return ferryRiders;
+    }
+
+    /** Los que vienen de fuera a pasar el dia. */
+    public int visitors() {
+        return visitors;
     }
 
     /** Los viajeros al dia que coge un avion en cada aeropuerto abierto, por su edificio. */
@@ -284,6 +291,32 @@ public final class Traffic {
         }
     }
 
+    /**
+     * Reparte a unos visitantes entre lo que hay que ver.
+     *
+     * @param from por donde llegan, o {@code null} si vienen en coche; si no, solo cogen uno los que no van en transporte publico
+     * @return los que acaban en la calle con un coche
+     */
+    private static long roam(Graph graph, Passengers passengers, List<Building> sights, List<Tree> trees, List<Passengers.Way> ways, @Nullable Building from, @Nullable Road door, long people, long[] load) {
+        long all = sights.stream().mapToLong(Tourism::appeal).sum();
+        long total = 0;
+        for (int i = 0; i < sights.size() && door != null; i++) {
+            Tree tree = trees.get(i);
+            Building sight = sights.get(i);
+            long going = people * Tourism.appeal(sight) / all;
+            if (tree == null || from != null && Math.hypot(from.centerX() - sight.centerX(), from.centerZ() - sight.centerZ()) < STROLL * Grid.CELL) {
+                continue; // hasta ahi se va andando
+            }
+            total += graph.travel(tree, door, from == null ? going : going - passengers.board(from, sight, ways.get(i), graph.driving(tree, door), going), load);
+        }
+        return total;
+    }
+
+    /** Lo lejos que puede quedar la calle de una estacion, en celdas. */
+    private static final int OUT_OF_THE_WAY = 6;
+    /** Las celdas que un visitante anda sin pensarselo. */
+    private static final int STROLL = 12;
+
     /** Lleva unos camiones a la terminal mas cercana en la que quepan, y los demas, por la autopista. @return los que han podido ir */
     private static long haul(Graph graph, List<Dock> docks, Tree outside, Road door, long trucks, long[] load) {
         docks.sort(Comparator.comparingInt((Dock dock) -> graph.driving(dock.tree, door)).thenComparingInt(dock -> dock.key));
@@ -395,6 +428,43 @@ public final class Traffic {
             Road door = graph.access(shop);
             total += door == null ? 0 : haul(graph, docks, outside, door, trade.delivered(shop) * 100 / Freight.LOAD, load);
         }
+        // Los visitantes: cada uno llega por donde puede y de ahi va a lo que haya que ver.
+        List<Rail.Regional> regionals = city.rail().regionals(city.roads());
+        List<Integer> calls = city.boats().calls(city.utilities());
+        int calling = passengers.riders.length - calls.size();
+        List<Building> sights = Tourism.sights(city);
+        List<Tree> toSights = sights.stream().map(sight -> graph.access(sight) == null ? null : graph.tree(graph.access(sight))).toList();
+        List<Passengers.Way> onFoot = sights.stream().map(passengers::way).toList();
+        long wanting = 100L * Tourism.appeal(city);
+        long visitors = 0;
+        if (wanting > 0) {
+            if (outside != null) {
+                long driving = wanting * Tourism.BY_ROAD / 100;
+                visitors += driving;
+                total += roam(graph, passengers, sights, toSights, onFoot, null, border, driving, load);
+            }
+            for (int i = 0; i < regionals.size(); i++) {
+                Building station = city.rail().buildingOf(city, regionals.get(i).station());
+                Road gate = station == null ? null : graph.near(station);
+                long riding = gate == null ? 0 : passengers.arrive(calling - regionals.size() + i, wanting * Tourism.BY_TRAIN / 100 / regionals.size());
+                visitors += riding;
+                total += roam(graph, passengers, sights, toSights, onFoot, station, gate, riding, load);
+            }
+            for (int i = 0; i < calls.size(); i++) {
+                Building pier = city.utilities().building(calls.get(i));
+                Road gate = graph.near(pier);
+                long sailing = gate == null ? 0 : passengers.arrive(calling + i, wanting * Tourism.BY_BOAT / 100 / calls.size());
+                visitors += sailing;
+                total += roam(graph, passengers, sights, toSights, onFoot, pier, gate, sailing, load);
+            }
+            for (Field field : airports) {
+                Building airport = city.utilities().building(field.key);
+                long flying = Math.min(field.left, wanting * (airport.kind() == BuildingKind.AIRPORT ? Tourism.BY_JET : Tourism.BY_PROPELLER) / 100 / airports.size());
+                field.left -= flying;
+                visitors += flying;
+                total += roam(graph, passengers, sights, toSights, onFoot, Airport.entrance(airport), graph.access(airport), flying, load);
+            }
+        }
         Map<Integer, Integer> flyers = new HashMap<>();
         airports.forEach(field -> flyers.put(field.key, (int) ((field.room - field.left) / 100)));
         int fees = flyers.values().stream().mapToInt(Integer::intValue).sum() * 2 * Airport.FEE / 100;
@@ -416,8 +486,9 @@ public final class Traffic {
         List<Integer> ferries = new ArrayList<>();
         int metro = routes.size() + trams.lines().size();
         int afloat = metro + city.metro().lines().size();
+        int ashore = afloat + city.boats().lines().size();
         for (int i = routes.size(); i < passengers.riders.length; i++) {
-            (i < metro ? aboard : i < afloat ? under : i < afloat + city.boats().lines().size() ? ferries : trains).add((int) (passengers.riders[i] / 100));
+            (i < metro ? aboard : i < afloat ? under : i < ashore || i >= calling ? ferries : trains).add((int) (passengers.riders[i] / 100));
         }
         Map<Integer, Integer> turning = new HashMap<>();
         for (int move = 0; move < graph.moves.length; move++) {
@@ -426,8 +497,8 @@ public final class Traffic {
             }
         }
         Map<Integer, Double> queues = graph.queues(loads, turning);
-        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, under, trains, ferries, cargo, flyers, passengers.income() + fees, (int) (passengers.changed / 100), city.roads());
-        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, under, trains, ferries, cargo, flyers, traffic.income, traffic.changes, city.roads());
+        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, under, trains, ferries, cargo, flyers, (int) (visitors / 100), passengers.income() + fees, (int) (passengers.changed / 100), city.roads());
+        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, under, trains, ferries, cargo, flyers, traffic.visitors, traffic.income, traffic.changes, city.roads());
     }
 
     /** De cada cien, los que suma al autobus que vaya siempre por su carril. */
@@ -496,6 +567,11 @@ public final class Traffic {
         }
         for (Rail.Regional regional : city.rail().regionals(city.roads())) {
             rides.add(new Passengers.Ride(Transit.Mode.TRAIN, List.of(regional.exit(), regional.station()), legs(regional.route(), Rail.SPEED), false, Transit.Mode.TRAIN.share, REGIONALS * Rail.ROOM, MOST_WAIT / 2, true));
+        }
+        for (int pier : city.boats().calls(city.utilities())) {
+            List<Integer> cells = city.boats().ports().get(pier).in();
+            int[] legs = legs(new Metro.Route(cells, List.of(0, cells.size() - 1)), Boats.SPEED);
+            rides.add(new Passengers.Ride(Transit.Mode.FERRY, List.of(cells.getFirst(), Boats.door(city.utilities().building(pier))), legs, false, Transit.Mode.FERRY.share, Boats.ROOM, MOST_WAIT / 2, true));
         }
         return rides;
     }
@@ -733,6 +809,25 @@ public final class Traffic {
                 for (int z = -2; z < building.depth() + 2; z++) {
                     for (Road road : network.at(Road.node(building.x() + x, building.z() + z))) {
                         if (road.type().street && !road.isOver() && !road.isUnder() && (best == null || road.key() < best.key()) && BuildingDraft.faces(building, road)) {
+                            best = road;
+                        }
+                    }
+                }
+            }
+            return best;
+        }
+
+        /** La calle a la que se sale andando desde una estacion o un muelle, que no hace falta que la toquen. */
+        @Nullable
+        Road near(Building building) {
+            Road best = access(building);
+            double least = best != null ? 0 : OUT_OF_THE_WAY * Grid.CELL;
+            for (int x = -OUT_OF_THE_WAY; least > 0 && x < building.width() + OUT_OF_THE_WAY; x++) {
+                for (int z = -OUT_OF_THE_WAY; z < building.depth() + OUT_OF_THE_WAY; z++) {
+                    for (Road road : network.at(Road.node(building.x() + x, building.z() + z))) {
+                        double away = building.distance(road.worldX(0.5), road.worldZ(0.5));
+                        if (road.type().street && !road.isOver() && !road.isUnder() && away > 0 && away < least) {
+                            least = away;
                             best = road;
                         }
                     }

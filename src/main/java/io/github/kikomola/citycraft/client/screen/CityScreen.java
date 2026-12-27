@@ -77,6 +77,7 @@ import io.github.kikomola.citycraft.core.Stall;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Sun;
 import io.github.kikomola.citycraft.core.Trade;
+import io.github.kikomola.citycraft.core.Tourism;
 import io.github.kikomola.citycraft.core.Traffic;
 import io.github.kikomola.citycraft.core.Trams;
 import io.github.kikomola.citycraft.core.WaterStatus;
@@ -1763,6 +1764,9 @@ public class CityScreen extends Screen {
                     problems++;
                 }
             }
+            if (Tourism.appeal(inspected) > 0 && city.traffic().visitors() > 0 && (kind.zone == null || kind.zone.group != Zone.Group.SHOPS)) {
+                lines.add(Component.translatable("citycraft.building.visitors", Ui.number(Tourism.visiting(city.city(), inspected, city.traffic().visitors()))));
+            }
             for (Good good : kind.sells) {
                 lines.add(Component.translatable("citycraft.building.sells", IndustryPanel.name(good), IndustryPanel.amount(city.trade().of(good).sold())));
             }
@@ -1859,12 +1863,16 @@ public class CityScreen extends Screen {
             amount(g, accounts.tax(group), right, row);
         }
         int row = BUDGET_Y + 75;
-        long[] costs = {accounts.power(), accounts.water(), accounts.services(), accounts.roads(), accounts.transport() - accounts.tickets(), accounts.loan() + accounts.interest(), -accounts.trade()};
-        String[] names = {"power", "water", "services", "roads", "transport", "debt", "trade"};
+        long[] costs = {accounts.power(), accounts.water(), accounts.services(), accounts.roads(), accounts.transport() - accounts.tickets(), accounts.loan() + accounts.interest(), -accounts.trade(), -accounts.visitors()};
+        String[] names = {"power", "water", "services", "roads", "transport", "debt", "trade", "visitors"};
+        // Lo del final solo sale si hay algo, y si sale todo, se aprieta.
+        int gap = Arrays.stream(costs).skip(5).allMatch(cost -> cost != 0) ? 8 : 9;
         for (int i = 0; i < costs.length; i++) {
-            g.drawString(font, Component.translatable("citycraft.budget." + names[i]), x + 8, row, Ui.MUTED, false);
-            amount(g, -costs[i], right, row);
-            row += 9;
+            if (i < 5 || costs[i] != 0) {
+                g.drawString(font, Component.translatable("citycraft.budget." + names[i]), x + 8, row, Ui.MUTED, false);
+                amount(g, -costs[i], right, row);
+                row += gap;
+            }
         }
         g.fill(x + 8, row + 1, right, row + 2, Ui.LINE);
         g.drawString(font, Component.translatable("citycraft.budget.total"), x + 8, row + 6, Ui.TEXT, false);

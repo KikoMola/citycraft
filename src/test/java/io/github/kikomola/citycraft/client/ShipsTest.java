@@ -60,7 +60,7 @@ class ShipsTest {
             city = city.addFerryLine(terrain, new Metro.Line(piers, "", -1, 3));
             city = place(terrain, city, BuildingKind.CARGO_PORT, 2, new ArrayList<>());
             assertEquals(1, city.boats().lines().size());
-            assertEquals(2, city.boats().ports().size());
+            assertEquals(5, city.boats().ports().size());
             Ships ships = new Ships();
             ships.deploy(city, terrain);
             int count = ships.places().size();

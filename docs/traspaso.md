@@ -211,6 +211,7 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
 3. **Barcos.** Ferry por líneas y barcazas bajas en los dos mapas; barcos grandes, solo en el mar. Hecho.
 4. **Aeropuerto**, de una pieza y en dos tamaños: aeródromo (20 × 8 celdas) y aeropuerto (32 × 12). Hecho.
 5. **Visitantes y equilibrio.** Llega gente de fuera en tren, barco y avión, gasta en la ciudad y va a los monumentos.
+   Hecho.
 
 - **No hay pasos a nivel**: el dueño los ve complejos. Una vía y una carretera solo se cruzan por puente o por túnel.
 - Las vías son siempre dobles y se trazan libres. Si llegan al borde del mapa, quedan unidas con el exterior.
@@ -466,6 +467,15 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
   por las que va son las que pinta `world/Runways`; si se cambia una, hay que cambiar la otra.
 - La cuesta con la que suben y bajan sale de lo que haya delante de la pista (`Silhouette.height`), y se vuela hacia el lado
   más despejado.
+
+## Decidido en los visitantes
+
+- **`core/Tourism`** dice cuántos querrían venir (`appeal`, por edificio) y qué parte lo hace de cada forma. `Traffic` los
+  sube a lo que tenga sitio, después de los vecinos, y los lleva a los seis sitios que más atraen.
+- Llegan por la autopista, en los trenes de fuera, en ferry (`Boats.calls`: a dos muelles con salida, como mucho) y en avión.
+- Cuántos vienen se guarda en `Transit.visitors`, igual que los ingresos, y `Accounts.visitors` es lo que gastan.
+- Cifras de referencia, con 3.500 vecinos y sin nada: 6.700 al día. Con cinco monumentos, tren de fuera, aeropuerto y
+  estadio, 11.300, después de gastar medio millón.
 
 ## Decidido en el valor del suelo
 

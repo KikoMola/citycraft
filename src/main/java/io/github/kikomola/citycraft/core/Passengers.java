@@ -253,6 +253,13 @@ final class Passengers {
         return aboard;
     }
 
+    /** Sube a los que vienen de fuera por una linea, hasta que se llena. @return cuantos, en centesimas */
+    long arrive(int ride, long wanted) {
+        long aboard = Math.clamp(rides.get(ride).room * 100L - riders[ride], 0, wanted);
+        riders[ride] += aboard;
+        return aboard;
+    }
+
     /** Lo que se saca al dia de los billetes, que se pagan a la ida y a la vuelta. */
     int income() {
         long sum = 0;

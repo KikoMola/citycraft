@@ -168,6 +168,7 @@ public final class GameCodecs {
     public static final Codec<Transit> TRANSIT = RecordCodecBuilder.create(i -> i.group(
             Codec.unboundedMap(RIDE, Codec.intRange(0, Transit.MOST_FARE)).optionalFieldOf("fares", Map.of()).forGetter(Transit::fares),
             Codec.INT.optionalFieldOf("income", 0).forGetter(Transit::income),
+            Codec.INT.optionalFieldOf("visitors", 0).forGetter(Transit::visitors),
             METRO.optionalFieldOf("metro", Metro.NONE).forGetter(Transit::metro),
             RAIL.optionalFieldOf("rail", Rail.NONE).forGetter(Transit::rail),
             BOATS.optionalFieldOf("boats", Boats.NONE).forGetter(Transit::boats)

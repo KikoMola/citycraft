@@ -104,6 +104,9 @@ final class TransitPanel {
             all.add(new Row(Transit.Mode.TRAIN, -1, Component.translatable("citycraft.rail.regional"), 0xC9CDD2, Traffic.REGIONALS, riders.get(i), true));
         }
         Boats boats = now.boats();
+        for (int i = boats.lines().size(); i < traffic.ferryRiders().size(); i++) {
+            all.add(new Row(Transit.Mode.FERRY, -1, Component.translatable("citycraft.boat.regional"), 0x8C949C, 1, traffic.ferryRiders().get(i), true));
+        }
         for (int i = 0; i < boats.lines().size(); i++) {
             Metro.Line line = boats.lines().get(i).plan();
             Component name = line.name().isEmpty() ? Component.translatable("citycraft.boat.name", i + 1) : Component.literal(line.name());
@@ -158,7 +161,11 @@ final class TransitPanel {
                         city.trainTool().choose(line.index);
                     }
                 }
-                case FERRY -> city.boatTool().choose(line.index);
+                case FERRY -> {
+                    if (line.index >= 0) {
+                        city.boatTool().choose(line.index);
+                    }
+                }
                 case TRAM -> {
                 }
             }
@@ -205,7 +212,7 @@ final class TransitPanel {
             int left = x + 8 + mode.ordinal() * FARE;
             Ui.icon(g, glyph(mode), left, y + 21, color(mode));
             int fare = city.city().transit().fare(mode);
-            Component price = fare == 0 ? Component.translatable("citycraft.transit.free") : Component.literal(Ui.decimal(fare / 100.0, 2));
+            String price = Ui.decimal(fare / 100.0, 2);
             g.drawString(Ui.font(), price, left + 38 - Ui.font().width(price) / 2, y + 22, fare == 0 ? Ui.MUTED : Ui.TEXT, false);
         }
         for (int i = 0; i < NAMES.length; i++) {
@@ -227,6 +234,8 @@ final class TransitPanel {
         Accounts accounts = city.accounts();
         Component changes = Component.translatable("citycraft.transit.changes", Ui.number(city.traffic().changes()));
         g.drawString(Ui.font(), changes, x + 8, y + HEIGHT - 13, Ui.MUTED, false);
+        Component visitors = Component.translatable("citycraft.transit.visitors", Ui.number(city.traffic().visitors()));
+        g.drawString(Ui.font(), visitors, x + 100, y + HEIGHT - 13, Ui.MUTED, false);
         long net = city.traffic().income() - accounts.transport();
         Component total = Component.translatable("citycraft.transit.net", (net > 0 ? "+" : "") + Ui.number(net));
         g.drawString(Ui.font(), total, x + w - 8 - Ui.font().width(total), y + HEIGHT - 13, net < 0 ? Ui.BAD : Ui.MONEY, false);

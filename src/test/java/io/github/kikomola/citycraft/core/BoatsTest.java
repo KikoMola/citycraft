@@ -98,7 +98,8 @@ class BoatsTest {
         assertEquals(2, Boats.route(two.utilities(), two.boats().lines().getFirst()).stops().size());
         City one = two.clear(piers.get(0).key());
         assertNull(Boats.route(one.utilities(), one.boats().lines().getFirst()));
-        assertEquals(List.of(0), Traffic.of(one).ferryRiders());
+        assertEquals(0, Traffic.of(one).ferryRiders().getFirst());
+        assertEquals(1, one.boats().calls(one.utilities()).size(), "y al que queda llega uno de fuera");
         assertEquals("Costa", lined.changeFerryLine(0, "Costa", 3, 4).boats().lines().getFirst().plan().name());
         assertTrue(lined.removeFerryLine(0).boats().lines().isEmpty());
         assertSame(city, city.addFerryLine(BAY, new Metro.Line(List.of(piers.get(0).key(), Road.node(2, 2)))));

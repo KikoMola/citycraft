@@ -43,6 +43,8 @@ final class Ships {
     private static final double ASTERN = 70;
     private static final double TURNING = 90;
 
+    /** El color de los ferris de fuera. */
+    private static final int VISITOR = 0x8C949C;
     /** Hasta cuantos bloques a cada lado se busca la orilla. */
     private static final int BANKS = 18;
 
@@ -412,9 +414,14 @@ final class Ships {
             Building port = city.utilities().building(entry.getKey());
             if (port != null && port.kind() == BuildingKind.CARGO_PORT) {
                 boolean big = boats.takesShips(city.roads(), entry.getKey());
-                now.add(known(List.of(docks, entry.getValue(), port.key(), big), () -> cargo(terrain, docks, port, entry.getValue(), big)));
+                now.add(known(List.of(docks, entry.getValue(), port.key(), big), () -> cargo(terrain, docks, port, entry.getValue(), big ? Kind.SHIP : Kind.BARGE)));
             }
         });
+        for (int key : boats.calls(city.utilities())) {
+            Building pier = city.utilities().building(key);
+            Boats.Passage passage = boats.ports().get(key);
+            now.add(known(List.of(docks, passage, key), () -> cargo(terrain, docks, pier, passage, Kind.FERRY)));
+        }
         gangways.clear();
         for (Building pier : city.utilities().buildings()) {
             int berth = pier.kind() == BuildingKind.FERRY_PIER ? Boats.berth(terrain, pier) : -1;
@@ -487,9 +494,8 @@ final class Ships {
         return dot < 0.7 * Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]);
     }
 
-    /** Desde fuera hasta el puerto, y otra vez fuera. */
-    private static Service cargo(Terrain terrain, List<Dock> docks, Building port, Boats.Passage passage, boolean big) {
-        Kind kind = big ? Kind.SHIP : Kind.BARGE;
+    /** Desde fuera hasta un puerto o un muelle, y otra vez fuera. */
+    private static Service cargo(Terrain terrain, List<Dock> docks, Building port, Boats.Passage passage, Kind kind) {
         Waterway water = terrain.waterway();
         List<double[]> in = new ArrayList<>(outside(water, passage.in().getFirst(), passage.big()).reversed());
         passage.in().forEach(cell -> in.add(center(cell)));
@@ -498,10 +504,10 @@ final class Ships {
         List<double[]> out = new ArrayList<>(passage.out().stream().map(Ships::center).toList());
         out.addAll(outside(water, passage.out().getLast(), passage.big()));
         if (!through) {
-            return new Service(port, kind, 1, port.key(), List.of(new Run(terrain, docks, in, List.of(arrived), kind, false), new Run(terrain, docks, out, List.of(Mooring.of(0, port)), kind, true)));
+            return new Service(port, kind, 1, kind == Kind.FERRY ? VISITOR : port.key(), List.of(new Run(terrain, docks, in, List.of(arrived), kind, false), new Run(terrain, docks, out, List.of(Mooring.of(0, port)), kind, true)));
         }
         in.addAll(out.subList(1, out.size()));
-        return new Service(port, kind, big ? 2 : 3, port.key(), List.of(new Run(terrain, docks, in, List.of(arrived), kind, false)));
+        return new Service(port, kind, kind == Kind.SHIP ? 2 : kind == Kind.BARGE ? 3 : 1, kind == Kind.FERRY ? VISITOR : port.key(), List.of(new Run(terrain, docks, in, List.of(arrived), kind, false)));
     }
 
     private static List<double[]> outside(Waterway water, int exit, boolean big) {
