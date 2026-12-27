@@ -4,12 +4,16 @@
 
 Mod para Minecraft 1.21.1 con NeoForge. Sin dependencias de otros mods. En español y en inglés.
 
-Un constructor de ciudades en tiempo real, visto desde arriba. En desarrollo: ya se puede fundar una ciudad en uno de
-sus dos mapas, unirla a la autopista, trazar sus calles, llevarles la luz y el agua, marcar zonas en las que crecen los
-edificios, darles servicios, de la basura a la universidad, cuadrar las cuentas, mover a la gente en autobús, tranvía,
-metro, tren y ferry, sacar lo que hay en el terreno, fabricar con ello y venderlo, unirla con el resto del mundo por vía,
-por agua y por aire, comprar el terreno de alrededor y hacerla
-crecer de aldea a metrópolis.
+Un constructor de ciudades en tiempo real, visto desde arriba. Se funda una ciudad en uno de sus dos mapas, con dinero
+contado o en modo creativo, y se la hace crecer de aldea a megalópolis:
+
+- Carreteras de todo tipo, con túneles, rotondas, enlaces y cruces por carriles, y zonas en las que crecen los edificios.
+- Luz, agua y servicios, de la basura a la universidad, y las cuentas para pagarlos.
+- Autobús, tranvía, metro, tren y ferry, con sus líneas y sus transbordos, y puertos y aviones hacia el resto del mundo.
+- Industria que saca lo que hay en el terreno, lo transforma y lo vende.
+- Terreno que se compra por casillas, y diez maravillas que se abren con diez logros.
+
+Las partidas de la 1.0.0 se podrán abrir en las versiones que vengan.
 
 ## Controles
 
@@ -31,7 +35,7 @@ crecer de aldea a metrópolis.
 | Especialidad de la industria | Z y la tercera pestaña; se pinta el barrio y se elige la rama |
 | Producción, almacenes y tiendas | I |
 | Presupuesto | M, o clic en el dinero |
-| Objetivos | O, o clic en los vecinos |
+| Hitos y logros | O, o clic en los vecinos |
 | Vistas: tráfico, valor del suelo, contaminación… | T |
 | Autobús, tranvía, metro, tren, barcos y aviones | U, y clic en cada parada, estación o muelle; las vías se trazan en Carreteras, y las líneas y los billetes, en la última pestaña |
 | Sol y sombras | L |

@@ -138,7 +138,7 @@ public class CityScreen extends Screen {
     private static final int TAX_ROW = 13;
     private static final int BUDGET_Y = 26;
     private static final int GOALS_WIDTH = 210;
-    private static final int GOALS_HEIGHT = 161;
+    private static final int GOALS_HEIGHT = 171;
     private static final int GOAL = 10;
     private static final int FEAT = 15;
     private static final int PARTY_WIDTH = 230;
@@ -1388,7 +1388,7 @@ public class CityScreen extends Screen {
         if (city.reached() != null) {
             party(g, city, city.reached());
         } else if (city.won() != null) {
-            won(g, city.won());
+            won(g, city, city.won());
         }
         List<Component> hint = utility.isPlanning() ? industry.hint(city, mouseX, mouseY) : List.of();
         if (!hint.isEmpty()) {
@@ -2515,9 +2515,9 @@ public class CityScreen extends Screen {
         }
         Milestone now = budget.milestone();
         if (budget.creative()) {
-            return 32 + Milestone.values().length * GOAL + 19; // sin premios
+            return 32 + Milestone.values().length * GOAL + (now.next() == null ? 29 : 19); // sin premios
         }
-        return GOALS_HEIGHT + 6 + (now.next() == null ? 0 : moreGifts(now.next()));
+        return GOALS_HEIGHT + 6 + (now.next() == null ? 0 : now.next().buildings().isEmpty() ? -PRIZE - 1 : moreGifts(now.next()));
     }
 
     private void goalsPanel(GuiGraphics g, ClientCity city) {
@@ -2589,7 +2589,7 @@ public class CityScreen extends Screen {
     }
 
     /** El logro que se acaba de conseguir. */
-    private void won(GuiGraphics g, Feat feat) {
+    private void won(GuiGraphics g, ClientCity city, Feat feat) {
         int x = (width - PARTY_WIDTH) / 2;
         g.pose().pushPose();
         g.pose().translate(0, 0, 300);
@@ -2599,7 +2599,9 @@ public class CityScreen extends Screen {
         g.drawString(font, Component.translatable("citycraft.feats.won"), x + 10, PARTY_Y + 8, Ui.ACCENT, false);
         Ui.scaled(g, name, x + 10, PARTY_Y + 20, 1.5F, Ui.TEXT);
         Ui.paragraph(g, goal, x + 10, PARTY_Y + 37, PARTY_WIDTH - 20, Ui.MUTED);
-        g.drawString(font, Ui.fit(Component.translatable("citycraft.feats.opens", Component.translatable("citycraft.build." + feat.wonder().id())), PARTY_WIDTH - 20), x + 10, PARTY_Y + 60, Ui.MONEY, false);
+        if (!city.city().budget().creative()) { // ahi ya estaba abierta
+            g.drawString(font, Ui.fit(Component.translatable("citycraft.feats.opens", Component.translatable("citycraft.build." + feat.wonder().id())), PARTY_WIDTH - 20), x + 10, PARTY_Y + 60, Ui.MONEY, false);
+        }
         g.pose().popPose();
     }
 

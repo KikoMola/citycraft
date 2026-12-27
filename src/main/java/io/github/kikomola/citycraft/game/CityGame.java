@@ -269,6 +269,7 @@ public final class CityGame extends SavedData {
         }
         City before = city;
         city = simulation.advance(city, speed.stepsPerTick);
+        simulation.prepare(city);
         setDirty();
         if (city.budget().broke()) {
             speed = Speed.PAUSED;

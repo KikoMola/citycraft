@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import javax.annotation.Nullable;
 
@@ -81,6 +82,10 @@ public final class ClientCity {
     private Trade trade;
     private List<Freight.Gate> gates = List.of();
     private Land land;
+    /** Lo que ha contado el servidor y aun no se ha atendido, y lo que se esta calculando para lo primero. */
+    private final Deque<CustomPacketPayload> inbox = new ArrayDeque<>();
+    @Nullable
+    private CompletableFuture<Outlook> outlook;
     private Speed speed;
     /** A que velocidad se vuelve al quitar la pausa. */
     private Speed pace = Speed.NORMAL;
@@ -127,7 +132,9 @@ public final class ClientCity {
         terrain = new Terrain(setup.map(), setup.seed());
         city = welcome.city();
         speed = welcome.speed();
-        landscape = new Landscape(terrain, city);
+        Outlook ready = Outlook.of(terrain, city);
+        landscape = ready.landscape;
+        land = ready.land;
         camera = new CityCamera(landscape);
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
@@ -154,7 +161,7 @@ public final class ClientCity {
         landTool = new LandTool(this);
         sun = new SunLight(this);
         sounds = new Soundscape(this);
-        count();
+        count(null);
     }
 
     @Nullable
@@ -166,73 +173,129 @@ public final class ClientCity {
         if (message instanceof Payloads.Welcome welcome) {
             clear();
             current = new ClientCity(welcome);
-        } else if (message instanceof Payloads.Pulse pulse && current != null) {
-            Milestone before = current.city.budget().milestone();
-            Set<Feat> feats = current.city.budget().feats().done();
-            current.city = current.city.with(pulse.step(), pulse.money(), pulse.population(), pulse.budget()).withJam(pulse.jam());
-            current.look();
-            current.speed = pulse.speed();
-            current.celebrate(before, pulse.budget().milestone());
+        } else if (current != null) {
+            current.inbox.add(message);
+            current.read();
+        }
+    }
+
+    /** Lo que mas tarda en salir de una ciudad: se calcula aparte, para que el juego no se pare cada vez que crece algo. */
+    private record Outlook(City city, Landscape landscape, Land land) {
+        static Outlook of(Terrain terrain, City city) {
+            Landscape landscape = new Landscape(terrain, city);
+            return new Outlook(city, landscape, Land.of(city, landscape.coverage()));
+        }
+    }
+
+    /**
+     * Atiende lo que ha contado el servidor, en su orden. Lo que cambia la ciudad de verdad espera a que este calculado como
+     * queda, y lo que venga detras, tambien. Se llama en cada fotograma.
+     */
+    void read() {
+        while (!inbox.isEmpty()) {
+            if (outlook == null) {
+                City then = after(inbox.peek());
+                if (then.roads() == city.roads() && then.utilities() == city.utilities() && landscape.fits(then) && land.fits(then, landscape.coverage())) {
+                    apply(inbox.poll(), then, null);
+                    continue;
+                }
+                outlook = CompletableFuture.supplyAsync(() -> Outlook.of(terrain, then));
+            }
+            if (!outlook.isDone()) {
+                return;
+            }
+            Outlook ready = outlook.join();
+            outlook = null;
+            apply(inbox.poll(), ready.city, ready);
+        }
+    }
+
+    /** Como queda la ciudad con lo que cuenta un mensaje. */
+    private City after(CustomPacketPayload message) {
+        return switch (message) {
+            case Payloads.Pulse pulse -> city.with(pulse.step(), pulse.money(), pulse.population(), pulse.budget()).withJam(pulse.jam());
+            case Payloads.RoadChange change -> city.with(city.roads().apply(change.patch()), city.utilities());
+            case Payloads.UtilityChange change -> city.with(city.roads(), city.utilities().apply(change.patch()));
+            case Payloads.SlowChange change -> city.withFill(change.fill()).withStudies(change.studies()).withFires(change.fires());
+            case Payloads.IndustryChange change -> city.with(change.industry());
+            case Payloads.TransitChange change -> city.with(change.transit());
+            case Payloads.StationChange change -> city.withStations(change.stations());
+            case Payloads.LineChange change -> city.withLines(change.lines());
+            case Payloads.DistrictChange change -> city.with(city.districts().apply(change.patch(), change.all()));
+            case Payloads.ZoneChange change -> city.with(city.zones().apply(change.patch()));
+            default -> city;
+        };
+    }
+
+    /** @param ready lo que habia que calcular, o {@code null} si vale lo de antes */
+    private void apply(CustomPacketPayload message, City then, @Nullable Outlook ready) {
+        if (message instanceof Payloads.Pulse pulse) {
+            Milestone before = city.budget().milestone();
+            Set<Feat> feats = city.budget().feats().done();
+            city = then;
+            look(ready);
+            speed = pulse.speed();
+            celebrate(before, pulse.budget().milestone());
             pulse.budget().feats().done().stream().filter(feat -> !feats.contains(feat)).sorted().forEach(current::celebrate);
-        } else if (message instanceof Payloads.RoadChange change && current != null) {
-            current.change(current.city.roads().apply(change.patch()), current.city.utilities());
-            current.sound(!change.patch().removed().isEmpty());
-        } else if (message instanceof Payloads.UtilityChange change && current != null) {
-            Utilities before = current.city.utilities();
-            Utilities now = before.apply(change.patch());
-            current.change(current.city.roads(), now);
+        } else if (message instanceof Payloads.RoadChange change) {
+            change(then, ready);
+            sound(!change.patch().removed().isEmpty());
+        } else if (message instanceof Payloads.UtilityChange change) {
+            Utilities before = city.utilities();
+            Utilities now = then.utilities();
+            change(then, ready);
             if (!change.ordered()) {
-                current.sounds.built(now.buildings().stream().filter(building -> building.kind().zone != null && before.building(building.key()) == null).toList());
+                sounds.built(now.buildings().stream().filter(building -> building.kind().zone != null && before.building(building.key()) == null).toList());
             }
             if (change.ordered()) {
-                current.sound(now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
+                sound(now.buildings().size() < before.buildings().size() || now.spans().size() < before.spans().size()
                         || now.pipes().size() < before.pipes().size());
             }
-        } else if (message instanceof Payloads.SlowChange change && current != null) {
-            current.city = current.city.withFill(change.fill()).withStudies(change.studies()).withFires(change.fires());
-            current.look();
-        } else if (message instanceof Payloads.IndustryChange change && current != null) {
-            current.city = current.city.with(change.industry());
-            current.count();
-        } else if (message instanceof Payloads.TransitChange change && current != null) {
-            boolean dearer = !change.transit().fares().equals(current.city.transit().fares()) || !change.transit().metro().equals(current.city.metro()) || !change.transit().rail().equals(current.city.rail()) || !change.transit().boats().equals(current.city.boats());
-            Metro before = current.city.metro();
-            Rail trains = current.city.rail();
-            current.city = current.city.with(change.transit());
-            current.count();
+        } else if (message instanceof Payloads.SlowChange change) {
+            city = then;
+            look(ready);
+        } else if (message instanceof Payloads.IndustryChange change) {
+            city = then;
+            count(ready);
+        } else if (message instanceof Payloads.TransitChange change) {
+            boolean dearer = !change.transit().fares().equals(city.transit().fares()) || !change.transit().metro().equals(city.metro()) || !change.transit().rail().equals(city.rail()) || !change.transit().boats().equals(city.boats());
+            Metro before = city.metro();
+            Rail trains = city.rail();
+            city = then;
+            count(ready);
             if (dearer) {
-                current.people.hurry();
+                people.hurry();
             }
             Rail running = change.transit().rail();
             if (running.lines().size() != trains.lines().size()) {
-                current.sound(running.lines().size() < trains.lines().size());
+                sound(running.lines().size() < trains.lines().size());
             }
             Metro now = change.transit().metro();
             if (!now.equals(before)) {
-                current.sound(now.tracks().size() < before.tracks().size() || now.stations().size() < before.stations().size() || now.lines().size() < before.lines().size());
+                sound(now.tracks().size() < before.tracks().size() || now.stations().size() < before.stations().size() || now.lines().size() < before.lines().size());
             }
-        } else if (message instanceof Payloads.StationChange change && current != null) {
-            boolean less = change.stations().size() < current.city.stations().size();
-            current.city = current.city.withStations(change.stations());
-            current.count();
-            current.people.hurry();
-            current.sound(less);
-        } else if (message instanceof Payloads.LineChange change && current != null) {
-            boolean less = change.lines().size() < current.city.lines().size();
-            current.city = current.city.withLines(change.lines());
-            current.count();
-            current.people.hurry();
-            current.sound(less);
-        } else if (message instanceof Payloads.DistrictChange change && current != null) {
-            current.city = current.city.with(current.city.districts().apply(change.patch(), change.all()));
-            current.count();
-            current.scenery.refreshDistricts(change.patch().stream().map(packed -> packed >>> 4).toList());
+        } else if (message instanceof Payloads.StationChange change) {
+            boolean less = change.stations().size() < city.stations().size();
+            city = then;
+            count(ready);
+            people.hurry();
+            sound(less);
+        } else if (message instanceof Payloads.LineChange change) {
+            boolean less = change.lines().size() < city.lines().size();
+            city = then;
+            count(ready);
+            people.hurry();
+            sound(less);
+        } else if (message instanceof Payloads.DistrictChange change) {
+            city = then;
+            count(ready);
+            scenery.refreshDistricts(change.patch().stream().map(packed -> packed >>> 4).toList());
             if (!change.patch().isEmpty()) {
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WOOL_PLACE, 0.9F, 0.7F));
             }
-        } else if (message instanceof Payloads.ZoneChange change && current != null) {
-            current.city = current.city.with(current.city.zones().apply(change.patch()));
-            current.scenery.refreshZones(change.patch().stream().map(packed -> packed >>> 3).toList());
+        } else if (message instanceof Payloads.ZoneChange change) {
+            city = then;
+            scenery.refreshZones(change.patch().stream().map(packed -> packed >>> 3).toList());
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.GRASS_PLACE, 0.9F, 0.7F));
         }
     }
@@ -251,12 +314,15 @@ public final class ClientCity {
     }
 
     /** Cambia lo construido y pone al dia todo lo que se dibuja alrededor. */
-    private void change(RoadNetwork roads, Utilities utilities) {
+    private void change(City then, @Nullable Outlook ready) {
         Landscape before = landscape;
-        city = city.with(roads, utilities);
-        landscape = new Landscape(terrain, city);
-        camera.setLandscape(landscape);
-        count();
+        city = then;
+        count(ready);
+        if (ready == null) {
+            return; // no ha cambiado nada
+        }
+        RoadNetwork roads = city.roads();
+        Utilities utilities = city.utilities();
         if (!before.network().parcels().equals(roads.parcels())) {
             sun.close(); // lo que alumbra crece con el terreno
             sun = new SunLight(this);
@@ -294,15 +360,9 @@ public final class ClientCity {
     }
 
     /** Pone al dia las cifras y, si con ellas cambia lo que se ve o a quien se atiende, tambien eso. */
-    private void look() {
-        if (landscape.fits(city)) {
-            count();
-            return;
-        }
+    private void look(@Nullable Outlook ready) {
         Landscape before = landscape;
-        landscape = new Landscape(terrain, city);
-        camera.setLandscape(landscape);
-        count();
+        count(ready);
         for (int key : city.fill().keySet()) {
             Building building = city.utilities().building(key);
             if (building != null && before.stage(building) != landscape.stage(building)) {
@@ -314,12 +374,14 @@ public final class ClientCity {
     }
 
     /** Lo que se deduce de la ciudad y no viaja. */
-    private void count() {
+    private void count(@Nullable Outlook ready) {
+        if (ready != null) {
+            landscape = ready.landscape;
+            land = ready.land;
+            camera.setLandscape(landscape);
+        }
         Coverage coverage = landscape.coverage();
         demand = Demand.of(city, coverage);
-        if (land == null || !land.fits(city, coverage)) {
-            land = Land.of(city, coverage);
-        }
         accounts = Accounts.of(city, land);
         trade = Trade.of(city, coverage);
         gates = Freight.gates(city);

@@ -119,7 +119,7 @@ class WonderTest {
         List<Road> street = new ArrayList<>();
         Map<Integer, Integer> levels = new HashMap<>();
         for (int x = X + 30; x < Grid.MAX + 20; x++) {
-            street.add(Road.between(Road.node(x, Z), Road.node(x + 1, Z), RoadType.STREET));
+            street.add(Road.between(Road.node(x, Z), Road.node(x + 1, Z), RoadType.HIGHWAY));
             levels.put(Road.node(x + 1, Z), city.roads().level(Road.node(X, Z)));
         }
         fair = fair.with(fair.roads().with(street, levels), fair.utilities());

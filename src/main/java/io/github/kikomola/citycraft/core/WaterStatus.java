@@ -77,6 +77,7 @@ public record WaterStatus(Set<Integer> served, int dry, int places, int supply, 
             }
             stopped += building.kind().flow > 0 && !works ? 1 : 0;
         }
+        links.values().forEach(next -> next.sort(null)); // para recorrerlos siempre en el mismo orden
         Set<Integer> served = new HashSet<>();
         Map<Integer, Integer> spare = new HashMap<>();
         Set<Integer> seen = new HashSet<>();
@@ -95,7 +96,7 @@ public record WaterStatus(Set<Integer> served, int dry, int places, int supply, 
             }
             int over = left - grid.stream().mapToInt(node -> needs.getOrDefault(node, 0)).sum();
             grid.stream().filter(needs::containsKey).forEach(node -> spare.put(node, over));
-            for (int node : walk(sources, links).keySet()) {
+            for (int node : sources.size() == 1 ? grid : walk(sources, links).keySet()) {
                 int need = needs.getOrDefault(node, 0);
                 if (need > 0 && need <= left) {
                     left -= need;
@@ -138,19 +139,7 @@ public record WaterStatus(Set<Integer> served, int dry, int places, int supply, 
                 }
             }
         }
-        // Solo hace falta mirar las carreteras cuyo eje pasa a una o dos celdas del solar.
-        Set<Road> near = new HashSet<>();
-        for (int x = -2; x < building.width() + 2; x++) {
-            for (int z = -2; z < building.depth() + 2; z++) {
-                near.addAll(network.at(Road.node(building.x() + x, building.z() + z)));
-            }
-        }
-        for (Road road : near) {
-            if (road.type().street && BuildingDraft.faces(building, road)) {
-                link(links, building.key(), road.start());
-                link(links, building.key(), road.end());
-            }
-        }
+        network.doors(building).forEach(node -> link(links, building.key(), node));
     }
 
     private static void link(Map<Integer, List<Integer>> links, int one, int other) {
@@ -165,7 +154,7 @@ public record WaterStatus(Set<Integer> served, int dry, int places, int supply, 
         from.forEach(node -> hops.put(node, 0));
         while (!queue.isEmpty()) {
             int node = queue.poll();
-            for (int next : links.getOrDefault(node, List.of()).stream().sorted().toList()) {
+            for (int next : links.getOrDefault(node, List.of())) {
                 if (hops.putIfAbsent(next, hops.get(node) + 1) == null) {
                     queue.add(next);
                 }

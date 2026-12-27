@@ -169,6 +169,7 @@ public final class ClientEvents {
         if (city == null || player == null) {
             return;
         }
+        city.read();
         if (!mc.isPaused()) {
             city.camera().update(seconds);
         }
