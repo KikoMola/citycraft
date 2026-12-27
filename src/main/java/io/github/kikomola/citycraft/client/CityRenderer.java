@@ -16,6 +16,7 @@ import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Districts;
 import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.LineDraft;
 import io.github.kikomola.citycraft.core.PowerStatus;
@@ -114,6 +115,8 @@ final class CityRenderer {
                 grid(ribbon, Road.nodeX(zones.hover()), Road.nodeZ(zones.hover()));
             }
             zones.chosen().forEach(cell -> ribbon.cell(Road.nodeX(cell), Road.nodeZ(cell), color));
+        } else if (tool.page() == RoadTool.Page.JUNCTIONS) {
+            return; // se dibuja encima de todo
         } else if (tool.page() == RoadTool.Page.UPGRADE) {
             RoadUpgrade upgrade = tool.upgrade();
             if (upgrade != null) {
@@ -132,6 +135,16 @@ final class CityRenderer {
             RoundaboutDraft ring = tool.ringDraft();
             if (ring != null) {
                 circle(ribbon, ring.roundabout(), 0x90000000 | (ring.problem() == null ? GOOD : BAD));
+            }
+            Interchange.Draft interchange = tool.interchangeDraft();
+            if (interchange != null) {
+                for (Road road : interchange.roads()) {
+                    ribbon.road(road, 0x90000000 | (interchange.problem() == null ? GOOD : BAD), interchange.levels().get(road.start()), interchange.levels().get(road.end()));
+                    if (road.type() == RoadType.RAMP) {
+                        int back = road.reversed() ? 1 : 0;
+                        ribbon.arrow(road.worldX(back), road.worldZ(back), road.worldX(1 - back), road.worldZ(1 - back), Math.max(interchange.levels().get(road.start()), interchange.levels().get(road.end())) + 1, 0xF0FFFFFF);
+                    }
+                }
             }
             RoadDraft draft = tool.draft();
             if (draft != null) {

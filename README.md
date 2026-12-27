@@ -19,7 +19,8 @@ en tranvía, sacar lo que hay en el terreno, fabricar con ello y venderlo, y hac
 | Mirar al norte | N o la brújula |
 | Trazar carreteras | R, y arrastrar o hacer dos clics; C cambia entre recta y ángulo, V pasa por encima de otras y X hace un túnel |
 | Mejorar carreteras | R, segunda pestaña, y clic o arrastrar sobre ellas; otro clic en una de un sentido le da la vuelta |
-| Rotondas | R y la segunda pestaña, y un clic en el campo o sobre un cruce |
+| Cruces | R y la tercera pestaña; clic en el cruce, en un carril que llega y en adónde lleva; clic derecho para volver |
+| Rotondas y enlaces | R y la última pestaña, y un clic en el campo, en un cruce o en una autopista; C gira el enlace |
 | Marcar zonas | Z, y arrastrar junto a una calle |
 | Barrios | Z y la segunda pestaña; se pintan arrastrando |
 | Electricidad | P, y clic para las centrales; el tendido se traza como las carreteras |

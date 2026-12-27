@@ -55,6 +55,7 @@ public final class ClientCity {
     private final Sites sites;
     private final UtilityTool utilityTool;
     private final RoadTool roadTool;
+    private final JunctionTool junctionTool;
     private final ZoneTool zoneTool;
     private final DistrictTool districtTool;
     private final BusTool busTool;
@@ -123,6 +124,7 @@ public final class ClientCity {
         blocks = new BlockLand(this);
         utilityTool = new UtilityTool(this);
         roadTool = new RoadTool(this);
+        junctionTool = new JunctionTool(this);
         zoneTool = new ZoneTool(this);
         districtTool = new DistrictTool(this);
         busTool = new BusTool(this);
@@ -215,6 +217,12 @@ public final class ClientCity {
         count();
         Set<Long> regions = new HashSet<>();
         before.network().changed(roads).forEach(road -> regions.addAll(Landscape.regions(road)));
+        if (regions.isEmpty() && before.utilities() == utilities) {
+            // Solo se ha decidido algo en un cruce: cambia lo pintado en el suelo.
+            before.network().crossedAnew(roads).forEach(node -> roads.at(node).forEach(road -> regions.addAll(Landscape.regions(road))));
+            marks.rebuild(regions);
+            return;
+        }
         different(before.utilities().buildings(), utilities.buildings()).forEach(building -> regions.addAll(Landscape.regions(building)));
         for (Span span : different(before.utilities().spans(), utilities.spans())) {
             regions.addAll(Landscape.regions(span.from()));
@@ -430,6 +438,10 @@ public final class ClientCity {
     /** Lo que pide la ciudad de cada zona. */
     public Demand demand() {
         return demand;
+    }
+
+    public JunctionTool junctionTool() {
+        return junctionTool;
     }
 
     public RoadTool roadTool() {

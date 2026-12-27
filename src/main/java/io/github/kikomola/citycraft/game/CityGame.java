@@ -1,5 +1,8 @@
 package io.github.kikomola.citycraft.game;
 
+import java.util.List;
+import java.util.Map;
+
 import javax.annotation.Nullable;
 
 import io.github.kikomola.citycraft.core.BuildingKind;
@@ -7,8 +10,11 @@ import io.github.kikomola.citycraft.core.BusLine;
 import io.github.kikomola.citycraft.core.Calendar;
 import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.CitySetup;
+import io.github.kikomola.citycraft.core.Crossing;
 import io.github.kikomola.citycraft.core.District;
 import io.github.kikomola.citycraft.core.Good;
+import io.github.kikomola.citycraft.core.Grid;
+import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
@@ -109,6 +115,18 @@ public final class CityGame extends SavedData {
     /** @return si se ha podido construir */
     boolean build(RoadOrder order) {
         return change(city.build(terrain, order));
+    }
+
+    boolean interchange(Interchange kind, int x, int z, int turn) {
+        return Grid.contains(x, z) && change(city.interchange(terrain, kind, x, z, turn));
+    }
+
+    boolean cross(List<Integer> crossing) {
+        City next = city;
+        for (Map.Entry<Integer, Crossing> entry : Crossing.unpack(crossing).entrySet()) {
+            next = next.cross(entry.getKey(), entry.getValue());
+        }
+        return change(next);
     }
 
     boolean upgrade(RoadUpgrade.Order order) {

@@ -32,6 +32,7 @@ import io.github.kikomola.citycraft.core.Industry;
 import io.github.kikomola.citycraft.core.Life;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.MapKind;
+import io.github.kikomola.citycraft.core.Interchange;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadType;
 import io.github.kikomola.citycraft.core.Span;
@@ -45,6 +46,7 @@ public final class GameCodecs {
     private static final Codec<String> NAME = Codec.STRING.validate(name -> !name.isBlank() && name.strip().length() <= CitySetup.NAME_LENGTH
             ? DataResult.success(name) : DataResult.error(() -> "Nombre de ciudad no valido"));
     public static final Codec<MapKind> MAP = byId(MapKind.values(), MapKind::id);
+    public static final Codec<Interchange> INTERCHANGE = byId(Interchange.values(), Interchange::id);
     public static final Codec<RoadType> ROAD_TYPE = byId(RoadType.values(), RoadType::id);
     public static final Codec<Speed> SPEED = byId(Speed.values(), Speed::id);
 
@@ -59,7 +61,8 @@ public final class GameCodecs {
             numbers -> numbers.stream().mapToInt(Integer::intValue));
     public static final Codec<RoadNetwork> ROADS = RecordCodecBuilder.create(i -> i.group(
             NUMBERS.fieldOf("roads").forGetter(RoadNetwork::packRoads),
-            NUMBERS.fieldOf("levels").forGetter(RoadNetwork::packLevels)
+            NUMBERS.fieldOf("levels").forGetter(RoadNetwork::packLevels),
+            NUMBERS.optionalFieldOf("crossings", List.of()).forGetter(RoadNetwork::packCrossings)
     ).apply(i, RoadNetwork::unpack));
 
     public static final Codec<Zone> ZONE = byId(Zone.values(), Zone::id);

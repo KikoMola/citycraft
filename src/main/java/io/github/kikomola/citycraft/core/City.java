@@ -258,6 +258,12 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return draft.isValid() ? pay(draft.cost(), roads.with(draft.roads(), draft.levels()), utilities).withoutLostStations() : this;
     }
 
+    /** Decide lo que se hace en un cruce. No cuesta nada. Devuelve la misma ciudad si no cambia. */
+    public City cross(int node, Crossing crossing) {
+        RoadNetwork now = roads.cross(node, crossing);
+        return now == roads ? this : with(now, utilities);
+    }
+
     /** Cambia de clase una carretera. Devuelve la misma ciudad si no se puede. */
     public City upgrade(Terrain terrain, RoadUpgrade.Order order) {
         RoadUpgrade upgrade = RoadUpgrade.of(terrain, this, order);
@@ -269,6 +275,12 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
             left = left.without(building.key());
         }
         return pay(upgrade.cost(), roads.with(upgrade.roads(), Map.of()), left).withoutLostStations();
+    }
+
+    /** Coloca un enlace de autopista. Devuelve la misma ciudad si no se puede. */
+    public City interchange(Terrain terrain, Interchange kind, int x, int z, int turn) {
+        Interchange.Draft draft = kind.at(terrain, this, x, z, turn & 3);
+        return draft.problem() != null || draft.roads().isEmpty() ? this : draft.city().withoutLostStations();
     }
 
     /** Coloca una rotonda alrededor de una celda. Devuelve la misma ciudad si no se puede. */

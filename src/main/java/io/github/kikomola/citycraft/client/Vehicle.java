@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
+import io.github.kikomola.citycraft.core.Crossing;
 import io.github.kikomola.citycraft.core.MapColors;
 import net.minecraft.Util;
 import net.minecraft.world.phys.Vec3;
@@ -201,6 +202,41 @@ enum Vehicle {
             for (double[] corner : new double[][] {{-0.32, 0}, {0.32, 0}, {0.32, 0.62}, {-0.32, 0.62}}) {
                 out.addVertex((float) (at.x + way.x * face * 0.33 - way.z * corner[0]), (float) (at.y + low + corner[1]), (float) (at.z + way.z * face * 0.33 + way.x * corner[0]))
                         .setColor(0xFF000000 | color);
+            }
+        }
+    }
+
+    /** Una senal de trafico en su poste, vista por los dos lados. */
+    static void sign(VertexConsumer out, Vec3 at, Vec3 way, Crossing.Sign sign) {
+        new Box(out, at, way, 0).of(-0.07, 0.07, 0.07, 0, 2.6, 0x8A9098);
+        double middle = 2.9;
+        switch (sign) {
+            case PRIORITY -> {
+                plate(out, at, way, middle, 0.75, 4, 0, 0.1, 0xF4F6F8);
+                plate(out, at, way, middle, 0.55, 4, 0, 0.14, 0xF2B624);
+            }
+            case YIELD -> {
+                plate(out, at, way, middle, 0.85, 3, Math.PI, 0.1, 0xD9302A);
+                plate(out, at, way, middle, 0.48, 3, Math.PI, 0.14, 0xF4F6F8);
+            }
+            case STOP -> {
+                plate(out, at, way, middle, 0.8, 8, Math.PI / 8, 0.1, 0xF4F6F8);
+                plate(out, at, way, middle, 0.7, 8, Math.PI / 8, 0.12, 0xD9302A);
+                new Box(out, at, way, 0).of(-0.16, 0.16, 0.45, middle - 0.1, middle + 0.1, 0xF4F6F8);
+            }
+        }
+    }
+
+    /** Un poligono de pie, con una punta hacia arriba. */
+    private static void plate(VertexConsumer out, Vec3 at, Vec3 way, double middle, double radius, int sides, double turned, double off, int color) {
+        for (int face = -1; face <= 1; face += 2) {
+            for (int i = 0; i < sides; i++) {
+                double a = turned + 2 * Math.PI * i / sides;
+                double b = turned + 2 * Math.PI * (i + 1) / sides;
+                for (double[] corner : new double[][] {{0, 0}, {Math.sin(a), Math.cos(a)}, {Math.sin(b), Math.cos(b)}, {0, 0}}) {
+                    out.addVertex((float) (at.x + way.x * face * off - way.z * corner[0] * radius), (float) (at.y + middle + corner[1] * radius), (float) (at.z + way.z * face * off + way.x * corner[0] * radius))
+                            .setColor(0xFF000000 | color);
+                }
             }
         }
     }

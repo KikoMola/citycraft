@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  * por el camino mas corto. No se guarda: sale de lo construido y de los vecinos.
  */
 public final class Traffic {
-    public static final Traffic NONE = new Traffic(Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), RoadNetwork.EMPTY);
+    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), RoadNetwork.EMPTY);
     /** Viajes al dia, de ida, por cada cien vecinos. */
     private static final int TRIPS = 60;
     /** De ellos, los que van fuera de la ciudad. */
@@ -28,11 +28,21 @@ public final class Traffic {
     private static final int PLACES = 10;
     private static final int CHOICES = 3;
 
-    /** Lo que deja pasar un semaforo, en tanto por ciento de lo que cabe en la calle. Una rotonda no quita nada. */
-    private static final int LIGHTS = 75;
+    /** Que parte de lo que cabe en la calle deja pasar un semaforo. Una rotonda no quita nada. */
+    private static final double LIGHTS = 0.75;
+    /** Lo que se pierde por los que cruzan, si no mandan los semaforos: sin senales, y con un ceda o un stop. */
+    private static final double LOOKING = 0.2;
+    private static final double YIELDING = 0.55;
+    private static final double STOPPING = 0.12;
+    /** Hasta cuantos tramos llega la cola de un cruce, y lo que se aligera en cada uno. */
+    private static final int QUEUE = 5;
+    private static final double EASING = 0.12;
 
     /** Viajes al dia de cada sentido de cada tramo. */
     private final Map<Integer, Integer> loads;
+    /** Los que en cada cruce van de un sentido de un tramo a cada brazo, y lo llenas que estan las colas. */
+    private final Map<Integer, Integer> turning;
+    private final Map<Integer, Double> queues;
     private final int trips;
     private final int jam;
     private final int cyclists;
@@ -71,8 +81,10 @@ public final class Traffic {
     public record Line(@Nullable Route route, int riders) {
     }
 
-    private Traffic(Map<Integer, Integer> loads, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, RoadNetwork network) {
+    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, RoadNetwork network) {
         this.loads = loads;
+        this.turning = turning;
+        this.queues = queues;
         this.trips = trips;
         this.jam = jam;
         this.cyclists = cyclists;
@@ -128,11 +140,18 @@ public final class Traffic {
 
     /** Lo lleno que va un sentido: 1 es todo lo que cabe. */
     public double fullness(Road road, boolean forward) {
+        return Math.max(flow(load(road, forward), road, forward), queues.getOrDefault(way(road, forward), 0.0));
+    }
+
+    /** Lo mismo, sin contar lo que se espera en el cruce. */
+    private static double flow(int load, Road road, boolean forward) {
         int capacity = road.type().capacity(forward != road.reversed());
-        if (network.hasLights(forward ? road.end() : road.start())) {
-            capacity = capacity * LIGHTS / 100;
-        }
-        return capacity == 0 ? 0 : (double) load(road, forward) / capacity;
+        return capacity == 0 ? 0 : (double) load / capacity;
+    }
+
+    /** Viajes al dia que en un cruce van de un sentido de un tramo a un brazo. */
+    public int turning(Road road, boolean forward, int arm) {
+        return turning.getOrDefault(way(road, forward) << 3 | arm, 0);
     }
 
     public double fullness(Road road) {
@@ -146,8 +165,22 @@ public final class Traffic {
 
     // --- Giros ---
 
-    /** Si quien llega por un tramo puede seguir por otro que sale del mismo nodo. */
+    /** Si quien llega por un tramo puede seguir por otro que sale del mismo nodo: hay algun carril que lleve a el. */
     public static boolean turns(RoadNetwork network, Road from, boolean fromForward, Road to, boolean toForward) {
+        if (!canTurn(network, from, fromForward, to, toForward)) {
+            return false;
+        }
+        int node = fromForward ? from.end() : from.start();
+        if (network.crossing(node).links() == null || from.key() == to.key()) {
+            return true;
+        }
+        int here = Lanes.arm(from, node);
+        int there = Lanes.arm(to, node);
+        return network.links(node).stream().anyMatch(link -> Lanes.fromArm(link) == here && Lanes.toArm(link) == there);
+    }
+
+    /** Si se podria, sin mirar los carriles. */
+    static boolean canTurn(RoadNetwork network, Road from, boolean fromForward, Road to, boolean toForward) {
         int node = fromForward ? from.end() : from.start();
         if (from.key() == to.key()) {
             return network.at(node).size() == 1; // solo se da la vuelta donde se acaba la calle
@@ -248,8 +281,15 @@ public final class Traffic {
         for (int i = routes.size(); i < riders.length; i++) {
             aboard.add((int) (riders[i] / 100));
         }
-        Traffic traffic = new Traffic(loads, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, city.roads());
-        return new Traffic(loads, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, city.roads());
+        Map<Integer, Integer> turning = new HashMap<>();
+        for (int move = 0; move < graph.moves.length; move++) {
+            if (graph.moves[move] > 0) {
+                turning.put(way(graph.road(move >> 3), graph.forward[move >> 3]) << 3 | move & 7, (int) Math.ceilDiv(graph.moves[move], 100L));
+            }
+        }
+        Map<Integer, Double> queues = graph.queues(loads, turning);
+        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, city.roads());
+        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, city.roads());
     }
 
     /** De cada cien, los que cogen el autobus si les va bien, y los que suma que vaya siempre por su carril. */
@@ -337,6 +377,10 @@ public final class Traffic {
         private final Map<Integer, List<Integer>> leaving = new HashMap<>();
         private final Map<Integer, List<Integer>> arriving = new HashMap<>();
         private final Map<Integer, Integer> index = new HashMap<>();
+        /** Lo que en los cruces va de cada arco a cada brazo, en centesimas. */
+        private final long[] moves;
+        /** Los arcos que acaban en un cruce. */
+        private final boolean[] meets;
 
         Graph(RoadNetwork network) {
             this.network = network;
@@ -357,6 +401,86 @@ public final class Traffic {
                 }
             }
             size = count;
+            moves = new long[size << 3];
+            meets = new boolean[size];
+            Map<Integer, Boolean> known = new HashMap<>();
+            for (int way = 0; way < size; way++) {
+                meets[way] = known.computeIfAbsent(end(way), node -> network.at(node).size() > 2 && network.at(node).stream().noneMatch(road -> road.type().ring > 0));
+            }
+        }
+
+        private int end(int way) {
+            return forward[way] ? roads[way].end() : roads[way].start();
+        }
+
+        /** Lo que se espera en cada cruce: manda el carril mas lleno, y la cola llega hasta unos tramos mas atras. */
+        Map<Integer, Double> queues(Map<Integer, Integer> loads, Map<Integer, Integer> turning) {
+            Map<Integer, Double> queues = new HashMap<>();
+            for (int way = 0; way < size; way++) {
+                if (!meets[way] || !loads.containsKey(way(roads[way], forward[way]))) {
+                    continue;
+                }
+                double full = waiting(way, loads, turning);
+                int at = way;
+                for (int back = 0; back < QUEUE && at >= 0 && full > 0; back++) {
+                    queues.merge(way(roads[at], forward[at]), full, Math::max);
+                    full -= EASING;
+                    // Hacia atras, hasta el cruce anterior.
+                    int start = forward[at] ? roads[at].start() : roads[at].end();
+                    List<Integer> before = network.at(start).size() == 2 ? arriving.getOrDefault(start, List.of()) : List.of();
+                    int here = at;
+                    at = before.stream().filter(other -> roads[other] != roads[here]).findFirst().orElse(-1);
+                }
+            }
+            return queues;
+        }
+
+        private double waiting(int way, Map<Integer, Integer> loads, Map<Integer, Integer> turning) {
+            Road road = roads[way];
+            int node = end(way);
+            int count = road.type().lanes().length;
+            int arm = Lanes.arm(road, node);
+            int[] open = new int[Lanes.ARMS];
+            for (int link : network.links(node)) {
+                if (Lanes.fromArm(link) == arm) {
+                    open[Lanes.toArm(link)] |= 1 << Lanes.fromLane(link);
+                }
+            }
+            // Cada uno coge el carril menos lleno de los que le llevan: el que queda peor lo dice el grupo de carriles mas cargado.
+            double most = 0;
+            for (int group = 1; group < 1 << count; group++) {
+                double sum = 0;
+                for (int to = 0; to < Lanes.ARMS; to++) {
+                    sum += open[to] != 0 && (open[to] & ~group) == 0 ? turning.getOrDefault(way(road, forward[way]) << 3 | to, 0) : 0;
+                }
+                most = Math.max(most, sum / Integer.bitCount(group));
+            }
+            return most * count / (road.type().capacity(forward[way] != road.reversed()) * passing(way, node, loads));
+        }
+
+        /** Que parte de lo que cabe deja pasar un cruce a quien llega por un arco. */
+        private double passing(int way, int node, Map<Integer, Integer> loads) {
+            if (network.hasLights(node)) {
+                return LIGHTS;
+            }
+            Road road = roads[way];
+            boolean signed = network.crossing(node).control() == Crossing.Control.SIGNS;
+            Crossing.Sign sign = network.sign(node, road);
+            if (network.isHighway(node) && !signed) {
+                return 1;
+            }
+            double crossing = 0;
+            for (int other : arriving.getOrDefault(node, List.of())) {
+                boolean across = roads[other].direction() != road.direction();
+                if (across && (!signed || sign != Crossing.Sign.PRIORITY && network.sign(node, roads[other]) == Crossing.Sign.PRIORITY)) {
+                    crossing = Math.max(crossing, Math.min(1, flow(loads.getOrDefault(way(roads[other], forward[other]), 0), roads[other], forward[other])));
+                }
+            }
+            return !signed ? 1 - LOOKING * crossing : switch (sign) {
+                case PRIORITY -> 1;
+                case YIELD -> 1 - YIELDING * crossing;
+                case STOP -> 1 - STOPPING - YIELDING * crossing;
+            };
         }
 
         Road road(int way) {
@@ -511,8 +635,8 @@ public final class Traffic {
 
         /** Lleva unos viajes de una puerta a un sitio y los trae de vuelta. @return los que han podido ir */
         long travel(Tree tree, Road door, long trips, long[] load) {
-            boolean went = follow(tree.costTo, tree.next, door, trips, load);
-            follow(tree.costFrom, tree.previous, door, trips, load);
+            boolean went = follow(tree.costTo, tree.next, door, trips, load, false);
+            follow(tree.costFrom, tree.previous, door, trips, load, true);
             return went ? trips : 0;
         }
 
@@ -541,11 +665,16 @@ public final class Traffic {
             return best;
         }
 
-        private boolean follow(int[] costs, int[] steps, Road door, long trips, long[] load) {
+        private boolean follow(int[] costs, int[] steps, Road door, long trips, long[] load, boolean back) {
             int best = start(costs, door);
             for (int way = best; way >= 0; way = steps[way]) {
                 // Por una calle peatonal se va andando hasta donde esta el coche.
                 load[way] += roads[way].type().hasCars() ? trips : 0;
+                int from = back ? steps[way] : way;
+                int to = back ? way : steps[way];
+                if (from >= 0 && to >= 0 && meets[from] && roads[from].type().hasCars()) {
+                    moves[from << 3 | Lanes.arm(roads[to], end(from))] += trips;
+                }
             }
             return best >= 0;
         }
