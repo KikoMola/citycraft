@@ -193,6 +193,7 @@ public final class CityGame extends SavedData {
             case BUS -> city.changeLine(index, name.strip(), color, vehicles);
             case METRO -> city.changeMetroLine(index, name.strip(), color, vehicles);
             case TRAIN -> city.changeRailLine(index, name.strip(), color, vehicles);
+            case FERRY -> city.changeFerryLine(index, name.strip(), color, vehicles);
             case TRAM -> city;
         });
     }
@@ -215,6 +216,8 @@ public final class CityGame extends SavedData {
             case Payloads.TransitWork.RAIL_TERMINAL -> addRailStation(Rail.Kind.TERMINAL, cells);
             case Payloads.TransitWork.RAIL_CARGO -> addRailStation(Rail.Kind.CARGO, cells);
             case Payloads.TransitWork.RAIL_LINE -> city.addRailLine(new Metro.Line(cells));
+            case Payloads.TransitWork.FERRY_LINE -> city.addFerryLine(terrain, new Metro.Line(cells));
+            case Payloads.TransitWork.REMOVE_FERRY_LINE -> city.removeFerryLine(cells.getFirst());
             case Payloads.TransitWork.REMOVE_RAIL_LINE -> city.removeRailLine(cells.getFirst());
             default -> city;
         });

@@ -1,5 +1,8 @@
 package io.github.kikomola.citycraft.core;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 
 import javax.annotation.Nullable;
@@ -10,7 +13,9 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
     private static final int UNEVEN = 8;
 
     public enum Problem {
-        OUTSIDE, OCCUPIED, WATER, UNEVEN, NO_ROAD, NO_SHORE, MONEY, TOO_SMALL;
+        OUTSIDE, OCCUPIED, WATER, UNEVEN, NO_ROAD, NO_SHORE, MONEY, TOO_SMALL,
+        /** El agua que tiene al lado no sale del mapa. */
+        NO_SEA;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -44,7 +49,8 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
                 sum += y;
             }
         }
-        Building building = new Building(kind, x, z, Math.max(Terrain.WATER_Y + 1, (int) Math.round((double) sum / (width * depth))), facing, false);
+        boolean quay = kind.site == BuildingKind.Site.QUAY;
+        Building building = new Building(kind, x, z, quay ? Terrain.WATER_Y + 1 : Math.max(Terrain.WATER_Y + 1, (int) Math.round((double) sum / (width * depth))), facing, false);
         boolean road = false;
         for (Road other : city.roads().roads()) {
             if (other.isBuried()) {
@@ -56,6 +62,11 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         }
         for (Roundabout ring : city.roads().roundabouts()) {
             occupied |= building.distance(ring.centerX(), ring.centerZ()) < ring.edge();
+        }
+        if (quay) {
+            Problem shore = Boats.shore(terrain, building);
+            return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : shore != null ? shore
+                    : kind == BuildingKind.CARGO_PORT && Boats.passage(terrain, city.roads(), building) == null ? Problem.NO_SEA : kind.cost > city.money() ? Problem.MONEY : null);
         }
         return new BuildingDraft(building, !city.budget().reached(kind.from) ? Problem.TOO_SMALL : occupied ? Problem.OCCUPIED : wet ? Problem.WATER : high - low > UNEVEN ? Problem.UNEVEN
                 : kind.site == BuildingKind.Site.STREET && !road ? Problem.NO_ROAD
@@ -124,6 +135,44 @@ public record BuildingDraft(Building building, @Nullable Problem problem) {
         }
         return best;
     }
+
+    /** Hasta donde se busca sitio para un muelle, en celdas. */
+    private static final int MOOR = 5;
+
+    /** Lo que va en la orilla, con el agua detras: en el sitio bueno mas cercano al raton, si lo hay. */
+    public static BuildingDraft ashore(Terrain terrain, City city, BuildingKind kind, double worldX, double worldZ) {
+        record Spot(int x, int z, int facing, double away) {
+        }
+        List<Spot> spots = new ArrayList<>();
+        for (int facing = 0; facing < 4; facing++) {
+            int width = facing % 2 == 0 ? kind.width : kind.depth;
+            int depth = facing % 2 == 0 ? kind.depth : kind.width;
+            for (int dx = -MOOR; dx <= MOOR; dx++) {
+                for (int dz = -MOOR; dz <= MOOR; dz++) {
+                    int x = (int) Math.round(worldX / Grid.CELL - width / 2.0) + dx;
+                    int z = (int) Math.round(worldZ / Grid.CELL - depth / 2.0) + dz;
+                    // Primero lo que no cuesta nada mirar.
+                    if (Grid.contains(x, z) && Grid.contains(x + width - 1, z + depth - 1) && Boats.shore(terrain, new Building(kind, x, z, Terrain.WATER_Y + 1, facing, false)) == null) {
+                        spots.add(new Spot(x, z, facing, Math.hypot(x + width / 2.0 - worldX / Grid.CELL, z + depth / 2.0 - worldZ / Grid.CELL)));
+                    }
+                }
+            }
+        }
+        spots.sort(Comparator.comparingDouble(Spot::away).thenComparingInt(Spot::facing));
+        BuildingDraft first = null;
+        for (Spot spot : spots.subList(0, Math.min(TRIES, spots.size()))) {
+            BuildingDraft draft = of(terrain, city, kind, spot.x, spot.z, spot.facing);
+            if (draft.problem == null || draft.problem == Problem.MONEY || draft.problem == Problem.TOO_SMALL) {
+                return draft;
+            }
+            first = first == null ? draft : first;
+        }
+        return first != null ? first : new BuildingDraft(new Building(kind, Math.clamp((int) Math.round(worldX / Grid.CELL - kind.width / 2.0), 0, Grid.SIZE - kind.width),
+                Math.clamp((int) Math.round(worldZ / Grid.CELL - kind.depth / 2.0), 0, Grid.SIZE - kind.depth), Terrain.WATER_Y + 1, 0, false), Problem.NO_SHORE);
+    }
+
+    /** Cuantos de esos sitios se prueban del todo. */
+    private static final int TRIES = 12;
 
     /** Si alguna de las celdas de alrededor es de agua. */
     private static boolean onShore(Terrain terrain, Building building) {

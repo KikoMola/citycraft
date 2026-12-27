@@ -21,6 +21,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.citycraft.core.Budget;
 import io.github.kikomola.citycraft.core.BusLine;
+import io.github.kikomola.citycraft.core.Boats;
 import io.github.kikomola.citycraft.core.Branch;
 import io.github.kikomola.citycraft.core.Building;
 import io.github.kikomola.citycraft.core.BuildingKind;
@@ -146,11 +147,30 @@ public final class GameCodecs {
             RAIL_STATIONS.optionalFieldOf("stations", Map.of()).forGetter(Rail::stations),
             METRO_LINE.listOf().optionalFieldOf("lines", List.of()).forGetter(Rail::lines)
     ).apply(i, Rail::new));
+    private static final Codec<Boats.Line> FERRY_LINE = RecordCodecBuilder.create(i -> i.group(
+            METRO_LINE.fieldOf("plan").forGetter(Boats.Line::plan),
+            NUMBERS.fieldOf("cells").forGetter(line -> line.route().cells()),
+            NUMBERS.fieldOf("at").forGetter(line -> line.route().stops())
+    ).apply(i, (plan, cells, at) -> new Boats.Line(plan, new Metro.Route(cells, at))));
+    private static final Codec<Boats.Passage> PASSAGE = RecordCodecBuilder.create(i -> i.group(
+            NUMBERS.fieldOf("in").forGetter(Boats.Passage::in),
+            NUMBERS.fieldOf("out").forGetter(Boats.Passage::out),
+            Codec.BOOL.fieldOf("big").forGetter(Boats.Passage::big)
+    ).apply(i, Boats.Passage::new));
+    private static final Codec<Map.Entry<Integer, Boats.Passage>> PORT = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("port").forGetter(Map.Entry::getKey),
+            PASSAGE.fieldOf("passage").forGetter(Map.Entry::getValue)
+    ).apply(i, Map::entry));
+    private static final Codec<Boats> BOATS = RecordCodecBuilder.create(i -> i.group(
+            FERRY_LINE.listOf().optionalFieldOf("lines", List.of()).forGetter(Boats::lines),
+            PORT.listOf().optionalFieldOf("ports", List.of()).forGetter(boats -> boats.ports().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList())
+    ).apply(i, (lines, ports) -> new Boats(lines, ports.stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (one, other) -> one)))));
     public static final Codec<Transit> TRANSIT = RecordCodecBuilder.create(i -> i.group(
             Codec.unboundedMap(RIDE, Codec.intRange(0, Transit.MOST_FARE)).optionalFieldOf("fares", Map.of()).forGetter(Transit::fares),
             Codec.INT.optionalFieldOf("income", 0).forGetter(Transit::income),
             METRO.optionalFieldOf("metro", Metro.NONE).forGetter(Transit::metro),
-            RAIL.optionalFieldOf("rail", Rail.NONE).forGetter(Transit::rail)
+            RAIL.optionalFieldOf("rail", Rail.NONE).forGetter(Transit::rail),
+            BOATS.optionalFieldOf("boats", Boats.NONE).forGetter(Transit::boats)
     ).apply(i, Transit::new));
     private static final Codec<Integer> TAX = Codec.intRange(0, Budget.MAX_TAX);
     public static final Codec<Loan> LOAN = byId(Loan.values(), Loan::id);

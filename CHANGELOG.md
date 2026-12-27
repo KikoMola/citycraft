@@ -14,6 +14,12 @@
 - Terminal de mercancías, desde los 500 vecinos. Junto a una vía que salga del mapa y con una calle delante, descarga hasta
   240 camiones al día, que dejan la autopista, y lo que llega por ella cuesta un 15 % más en lugar de un 25 %. Cada camión
   va a la más cercana en la que quepa.
+- Barcos, en una pestaña nueva de Transporte. El ferry, desde los 500 vecinos, va de muelle en muelle por el río, la laguna
+  o el mar, con sus líneas, su billete y sus transbordos. Los muelles se enganchan solos a la orilla.
+- Puerto de mercancías, desde los 1.000 vecinos: importar por él cuesta solo un 8 % más. Al río llegan barcazas, que pasan
+  por debajo de los puentes, y descargan 240 camiones al día. Al mar llegan barcos grandes, con el doble, si no hay un puente
+  en medio.
+- Los barcos se ven: vienen de fuera, atracan, descargan y siguen, y se esperan para entrar.
 - Lo que las tiendas de mercancías traen de fuera también viaja en camión.
 - En los cruces, quien gira deja pasar a quien sigue recto, y los coches ya no se atraviesan.
 - El metro cuesta menos al día: 120 cada tren y 25 cada estación.

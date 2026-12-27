@@ -15,6 +15,7 @@ import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Demand;
 import io.github.kikomola.citycraft.core.FirstStep;
+import io.github.kikomola.citycraft.core.Freight;
 import io.github.kikomola.citycraft.core.Hitch;
 import io.github.kikomola.citycraft.core.Landscape;
 import io.github.kikomola.citycraft.core.Land;
@@ -65,6 +66,7 @@ public final class ClientCity {
     private final TransitTool transitTool;
     private final MetroTool metroTool;
     private final TrainTool trainTool;
+    private final BoatTool boatTool;
     private final SunLight sun;
     private final Soundscape sounds;
     private City city;
@@ -72,6 +74,7 @@ public final class ClientCity {
     private Demand demand;
     private Accounts accounts;
     private Trade trade;
+    private List<Freight.Gate> gates = List.of();
     private Land land;
     private Speed speed;
     /** A que velocidad se vuelve al quitar la pausa. */
@@ -137,6 +140,7 @@ public final class ClientCity {
         transitTool = new TransitTool(this);
         metroTool = new MetroTool(this);
         trainTool = new TrainTool(this);
+        boatTool = new BoatTool(this);
         sun = new SunLight(this);
         sounds = new Soundscape(this);
         count();
@@ -178,7 +182,7 @@ public final class ClientCity {
             current.city = current.city.with(change.industry());
             current.count();
         } else if (message instanceof Payloads.TransitChange change && current != null) {
-            boolean dearer = !change.transit().fares().equals(current.city.transit().fares()) || !change.transit().metro().equals(current.city.metro()) || !change.transit().rail().equals(current.city.rail());
+            boolean dearer = !change.transit().fares().equals(current.city.transit().fares()) || !change.transit().metro().equals(current.city.metro()) || !change.transit().rail().equals(current.city.rail()) || !change.transit().boats().equals(current.city.boats());
             Metro before = current.city.metro();
             Rail trains = current.city.rail();
             current.city = current.city.with(change.transit());
@@ -301,6 +305,7 @@ public final class ClientCity {
         }
         accounts = Accounts.of(city, land);
         trade = Trade.of(city, coverage);
+        gates = Freight.gates(city);
         people.refresh();
     }
 
@@ -439,6 +444,10 @@ public final class ClientCity {
         return tramTool;
     }
 
+    public BoatTool boatTool() {
+        return boatTool;
+    }
+
     public TrainTool trainTool() {
         return trainTool;
     }
@@ -468,6 +477,11 @@ public final class ClientCity {
     }
 
     /** Lo que se mueve de cada mercancia. */
+    /** Las terminales de mercancias abiertas. */
+    public List<Freight.Gate> gates() {
+        return gates;
+    }
+
     public Trade trade() {
         return trade;
     }

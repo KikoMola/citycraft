@@ -117,6 +117,13 @@ public final class Land {
                 raise(noise, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 8, CARGO_NOISE);
             }
         });
+        for (Building building : city.utilities().buildings()) {
+            if (building.kind() == BuildingKind.FERRY_PIER) {
+                raise(stops, building.centerX() / Grid.CELL, building.centerZ() / Grid.CELL, 10, 12);
+            } else if (building.kind() == BuildingKind.CARGO_PORT) {
+                raise(noise, building.centerX() / Grid.CELL, building.centerZ() / Grid.CELL, 9, CARGO_NOISE);
+            }
+        }
         for (int i = 0; i < land.value.length; i++) {
             land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
             land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + culture[i] + walks[i] - party[i] + city.districts().in(Road.node(i % Grid.SIZE, i / Grid.SIZE)).value()

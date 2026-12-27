@@ -41,7 +41,7 @@ public enum Milestone {
 
     /** Lo que se puede construir desde aqui. */
     public List<BuildingKind> buildings() {
-        return Arrays.stream(BuildingKind.values()).filter(kind -> kind.zone == null && !kind.isRail() && kind.from == this).toList();
+        return Arrays.stream(BuildingKind.values()).filter(kind -> kind.zone == null && !kind.isTransport() && kind.from == this).toList();
     }
 
     public List<Loan> loans() {

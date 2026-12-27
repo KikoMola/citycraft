@@ -208,7 +208,7 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
    perdía demasiado. Hecho.
 2. **Tren de mercancías.** Cada terminal quita camiones de la autopista y abarata lo que se importa, con un tope al día.
    El juego elige solo el camino más barato. Hecho.
-3. **Barcos.** Ferry por líneas y barcazas bajas en los dos mapas; barcos grandes, solo en el mar.
+3. **Barcos.** Ferry por líneas y barcazas bajas en los dos mapas; barcos grandes, solo en el mar. Hecho.
 4. **Aeropuerto**, de una pieza y en dos tamaños: aeródromo (unas 20 × 8 celdas) y aeropuerto (unas 32 × 12).
 5. **Visitantes y equilibrio.** Llega gente de fuera en tren, barco y avión, gasta en la ciudad y va a los monumentos.
 
@@ -444,6 +444,18 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
   terminales están abiertas (`gates`: con calle y con vía al exterior). `Trade.ship` reparte el dinero, primero lo que se
   importa, y `Traffic.haul` los camiones. Los dos lo hacen por su cuenta, y `Freight.LOAD` es lo que los une.
 - **Los cruces de coches**: `TrafficScenery.untilClash` mira por dónde irán los dos en el siguiente segundo.
+
+## Decidido en los barcos
+
+- **`core/Waterway`** dice por dónde se navega. Sale solo del terreno, que no cambia, y se guarda lo ya mirado. Una celda está
+  abierta si tiene agua en el centro y a los lados, y es ancha, para los barcos grandes, si lo están también las de alrededor.
+- **`core/Boats`** va dentro de `Transit`. `City` no conoce el terreno, así que los caminos se buscan al construir y se guardan
+  con la línea o con el puerto (`Passage`: por dónde se entra y por dónde se sale).
+- Los muelles y los puertos son edificios corrientes con `Site.QUAY`: la entrada en seco, el agua detrás y sin tapar ninguna
+  celda abierta. Un muelle de ferry puede quedar a una celda del agua, y entonces se dibuja una pasarela.
+- Los puentes dejan tres bloques: el ferry y la barcaza caben, y los grandes no (`takesShips`).
+- **`client/Ships`** los mueve y no guarda nada. Van por el medio del cauce y por su derecha, se separan de los muelles en los
+  que no paran y no entran en uno si otro sale de cara. `ShipsTest` comprueba quince minutos que no encallan ni se bloquean.
 
 ## Decidido en el valor del suelo
 

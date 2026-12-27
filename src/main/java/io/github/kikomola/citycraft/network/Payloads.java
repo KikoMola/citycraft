@@ -147,6 +147,9 @@ public final class Payloads {
         public static final int RAIL_LINE = 7;
         public static final int REMOVE_RAIL_LINE = 8;
         public static final int RAIL_CARGO = 9;
+        /** Las paradas de un ferry son los edificios de sus muelles. */
+        public static final int FERRY_LINE = 10;
+        public static final int REMOVE_FERRY_LINE = 11;
         public static final Type<TransitWork> TYPE = new Type<>(CityCraft.id("transit_work"));
         public static final StreamCodec<ByteBuf, TransitWork> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, TransitWork::what,

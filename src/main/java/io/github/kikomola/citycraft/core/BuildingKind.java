@@ -128,11 +128,17 @@ public enum BuildingKind {
     /** El edificio de una central, con su anden. */
     RAIL_TERMINAL(5, 3, 9_000, Milestone.CITY),
     /** Donde descargan los trenes de mercancias. */
-    RAIL_CARGO(5, 4, 16_000, Milestone.CITY);
+    RAIL_CARGO(5, 4, 16_000, Milestone.CITY),
+    /** El muelle de un ferry. */
+    FERRY_PIER(3, 2, 4_000, 25, Milestone.CITY),
+    /** Un puerto de mercancias. */
+    CARGO_PORT(6, 4, 32_000, 160, Milestone.BIG_CITY);
 
     /** Donde se puede poner. */
     public enum Site {
-        ANYWHERE, STREET, SHORE, ZONE
+        ANYWHERE, STREET, SHORE, ZONE,
+        /** Con la entrada en tierra y el agua navegable detras. */
+        QUAY
     }
 
     /** Kilovatios de un aerogenerador donde menos y donde mas sopla. */
@@ -192,6 +198,11 @@ public enum BuildingKind {
         this(width, depth, cost, 0, Site.ANYWHERE, 0, 0, 0, null, 0, null, 0, 0, from, 0, null, List.of(), null, false);
     }
 
+    /** Lo que se pone en la orilla para los barcos. */
+    BuildingKind(int width, int depth, int cost, int upkeep, Milestone from) {
+        this(width, depth, cost, upkeep, Site.QUAY, 0, 0, 0, null, 0, null, 0, 0, from, 0, null, List.of(), null, false);
+    }
+
     /** Una industria especializada: ocupa y emplea lo mismo que una fabrica. */
     BuildingKind(Branch branch, boolean extracts, int load, int water) {
         this(3, 2, 0, 0, Site.ZONE, load, 0, water, Zone.INDUSTRY, 20, null, 0, 0, Milestone.HAMLET, 0, null, List.of(), branch, extracts);
@@ -244,6 +255,11 @@ public enum BuildingKind {
     /** Si es parte de una estacion de tren. */
     public boolean isRail() {
         return this == RAIL_HALT || this == RAIL_TERMINAL || this == RAIL_CARGO;
+    }
+
+    /** Si es parte del transporte, y no un edificio cualquiera de los que se colocan. */
+    public boolean isTransport() {
+        return isRail() || site == Site.QUAY;
     }
 
     /** Si guarda o vende mercancias. */

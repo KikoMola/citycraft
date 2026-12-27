@@ -11,7 +11,7 @@ public final class Freight {
 
     /** Como llega lo de fuera, de lo mas barato a lo mas caro. */
     public enum Way {
-        TRAIN(115), ROAD(125);
+        SHIP(108), TRAIN(115), ROAD(125);
 
         /** Lo que cuesta lo que se importa por aqui, en tanto por ciento de su precio. */
         public final int price;
@@ -26,7 +26,7 @@ public final class Freight {
     }
 
     /**
-     * Un sitio abierto: tiene calle y esta unido con el exterior.
+     * Un sitio abierto: tiene calle y esta unido con el exterior por la via o por el agua.
      *
      * @param trucks los camiones que descarga al dia, como mucho
      */
@@ -45,6 +45,12 @@ public final class Freight {
                 gates.add(new Gate(Way.TRAIN, building, Rail.CARGO));
             }
         }
+        city.boats().ports().forEach((port, passage) -> {
+            Building building = city.utilities().building(port);
+            if (building != null && building.kind() == BuildingKind.CARGO_PORT && hasStreet(city, building)) {
+                gates.add(new Gate(Way.SHIP, building, city.boats().takesShips(city.roads(), port) ? Boats.SHIP : Boats.BARGE));
+            }
+        });
         gates.sort(Comparator.comparing(Gate::way).thenComparingInt(gate -> gate.building().key()));
         return gates;
     }

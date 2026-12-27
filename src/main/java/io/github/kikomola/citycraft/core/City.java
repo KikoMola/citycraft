@@ -121,6 +121,10 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return transit.metro();
     }
 
+    public Boats boats() {
+        return transit.boats();
+    }
+
     public Rail rail() {
         return transit.rail();
     }
@@ -267,6 +271,43 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         List<Metro.Line> all = new ArrayList<>(rail().lines());
         all.set(index, now);
         return pay(0, rail().withLines(all));
+    }
+
+    // --- Barcos ---
+
+    /** Pone una linea de ferry entre muelles. No cuesta nada, que ya se han pagado. */
+    public City addFerryLine(Terrain terrain, Metro.Line plan) {
+        Metro.Route route = boats().lines().size() >= Boats.MOST_LINES || !Boats.isValid(plan) ? null : Boats.plot(terrain, utilities, plan.stops());
+        if (route == null) {
+            return this;
+        }
+        List<Boats.Line> more = new ArrayList<>(boats().lines());
+        more.add(new Boats.Line(plan, route));
+        return with(transit.with(boats().withLines(more)));
+    }
+
+    public City removeFerryLine(int index) {
+        if (index < 0 || index >= boats().lines().size()) {
+            return this;
+        }
+        List<Boats.Line> less = new ArrayList<>(boats().lines());
+        less.remove(index);
+        return with(transit.with(boats().withLines(less)));
+    }
+
+    /** Cambia como es una linea, pero no sus muelles. */
+    public City changeFerryLine(int index, String name, int color, int ferries) {
+        if (index < 0 || index >= boats().lines().size()) {
+            return this;
+        }
+        Boats.Line old = boats().lines().get(index);
+        Metro.Line now = new Metro.Line(old.plan().stops(), name, color, ferries);
+        if (!now.isFine() || now.equals(old.plan())) {
+            return this;
+        }
+        List<Boats.Line> all = new ArrayList<>(boats().lines());
+        all.set(index, new Boats.Line(now, old.route()));
+        return with(transit.with(boats().withLines(all)));
     }
 
     /** Sin las estaciones de tranvia que se han quedado sin via, ni las de metro que se han quedado sin calle. */
@@ -530,7 +571,9 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         // Empieza vacio, aunque donde va hubiera otro lleno.
         Map<Integer, Integer> rest = new HashMap<>(fill);
         rest.remove(draft.building().key());
-        return withFill(rest).pay(kind.cost, roads, utilities.with(draft.building()));
+        City built = withFill(rest).pay(kind.cost, roads, utilities.with(draft.building()));
+        Boats.Passage passage = kind == BuildingKind.CARGO_PORT ? Boats.passage(terrain, roads, draft.building()) : null;
+        return passage == null ? built : built.with(built.transit.with(boats().withPort(built.utilities, draft.building().key(), passage)));
     }
 
     /** Tiende un cable entre dos celdas. Devuelve la misma ciudad si no se puede. */
