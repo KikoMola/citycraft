@@ -122,7 +122,11 @@ public enum BuildingKind {
     HOME_STORE(3, 2, 8_000, 65, 35, 4, 1_500, Milestone.TOWN, Good.FURNITURE, Good.CLOTH, Good.PAPER),
     GAS_STATION(2, 2, 5_500, 45, 25, 4, 1_500, Milestone.CITY, Good.PETROL, Good.DIESEL),
     GARDEN_CENTRE(3, 2, 6_000, 50, 20, 15, 1_500, Milestone.BIG_CITY, Good.FERTILIZER, Good.CROPS, Good.FIREWOOD),
-    DEALERSHIP(3, 3, 14_000, 110, 60, 6, 2_500, Milestone.BIG_CITY, Good.VEHICLES, Good.MACHINES);
+    DEALERSHIP(3, 3, 14_000, 110, 60, 6, 2_500, Milestone.BIG_CITY, Good.VEHICLES, Good.MACHINES),
+    /** El anden de un apeadero, y el de enfrente de una central. Se colocan con la estacion, a los dos lados de la via. */
+    RAIL_HALT(5, 1, 1_500, Milestone.CITY),
+    /** El edificio de una central, con su anden. */
+    RAIL_TERMINAL(5, 3, 9_000, Milestone.CITY);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -181,6 +185,11 @@ public enum BuildingKind {
         this(width, depth, cost, upkeep, Site.STREET, load, 0, water, null, 0, service, serves, reach, from, 0, null, List.of(), null, false);
     }
 
+    /** Lo que se coloca con una estacion. */
+    BuildingKind(int width, int depth, int cost, Milestone from) {
+        this(width, depth, cost, 0, Site.ANYWHERE, 0, 0, 0, null, 0, null, 0, 0, from, 0, null, List.of(), null, false);
+    }
+
     /** Una industria especializada: ocupa y emplea lo mismo que una fabrica. */
     BuildingKind(Branch branch, boolean extracts, int load, int water) {
         this(3, 2, 0, 0, Site.ZONE, load, 0, water, Zone.INDUSTRY, 20, null, 0, 0, Milestone.HAMLET, 0, null, List.of(), branch, extracts);
@@ -228,6 +237,11 @@ public enum BuildingKind {
     /** Si saca algo del terreno. */
     public boolean extracts() {
         return extracts;
+    }
+
+    /** Si es parte de una estacion de tren. */
+    public boolean isRail() {
+        return this == RAIL_HALT || this == RAIL_TERMINAL;
     }
 
     /** Si guarda o vende mercancias. */

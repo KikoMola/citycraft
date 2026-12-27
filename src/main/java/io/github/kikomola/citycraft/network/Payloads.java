@@ -129,26 +129,31 @@ public final class Payloads {
     }
 
     /**
-     * Cliente a servidor: una obra de metro.
+     * Cliente a servidor: una obra de metro o de tren.
      *
      * @param what una de las de abajo
-     * @param cells un tunel, de celda a celda; una estacion o lo que se quita, su celda; una linea, sus estaciones
+     * @param cells un tunel, de celda a celda; una estacion o lo que se quita, su celda; una linea, sus estaciones.
+     *              De tren, una estacion lleva detras a que lado esta
      */
-    public record DigMetro(int what, List<Integer> cells) implements CustomPacketPayload {
+    public record TransitWork(int what, List<Integer> cells) implements CustomPacketPayload {
         public static final int TUNNEL = 0;
         public static final int STATION = 1;
         public static final int REMOVE = 2;
         public static final int LINE = 3;
         /** Quitar una linea: en lugar de celdas, cual es. */
         public static final int REMOVE_LINE = 4;
-        public static final Type<DigMetro> TYPE = new Type<>(CityCraft.id("dig_metro"));
-        public static final StreamCodec<ByteBuf, DigMetro> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, DigMetro::what,
-                ByteBufCodecs.INT.apply(ByteBufCodecs.list(Metro.MOST_STOPS)), DigMetro::cells,
-                DigMetro::new);
+        public static final int RAIL_HALT = 5;
+        public static final int RAIL_TERMINAL = 6;
+        public static final int RAIL_LINE = 7;
+        public static final int REMOVE_RAIL_LINE = 8;
+        public static final Type<TransitWork> TYPE = new Type<>(CityCraft.id("transit_work"));
+        public static final StreamCodec<ByteBuf, TransitWork> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, TransitWork::what,
+                ByteBufCodecs.INT.apply(ByteBufCodecs.list(Metro.MOST_STOPS)), TransitWork::cells,
+                TransitWork::new);
 
         @Override
-        public Type<DigMetro> type() {
+        public Type<TransitWork> type() {
             return TYPE;
         }
     }
@@ -168,10 +173,10 @@ public final class Payloads {
     }
 
     /** Cliente a servidor: cambiar el nombre, el color o los autobuses de una linea. */
-    public record ChangeLine(boolean metro, int index, String name, int color, int buses) implements CustomPacketPayload {
+    public record ChangeLine(Transit.Mode mode, int index, String name, int color, int buses) implements CustomPacketPayload {
         public static final Type<ChangeLine> TYPE = new Type<>(CityCraft.id("change_line"));
         public static final StreamCodec<ByteBuf, ChangeLine> CODEC = StreamCodec.composite(
-                ByteBufCodecs.BOOL, ChangeLine::metro,
+                ByteBufCodecs.fromCodec(GameCodecs.RIDE), ChangeLine::mode,
                 ByteBufCodecs.VAR_INT, ChangeLine::index,
                 ByteBufCodecs.stringUtf8(BusLine.NAME_LENGTH), ChangeLine::name,
                 ByteBufCodecs.INT, ChangeLine::color,

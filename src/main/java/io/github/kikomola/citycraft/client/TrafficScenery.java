@@ -78,6 +78,7 @@ final class TrafficScenery implements AutoCloseable {
     private final List<Car> cars = new ArrayList<>();
     private final List<Bus> buses = new ArrayList<>();
     private final List<Walker> walkers = new ArrayList<>();
+    private final Trains trains = new Trains();
     private Traffic traffic = Traffic.NONE;
     private boolean stale = true;
     private int waited = PATIENCE;
@@ -220,6 +221,7 @@ final class TrafficScenery implements AutoCloseable {
 
     /** Pone en marcha los autobuses que falten y retira los que sobren. Los de una linea que sigue igual no se tocan. */
     private void deploy() {
+        trains.deploy(city.city());
         List<BusLine> lines = city.city().lines();
         buses.removeIf(bus -> bus.line >= traffic.lines().size() || bus.line >= lines.size() || !bus.route.equals(traffic.lines().get(bus.line).route()));
         for (int line = 0; line < Math.min(lines.size(), traffic.lines().size()); line++) {
@@ -563,6 +565,7 @@ final class TrafficScenery implements AutoCloseable {
         };
         tramClock += seconds * pace;
         trams = traffic.trams().at(tramClock);
+        trains.move(seconds * pace);
         drive(seconds, pace);
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
@@ -580,6 +583,7 @@ final class TrafficScenery implements AutoCloseable {
                 Vehicle.tram(out, new Vec3(module.x(), module.y() + 1.05, module.z()).subtract(eye), new Vec3(module.dx(), 0, module.dz()), module.slope(), part);
             }
         }
+        trains.draw(out, eye);
         shelters(out, eye);
         platforms(out, eye);
         entrances(out, eye);
@@ -718,6 +722,7 @@ final class TrafficScenery implements AutoCloseable {
                 Vehicle.lights(out, car.position().subtract(eye), car.heading(), car.slope(), car.kind.length / 2, night, true);
             }
         }
+        trains.drawLights(out, eye, night);
         lights(out, eye, true);
         for (List<Trams.Module> tram : trams) {
             for (int part = 0; part < tram.size(); part += tram.size() - 1) {
@@ -874,6 +879,47 @@ final class TrafficScenery implements AutoCloseable {
         return Double.MAX_VALUE;
     }
 
+    /** El cruce que un coche esta pasando, o -1. */
+    private int meets(Car car) {
+        RoadNetwork network = city.city().roads();
+        int behind = car.forward ? car.road.start() : car.road.end();
+        int node = isCrossing(network, car.node()) ? car.node() : isCrossing(network, behind) ? behind : -1;
+        if (node < 0 || car.kind == Vehicle.BIKE) {
+            return -1;
+        }
+        Vec3 at = car.position();
+        return Math.hypot(at.x - Grid.center(Road.nodeX(node)), at.z - Grid.center(Road.nodeZ(node))) < span(network, node, car.road) + LINE ? node : -1;
+    }
+
+    /** Lo que se adelanta al mirar si dos coches van a chocar, en segundos, y a que distancia lo hacen. */
+    private static final double[] SOON = {0.25, 0.5, 0.8, 1.15};
+    private static final double TOUCH = 3.1;
+
+    /** En un cruce, quien gira deja pasar a quien sigue recto, y si no, pasa el que lleva mas hecho. */
+    private double untilClash(Car car, Map<Integer, List<Car>> meeting) {
+        int node = meets(car);
+        List<Car> here = node < 0 ? List.of() : meeting.getOrDefault(node, List.of());
+        for (Car other : here) {
+            if (other == car || other.road == car.road && other.forward == car.forward || first(car, other)) {
+                continue;
+            }
+            for (double soon : SOON) {
+                Vec3 mine = car.ahead(Math.max(car.speed, 4) * soon + car.kind.length * 0.3);
+                Vec3 there = other.ahead(other.speed * soon);
+                if (Math.abs(mine.y - there.y) < 3 && Math.hypot(mine.x - there.x, mine.z - there.z) < TOUCH + (other.kind.length - 3.6) * 0.3) {
+                    return 0;
+                }
+            }
+        }
+        return Double.MAX_VALUE;
+    }
+
+    /** Si entre dos coches pasa antes el primero. */
+    private static boolean first(Car car, Car other) {
+        int turns = Double.compare(other.turning() > 0.3 ? 1 : 0, car.turning() > 0.3 ? 1 : 0);
+        return turns != 0 ? turns > 0 : car.done != other.done ? car.done > other.done : System.identityHashCode(car) > System.identityHashCode(other);
+    }
+
     /** Los semaforos, en la acera de quien llega. @param night solo las luces, para cuando ya es de noche */
     private void lights(VertexConsumer out, Vec3 eye, boolean night) {
         RoadNetwork network = city.city().roads();
@@ -929,6 +975,13 @@ final class TrafficScenery implements AutoCloseable {
             lanes.computeIfAbsent(lane(car.road, car.forward, car.side), key -> new ArrayList<>()).add(car);
         }
         lanes.values().forEach(lane -> lane.sort(Comparator.comparingDouble(car -> car.done)));
+        Map<Integer, List<Car>> meeting = new HashMap<>();
+        for (Car car : all) {
+            int node = meets(car);
+            if (node >= 0) {
+                meeting.computeIfAbsent(node, key -> new ArrayList<>()).add(car);
+            }
+        }
         for (List<Car> lane : lanes.values()) {
             for (int i = 0; i < lane.size(); i++) {
                 Car car = lane.get(i);
@@ -942,7 +995,7 @@ final class TrafficScenery implements AutoCloseable {
                     }
                 }
                 double room = !trams.isEmpty() && yields(car) ? 0 : ahead == null ? Double.MAX_VALUE : away - (car.kind.length + ahead.kind.length) / 2 - GAP;
-                car.drive(seconds, pace, Math.min(room, Math.min(untilLight(car), Math.min(untilSign(car, all), untilRing(car, all)))));
+                car.drive(seconds, pace, Math.min(room, Math.min(untilLight(car), Math.min(untilSign(car, all), Math.min(untilRing(car, all), untilClash(car, meeting))))));
             }
         }
         RoadNetwork network = city.city().roads();

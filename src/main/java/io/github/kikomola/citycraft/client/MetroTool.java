@@ -10,6 +10,7 @@ import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Grid;
 import io.github.kikomola.citycraft.core.Metro;
 import io.github.kikomola.citycraft.core.Road;
+import io.github.kikomola.citycraft.core.Transit;
 import io.github.kikomola.citycraft.network.Payloads;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -163,7 +164,7 @@ public final class MetroTool implements LineEditor {
     }
 
     private static void dig(int what, List<Integer> cells) {
-        PacketDistributor.sendToServer(new Payloads.DigMetro(what, cells));
+        PacketDistributor.sendToServer(new Payloads.TransitWork(what, cells));
     }
 
     public void press() {
@@ -177,8 +178,8 @@ public final class MetroTool implements LineEditor {
                     clicking = false;
                 }
             }
-            case STATION -> dig(Payloads.DigMetro.STATION, List.of(hover));
-            case REMOVE -> dig(Payloads.DigMetro.REMOVE, List.of(hover));
+            case STATION -> dig(Payloads.TransitWork.STATION, List.of(hover));
+            case REMOVE -> dig(Payloads.TransitWork.REMOVE, List.of(hover));
             case LINE -> {
                 chosen = NONE;
                 if (stops.size() >= 2 && hover == stops.getLast()) {
@@ -203,7 +204,7 @@ public final class MetroTool implements LineEditor {
             anchor = clicking ? anchor : NONE;
             return;
         }
-        dig(Payloads.DigMetro.TUNNEL, List.of(anchor, hover));
+        dig(Payloads.TransitWork.TUNNEL, List.of(anchor, hover));
         anchor = clicking ? hover : NONE;
     }
 
@@ -269,7 +270,7 @@ public final class MetroTool implements LineEditor {
 
     private void change(String name, int color, int trains) {
         if (chosen() != NONE) {
-            PacketDistributor.sendToServer(new Payloads.ChangeLine(true, chosen, name, color, trains));
+            PacketDistributor.sendToServer(new Payloads.ChangeLine(Transit.Mode.METRO, chosen, name, color, trains));
         }
     }
 
@@ -297,7 +298,7 @@ public final class MetroTool implements LineEditor {
     @Override
     public void finish() {
         if (canFinish()) {
-            dig(Payloads.DigMetro.LINE, List.copyOf(stops));
+            dig(Payloads.TransitWork.LINE, List.copyOf(stops));
             stops.clear();
         }
     }
@@ -305,7 +306,7 @@ public final class MetroTool implements LineEditor {
     @Override
     public void removeChosen() {
         if (chosen() != NONE) {
-            dig(Payloads.DigMetro.REMOVE_LINE, List.of(chosen));
+            dig(Payloads.TransitWork.REMOVE_LINE, List.of(chosen));
             chosen = NONE;
         }
     }

@@ -29,7 +29,7 @@ public final class Landscape {
     private static final int PYLON_ROOM = 4;
 
     public enum Paving {
-        ASPHALT, TRAM, BUS, BIKE, PARKING, DIRT, SIDEWALK, PLAZA, MEDIAN, VERGE,
+        ASPHALT, TRAM, BUS, BIKE, PARKING, DIRT, RAIL, SIDEWALK, PLAZA, MEDIAN, VERGE,
         /** La pantalla que quita el ruido a una autopista. */
         WALL,
         /** El solar de un edificio. */
@@ -490,6 +490,9 @@ public final class Landscape {
             if (here != RoadType.Extra.NONE) {
                 return here == RoadType.Extra.BIKE ? Paving.BIKE : here == RoadType.Extra.BUS ? Paving.BUS : here == RoadType.Extra.TRAM ? Paving.TRAM : hasParking(road) ? Paving.PARKING : Paving.SIDEWALK;
             }
+        }
+        if (type == RoadType.RAIL) {
+            return Paving.RAIL;
         }
         if (type == RoadType.PEDESTRIAN) {
             return Paving.PLAZA;

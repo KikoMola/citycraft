@@ -37,8 +37,13 @@ final class Passengers {
      * @param share de cada cien a los que les va bien, los que la cogen
      * @param room  viajeros al dia que caben
      * @param waiting lo que se espera de media en la parada
+     * @param abroad si su primera parada es fuera de la ciudad
      */
-    record Ride(Transit.Mode mode, List<Integer> stops, int[] legs, boolean loop, double share, int room, int waiting) {
+    record Ride(Transit.Mode mode, List<Integer> stops, int[] legs, boolean loop, double share, int room, int waiting, boolean abroad) {
+        Ride(Transit.Mode mode, List<Integer> stops, int[] legs, boolean loop, double share, int room, int waiting) {
+            this(mode, stops, legs, loop, share, room, waiting, false);
+        }
+
         int size() {
             return stops.size();
         }
@@ -122,11 +127,25 @@ final class Passengers {
     }
 
     Way way(Building place) {
-        int count = nodes.length;
-        int[] foot = new int[count];
-        for (int stop = 0; stop < count; stop++) {
+        int[] foot = new int[nodes.length];
+        for (int stop = 0; stop < foot.length; stop++) {
             foot[stop] = walk(stop, place);
         }
+        return way(foot, false);
+    }
+
+    /** Como salir de la ciudad: con llegar a donde acaba una linea que va fuera, ya esta. */
+    Way abroad() {
+        int[] foot = new int[nodes.length];
+        for (int stop = 0; stop < foot.length; stop++) {
+            foot[stop] = rides.get(rideOf[stop]).abroad && stop == first[rideOf[stop]] ? 0 : NEVER;
+        }
+        return way(foot, true);
+    }
+
+    /** @param abroad si cuentan los trenes que van fuera */
+    private Way way(int[] foot, boolean abroad) {
+        int count = nodes.length;
         int[][] cost = new int[MOST_BOARDINGS][];
         int[][] leave = new int[MOST_BOARDINGS][];
         int[][] next = new int[MOST_BOARDINGS][];
@@ -150,7 +169,7 @@ final class Passengers {
             Arrays.fill(cost[round], NEVER);
             for (int ride = 0; ride < rides.size(); ride++) {
                 Ride line = rides.get(ride);
-                if (line.share <= 0) {
+                if (line.share <= 0 || line.abroad && !abroad) {
                     continue;
                 }
                 for (int from = 0; from < line.size(); from++) {
@@ -176,7 +195,15 @@ final class Passengers {
      * @return cuantos, en centesimas
      */
     long board(Building home, Building place, Way way, int driving, long going) {
-        if (nodes.length == 0 || going == 0 || Math.hypot(home.centerX() - place.centerX(), home.centerZ() - place.centerZ()) < NEAR * Grid.CELL) {
+        if (Math.hypot(home.centerX() - place.centerX(), home.centerZ() - place.centerZ()) < NEAR * Grid.CELL) {
+            return 0;
+        }
+        return board(home, way, driving, going);
+    }
+
+    /** Lo mismo, a donde lleve ese camino. */
+    long board(Building home, Way way, int driving, long going) {
+        if (nodes.length == 0 || going == 0) {
             return 0;
         }
         int[] last = way.cost[MOST_BOARDINGS - 1];

@@ -200,7 +200,25 @@ Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
 4. **Transbordos, panel de líneas y billetes**, con un precio por tipo de transporte y sin cocheras. Hasta 16 líneas. Hecho.
 5. **Metro**, desde los 1.000 vecinos. Hecho.
 
-Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis, monorraíl y teleférico.
+## Noveno bloque: la 0.5
+
+Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender solo de la autopista.
+
+1. **Vías y tren de pasajeros**, con los arreglos de la 0.4 por delante: coches que se solapan al girar y el metro, que
+   perdía demasiado. Hecho.
+2. **Tren de mercancías.** Cada terminal quita camiones de la autopista y abarata lo que se importa, con un tope al día.
+   El juego elige solo el camino más barato.
+3. **Barcos.** Ferry por líneas y barcazas bajas en los dos mapas; barcos grandes, solo en el mar.
+4. **Aeropuerto**, de una pieza y en dos tamaños: aeródromo (unas 20 × 8 celdas) y aeropuerto (unas 32 × 12).
+5. **Visitantes y equilibrio.** Llega gente de fuera en tren, barco y avión, gasta en la ciudad y va a los monumentos.
+
+- **No hay pasos a nivel**: el dueño los ve complejos. Una vía y una carretera solo se cruzan por puente o por túnel.
+- Las vías son siempre dobles y se trazan libres. Si llegan al borde del mapa, quedan unidas con el exterior.
+- Las líneas de dentro las hace el jugador; los trenes de fuera llegan solos.
+- Se abre con 500 vecinos el tren, la terminal de mercancías y el ferry; con 1.000, el puerto de carga y el aeródromo; con
+  2.000, el aeropuerto grande.
+- Fuera: señales y horarios de tren, diseñar aviones o barcos, metro en superficie, taxis, monorraíl, teleférico y cocheras.
+- **Hasta la 1.0 no hay que cuidar las partidas de versiones anteriores**: aún no juega nadie. El guardado puede cambiar.
 
 ## Decidido en los objetivos
 
@@ -409,6 +427,20 @@ Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis,
 - **`client/MetroTool`** apunta al plano de las vías y no al terreno, menos al poner una estación.
 - **`client/LineEditor`** es lo que comparten las líneas de autobús y de metro en el panel.
 - Las bocas buscan sitio en la acera más cercana, porque en un cruce no caben (`TrafficScenery.placeEntrances`).
+
+## Decidido en el tren
+
+- **Una vía es una carretera** de la clase `RoadType.RAIL`: así hereda las cuestas, los puentes, los túneles, el guardado y la
+  demolición. `RoadDraft.mixes` no deja que comparta nodo con una carretera, y `Traffic` no la cuenta.
+- **`core/Rail`** va dentro de `Transit`: estaciones, líneas (las mismas `Metro.Line`) y recorridos. Los trenes no hacen curvas
+  de más de 45 grados, pero pueden dar la vuelta en una estación.
+- **Una estación** es una celda de vía con dos edificios, uno a cada lado (`RAIL_HALT` y `RAIL_TERMINAL`), que se ponen y se
+  quitan juntos. Necesita cuatro tramos rectos; si hay un escalón, `Rail.level` los iguala.
+- **Hacia fuera**, `Rail.extend` alarga la vía al llegar al borde y `trim` la quita. Por cada salida llega un tren a la central
+  más cercana (`Rail.regionals`), y para `Passengers` es una línea más que acaba fuera.
+- **`client/Trains`** mueve los trenes que se ven, y no guarda nada. Donde uno da la vuelta, los demás esperan lejos, porque al
+  salir cambia de vía. Si se bloquean en corro, a los 25 segundos uno sigue. `TrainsTest` los hace circular veinte minutos.
+- **Los cruces de coches**: `TrafficScenery.untilClash` mira por dónde irán los dos en el siguiente segundo.
 
 ## Decidido en el valor del suelo
 

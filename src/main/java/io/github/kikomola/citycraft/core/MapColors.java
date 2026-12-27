@@ -44,6 +44,9 @@ public final class MapColors {
         if (paving == Landscape.Paving.DIRT) {
             return 0x947A41;
         }
+        if (paving == Landscape.Paving.RAIL) {
+            return 0x6E6A66;
+        }
         if (paving == Landscape.Paving.PLAZA) {
             return 0x9A6C57;
         }

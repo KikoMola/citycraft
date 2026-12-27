@@ -121,6 +121,14 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return transit.metro();
     }
 
+    public Rail rail() {
+        return transit.rail();
+    }
+
+    private City pay(long cost, Rail now) {
+        return with(step, money - cost, population, budget).with(transit.with(now));
+    }
+
     private City pay(long cost, Metro now) {
         return with(step, money - cost, population, budget).with(transit.with(now));
     }
@@ -190,11 +198,86 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return pay(0, metro().withLines(all));
     }
 
+    // --- Tren ---
+
+    /** Pone una estacion de tren. Devuelve la misma ciudad si no se puede. */
+    public City addRailStation(Terrain terrain, int node, Rail.Station station) {
+        if (rail().stations().containsKey(node)) {
+            return this;
+        }
+        Rail.Draft draft = Rail.draft(terrain, this, node, station);
+        if (!draft.isValid()) {
+            return this;
+        }
+        Utilities now = utilities;
+        for (Building building : draft.buildings()) {
+            now = now.with(building);
+        }
+        Map<Integer, Rail.Station> more = new HashMap<>(rail().stations());
+        more.put(node, station);
+        return pay(draft.cost(), Rail.level(roads, node), now).with(transit.with(rail().withStations(more)));
+    }
+
+    public City removeRailStation(int node) {
+        Rail.Station station = rail().stations().get(node);
+        if (station == null) {
+            return this;
+        }
+        Utilities left = utilities;
+        for (int key : Rail.lots(node, station, utilities)) {
+            left = left.without(key);
+        }
+        Map<Integer, Rail.Station> less = new HashMap<>(rail().stations());
+        less.remove(node);
+        return pay(-railRefund(station), roads, left).with(transit.with(rail().withStations(less)));
+    }
+
+    private static long railRefund(Rail.Station station) {
+        return ((station.big() ? BuildingKind.RAIL_TERMINAL : BuildingKind.RAIL_HALT).cost + BuildingKind.RAIL_HALT.cost) / 2;
+    }
+
+    /** Pone una linea de tren. No cuesta nada, que ya se han pagado las vias y las estaciones. */
+    public City addRailLine(Metro.Line line) {
+        if (rail().lines().size() >= Rail.MOST_LINES || !rail().isValid(roads, line)) {
+            return this;
+        }
+        List<Metro.Line> more = new ArrayList<>(rail().lines());
+        more.add(line);
+        return pay(0, rail().withLines(more));
+    }
+
+    public City removeRailLine(int index) {
+        if (index < 0 || index >= rail().lines().size()) {
+            return this;
+        }
+        List<Metro.Line> less = new ArrayList<>(rail().lines());
+        less.remove(index);
+        return pay(0, rail().withLines(less));
+    }
+
+    /** Cambia como es una linea, pero no sus estaciones. */
+    public City changeRailLine(int index, String name, int color, int trains) {
+        if (index < 0 || index >= rail().lines().size()) {
+            return this;
+        }
+        Metro.Line now = new Metro.Line(rail().lines().get(index).stops(), name, color, trains);
+        if (!now.isFine() || now.equals(rail().lines().get(index))) {
+            return this;
+        }
+        List<Metro.Line> all = new ArrayList<>(rail().lines());
+        all.set(index, now);
+        return pay(0, rail().withLines(all));
+    }
+
     /** Sin las estaciones de tranvia que se han quedado sin via, ni las de metro que se han quedado sin calle. */
     private City withoutLostStations() {
         Set<Integer> mouths = new HashSet<>(metro().stations());
         if (mouths.removeIf(node -> !Metro.canStop(roads, node))) {
             return with(transit.with(metro().withStations(mouths))).withoutLostStations();
+        }
+        Integer lost = rail().stations().keySet().stream().filter(node -> Rail.track(roads, node) < 0).sorted().findFirst().orElse(null);
+        if (lost != null) {
+            return removeRailStation(lost).withoutLostStations();
         }
         Map<Integer, Boolean> left = new HashMap<>(stations);
         left.keySet().removeIf(node -> !Trams.canStop(roads, node));
@@ -359,11 +442,15 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
 
     /** Construye una carretera. Devuelve la misma ciudad si no se puede. */
     public City build(Terrain terrain, RoadOrder order) {
-        if (!order.type().buildable) {
+        if (!order.type().buildable || order.type() == RoadType.RAIL && !budget.reached(Rail.FROM)) {
             return this;
         }
         RoadDraft draft = RoadDraft.of(terrain, this, order);
-        return draft.isValid() ? pay(draft.cost(), roads.with(draft.roads(), draft.levels()), utilities).withoutLostStations() : this;
+        if (!draft.isValid()) {
+            return this;
+        }
+        RoadNetwork now = roads.with(draft.roads(), draft.levels());
+        return pay(draft.cost(), order.type() == RoadType.RAIL ? Rail.extend(terrain, now) : now, utilities).withoutLostStations();
     }
 
     /** Decide lo que se hace en un cruce. No cuesta nada. Devuelve la misma ciudad si no cambia. */
@@ -426,7 +513,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
             return this;
         }
         List<Integer> keys = gone.stream().map(Road::key).toList();
-        return pay(-(ring == null ? gone.stream().mapToLong(City::refund).sum() : refund(road)), roads.without(keys), utilities).withoutLostStations();
+        return pay(-(ring == null ? gone.stream().mapToLong(City::refund).sum() : refund(road)), road.type() == RoadType.RAIL ? Rail.trim(roads.without(keys)) : roads.without(keys), utilities).withoutLostStations();
     }
 
     /** Coloca un edificio con su esquina en una celda. Devuelve la misma ciudad si no se puede. */
@@ -464,12 +551,19 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         if (building == null && !utilities.pylons().contains(cell)) {
             return utilities.hasPipe(cell) ? pay(-clearRefund(cell), roads, utilities.withoutPipes(cell)) : this;
         }
+        if (building != null && building.kind().isRail()) {
+            return removeRailStation(rail().stationOf(roads, building));
+        }
         return pay(-clearRefund(cell), roads, utilities.without(building == null ? cell : building.key()));
     }
 
     /** Lo que se recupera al quitar lo que hay en una celda. */
     public long clearRefund(int cell) {
         Building building = utilities.at(cell);
+        if (building != null && building.kind().isRail()) {
+            Rail.Station station = rail().stations().get(rail().stationOf(roads, building));
+            return station == null ? 0 : railRefund(station);
+        }
         return building != null ? building.refund() : utilities.pylons().contains(cell) ? LineDraft.PYLON_COST / 2
                 : utilities.pipes().stream().filter(pipe -> pipe.touches(cell)).count() * PipeDraft.COST / 2;
     }

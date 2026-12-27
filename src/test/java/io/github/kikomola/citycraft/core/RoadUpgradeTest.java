@@ -15,7 +15,7 @@ class RoadUpgradeTest {
 
     /** Una calle de este a oeste con otra que la cruza por la mitad. */
     private static City crossed(RoadType type) {
-        return new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).build(PLAINS, new RoadOrder(type, X, Z, X + 20, Z, false))
+        return new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 1_000_000, 0, Budget.START.turn(0, 1_000)).build(PLAINS, new RoadOrder(type, X, Z, X + 20, Z, false))
                 .build(PLAINS, new RoadOrder(RoadType.STREET, X + 10, Z - 6, X + 10, Z + 6, false));
     }
 
@@ -92,7 +92,7 @@ class RoadUpgradeTest {
     void newRoadsSurviveSaving() {
         for (RoadType type : RoadType.values()) {
             if (type.buildable && type != RoadType.RAMP) {
-                RoadNetwork network = new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).build(PLAINS, new RoadOrder(type, X + 6, Z, X, Z, false)).roads();
+                RoadNetwork network = new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 1_000_000, 0, Budget.START.turn(0, 1_000)).build(PLAINS, new RoadOrder(type, X + 6, Z, X, Z, false)).roads();
                 assertEquals(6, network.roads().size(), type.id());
                 assertEquals(network, RoadNetwork.unpack(network.packRoads(), network.packLevels()), type.id());
             }

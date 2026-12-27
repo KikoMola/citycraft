@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  * por el camino mas corto. No se guarda: sale de lo construido y de los vecinos.
  */
 public final class Traffic {
-    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), List.of(), 0, 0, RoadNetwork.EMPTY);
+    public static final Traffic NONE = new Traffic(Map.of(), Map.of(), Map.of(), 0, 0, 0, List.of(), Trams.NONE, List.of(), List.of(), List.of(), 0, 0, RoadNetwork.EMPTY);
     /** Viajes al dia, de ida, por cada cien vecinos. */
     private static final int TRIPS = 60;
     /** De ellos, los que van fuera de la ciudad. */
@@ -50,6 +50,7 @@ public final class Traffic {
     private final Trams trams;
     private final List<Integer> tramRiders;
     private final List<Integer> metroRiders;
+    private final List<Integer> trainRiders;
     private final int income;
     private final int changes;
     private final RoadNetwork network;
@@ -84,7 +85,7 @@ public final class Traffic {
     public record Line(@Nullable Route route, int riders) {
     }
 
-    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, List<Integer> metroRiders, int income, int changes, RoadNetwork network) {
+    private Traffic(Map<Integer, Integer> loads, Map<Integer, Integer> turning, Map<Integer, Double> queues, int trips, int jam, int cyclists, List<Line> lines, Trams trams, List<Integer> tramRiders, List<Integer> metroRiders, List<Integer> trainRiders, int income, int changes, RoadNetwork network) {
         this.loads = loads;
         this.turning = turning;
         this.queues = queues;
@@ -95,6 +96,7 @@ public final class Traffic {
         this.trams = trams;
         this.tramRiders = tramRiders;
         this.metroRiders = metroRiders;
+        this.trainRiders = trainRiders;
         this.income = income;
         this.changes = changes;
         this.network = network;
@@ -117,6 +119,11 @@ public final class Traffic {
     /** Viajeros al dia de cada linea de metro. */
     public List<Integer> metroRiders() {
         return metroRiders;
+    }
+
+    /** Viajeros al dia de cada linea de tren, y detras, de los que vienen de fuera por cada salida. */
+    public List<Integer> trainRiders() {
+        return trainRiders;
     }
 
     /** Viajeros al dia de cada linea de tranvia. */
@@ -252,6 +259,7 @@ public final class Traffic {
         List<Passengers.Way> ways = places.stream().map(passengers::way).toList();
         Road border = graph.border();
         Tree outside = border == null ? null : graph.tree(border);
+        Passengers.Way away = passengers.abroad();
         long total = 0;
         long bikes = 0;
         for (Building home : homes) {
@@ -262,7 +270,9 @@ public final class Traffic {
             // En centesimas de viaje, para no perder los de las casas pequenas.
             long people = (long) city.population() * home.room() * TRIPS / housing;
             long abroad = outside == null ? 0 : trees.isEmpty() ? people : people * ABROAD / 100;
-            total += abroad == 0 ? 0 : graph.travel(outside, door, abroad, load);
+            if (abroad > 0) {
+                total += graph.travel(outside, door, abroad - passengers.board(home, away, graph.driving(outside, door), abroad), load);
+            }
             for (int i = 0; i < CHOICES && !trees.isEmpty(); i++) {
                 int place = (int) Math.floorMod(Noise.hash(home.key(), i, 21), (long) trees.size());
                 long going = (people - abroad) / CHOICES;
@@ -300,8 +310,10 @@ public final class Traffic {
         }
         List<Integer> aboard = new ArrayList<>();
         List<Integer> under = new ArrayList<>();
+        List<Integer> trains = new ArrayList<>();
+        int metro = routes.size() + trams.lines().size();
         for (int i = routes.size(); i < passengers.riders.length; i++) {
-            (i < routes.size() + trams.lines().size() ? aboard : under).add((int) (passengers.riders[i] / 100));
+            (i < metro ? aboard : i < metro + city.metro().lines().size() ? under : trains).add((int) (passengers.riders[i] / 100));
         }
         Map<Integer, Integer> turning = new HashMap<>();
         for (int move = 0; move < graph.moves.length; move++) {
@@ -310,8 +322,8 @@ public final class Traffic {
             }
         }
         Map<Integer, Double> queues = graph.queues(loads, turning);
-        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, under, passengers.income(), (int) (passengers.changed / 100), city.roads());
-        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, under, traffic.income, traffic.changes, city.roads());
+        Traffic traffic = new Traffic(loads, turning, queues, (int) (total / 100), 0, (int) (bikes / 100), lines, trams, aboard, under, trains, passengers.income(), (int) (passengers.changed / 100), city.roads());
+        return new Traffic(loads, turning, queues, traffic.trips, traffic.countJam(graph), traffic.cyclists, lines, trams, aboard, under, trains, traffic.income, traffic.changes, city.roads());
     }
 
     /** De cada cien, los que suma al autobus que vaya siempre por su carril. */
@@ -321,7 +333,7 @@ public final class Traffic {
     private static final int BIKE_SHARE = 35;
     private static final int BIKE_REACH = 45;
 
-    /** Primero los autobuses y luego los tranvias, en su orden. */
+    /** Los autobuses, los tranvias, el metro, los trenes y los que vienen de fuera, en su orden. */
     private static List<Passengers.Ride> rides(City city, List<Route> routes, Trams trams) {
         List<Passengers.Ride> rides = new ArrayList<>();
         for (int i = 0; i < routes.size(); i++) {
@@ -369,7 +381,28 @@ public final class Traffic {
             rides.add(new Passengers.Ride(Transit.Mode.METRO, route.stops().stream().map(route.cells()::get).toList(), legs, false, Transit.Mode.METRO.share, line.trains() * Metro.ROOM,
                     Math.min(MOST_WAIT, Arrays.stream(legs).sum() / line.trains())));
         }
+        for (Metro.Line line : city.rail().lines()) {
+            Metro.Route route = city.rail().route(city.roads(), line.stops());
+            int[] legs = route == null ? new int[0] : train(route);
+            rides.add(new Passengers.Ride(Transit.Mode.TRAIN, route == null ? List.of() : route.stops().stream().map(route.cells()::get).toList(), legs, false, route == null ? 0 : Transit.Mode.TRAIN.share, line.trains() * Rail.ROOM,
+                    Math.min(MOST_WAIT, Arrays.stream(legs).sum() / line.trains())));
+        }
+        for (Rail.Regional regional : city.rail().regionals(city.roads())) {
+            rides.add(new Passengers.Ride(Transit.Mode.TRAIN, List.of(regional.exit(), regional.station()), train(regional.route()), false, Transit.Mode.TRAIN.share, REGIONALS * Rail.ROOM, MOST_WAIT / 2, true));
+        }
         return rides;
+    }
+
+    /** Cuantos trenes de fuera llegan al dia por cada salida. */
+    public static final int REGIONALS = 2;
+
+    /** Lo que tarda un tren de cada estacion a la siguiente. */
+    private static int[] train(Metro.Route route) {
+        int[] legs = new int[route.stops().size() - 1];
+        for (int i = 0; i < legs.length; i++) {
+            legs[i] = (int) (route.length(route.stops().get(i), route.stops().get(i + 1)) * 100 / Rail.SPEED) + STOPPING_TIME;
+        }
+        return legs;
     }
 
     /** Lo que se pierde en cada parada, lo deprisa que va un tranvia y lo mas que se espera. */
@@ -409,7 +442,7 @@ public final class Traffic {
 
         Graph(RoadNetwork network) {
             this.network = network;
-            List<Road> sorted = network.roads().stream().sorted(Comparator.comparingInt(Road::key)).toList();
+            List<Road> sorted = network.roads().stream().filter(road -> road.type() != RoadType.RAIL).sorted(Comparator.comparingInt(Road::key)).toList();
             roads = new Road[sorted.size() * 2];
             forward = new boolean[roads.length];
             int count = 0;

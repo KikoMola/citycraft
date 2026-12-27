@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## 0.5.0
+
+- Tren, desde los 500 vecinos. Las vías se trazan como las carreteras y son siempre dobles: suben, bajan, hacen curvas y
+  se bifurcan. Las calles solo las cruzan por encima (V) o por debajo (X), sin pasos a nivel.
+- Dos estaciones, el apeadero y la central, que se enganchan solas a una vía recta. El ratón elige a qué lado queda el
+  edificio.
+- Las líneas de tren se hacen de estación en estación, con su nombre, su color, sus trenes y su billete, y se puede cambiar
+  a ellas desde el autobús, el tranvía o el metro.
+- Si una vía llega al borde del mapa, sigue fuera y vienen trenes a la central. Parte de los que trabajan en otra ciudad
+  deja la autopista.
+- Los trenes se ven: paran en cada estación, se esperan unos a otros y cambian de vía al dar la vuelta.
+- En los cruces, quien gira deja pasar a quien sigue recto, y los coches ya no se atraviesan.
+- El metro cuesta menos al día: 120 cada tren y 25 cada estación.
+
 ## 0.4.0
 
 - Mejorar lo ya hecho: con esta pestaña de Carreteras se cambia de clase una vía entera, de un cruce al siguiente, con un

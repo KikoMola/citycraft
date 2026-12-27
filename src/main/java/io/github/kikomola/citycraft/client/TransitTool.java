@@ -6,7 +6,7 @@ import java.util.Locale;
 public final class TransitTool {
     /** Las pestanas, en su orden. */
     public enum Page {
-        BUS, TRAM, METRO, LINES;
+        BUS, TRAM, METRO, TRAIN, LINES;
 
         public String key() {
             return "citycraft.transit." + name().toLowerCase(Locale.ROOT);
@@ -33,5 +33,6 @@ public final class TransitTool {
         page = wanted;
         city.busTool().drop();
         city.metroTool().drop();
+        city.trainTool().drop();
     }
 }

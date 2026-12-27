@@ -237,6 +237,7 @@ final class TerrainPainter {
             case BIKE -> half ? Blocks.CUT_COPPER_SLAB : Blocks.CUT_COPPER;
             case DIRT -> Blocks.SPRUCE_PLANKS; // en un puente; en el suelo es un camino
             case PLAZA -> half ? Blocks.BRICK_SLAB : Blocks.BRICKS;
+            case RAIL -> half ? Blocks.COBBLESTONE_SLAB : Blocks.COBBLESTONE;
             case PARKING -> half ? Blocks.STONE_SLAB : Blocks.STONE;
             default -> half ? Blocks.SMOOTH_STONE_SLAB : Blocks.SMOOTH_STONE;
         }).defaultBlockState();

@@ -45,7 +45,7 @@ public record RoundaboutDraft(Roundabout roundabout, List<Integer> removed, Map<
             if (road.isOver() || road.isUnder() || road.type().ring > 0) {
                 here = RoadDraft.Problem.BLOCKED;
             } else if (startIn && endIn) {
-                here = road.type().isHighway() || road.type() == RoadType.RAMP || road.type().hasTram() ? RoadDraft.Problem.BLOCKED : null;
+                here = road.type().isHighway() || road.type() == RoadType.RAMP || road.type() == RoadType.RAIL || road.type().hasTram() ? RoadDraft.Problem.BLOCKED : null;
                 removed.add(road.key());
             } else if (startIn || endIn) {
                 int port = startIn ? road.start() : road.end();

@@ -40,7 +40,9 @@ public record Silhouette(int x, int z, int width, int depth, int top, int side, 
 
     private static List<Silhouette> trace(Building building) {
         Sketch sketch = new Sketch(building);
-        if (building.kind().zone != null) {
+        if (building.kind().isRail()) {
+            Stations.paint(sketch, building);
+        } else if (building.kind().zone != null) {
             ZonePainter.paint(sketch, building);
         } else if (building.kind().isTrade()) {
             Depots.paint(sketch, building);

@@ -52,7 +52,9 @@ public enum RoadType {
     STREET_BIKE(STREET, Extra.BIKE, 60, 3, 3, 5, 9, 12),
     AVENUE_BIKE(AVENUE, Extra.BIKE, 150, 7, 7, 9, 12, 12),
     /** Una autopista que apenas se oye. */
-    HIGHWAY_WALLS(HIGHWAY, Extra.WALLS, 300, 12, 11, 12, 12, 12);
+    HIGHWAY_WALLS(HIGHWAY, Extra.WALLS, 300, 12, 11, 12, 12, 12),
+    /** Una via de tren, siempre doble. No se junta con las carreteras: las cruza por encima o por debajo. */
+    RAIL(1, 1, false, true, 130, 0, 4, 4, 4, 1);
 
     /** Lo que puede llevar una carretera ademas de sus carriles. */
     public enum Extra {
@@ -200,6 +202,7 @@ public enum RoadType {
             case DIRT_ROAD, PEDESTRIAN -> LANES[0];
             case BOULEVARD -> new double[] {2.5, 5.5, 8.5};
             case HIGHWAY_ONE_WAY -> new double[] {-1.8, 1.8};
+            case RAIL -> new double[] {2};
             default -> LANES[base.ordinal()];
         };
     }
@@ -226,7 +229,7 @@ public enum RoadType {
 
     /** Si circulan coches y autobuses. */
     public boolean hasCars() {
-        return this != PEDESTRIAN;
+        return this != PEDESTRIAN && this != RAIL;
     }
 
     /** Si para quien circula es la misma carretera que otra, y donde se unen no hay un cruce. */
