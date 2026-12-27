@@ -228,12 +228,12 @@ Aprobado por el dueño, en este orden.
 1. **Modo creativo**, elegido al fundar y sin vuelta atrás, y los viajes al trabajo a todos los edificios. Hecho.
 2. **Comprar terreno por casillas.** Lo pidió al aprobar el plan. Su vista, con menos detalle, para no ahogar el PC.
    Hecho.
-3. **Logros**: contadores de la ciudad, y una segunda pestaña en el panel de objetivos (O).
+3. **Logros**: contadores de la ciudad, y una segunda pestaña en el panel de objetivos (O). Hecho.
 4. **Diez maravillas**, una de cada por ciudad y caras. Cada una se abre con su logro, sin pedir además vecinos, y tiene
    un efecto en toda la ciudad. Primero cinco: Instituto de la Vida (enterrar a 2.000), Estadio Olímpico (12 sitios de
-   deporte y el estadio), Gran Biblioteca (3.000 graduados), Torre Vigía (100 incendios apagados) y Palacio de Justicia
+   deporte y el estadio), Gran Biblioteca (3.000 graduados), Torre Vigía (15 incendios apagados) y Palacio de Justicia
    (60 días con policía en toda la ciudad).
-5. Las otras cinco: Gran Intercambiador (100.000 viajeros), Palacio de Exposiciones (20.000 mercancías exportadas), Árbol
+5. Las otras cinco: Gran Intercambiador (50.000 viajeros), Palacio de Exposiciones (20.000 mercancías exportadas), Árbol
    Milenario (30 parques y poca contaminación), Corona Solar (60 días sin carbón) y Gran Noria (50.000 visitantes).
 6. **Equilibrio, repaso, versión 1.0.0 y wiki.** Un hito más, hacia los 8.000 vecinos, si se ve que se puede llegar.
 
@@ -258,6 +258,16 @@ Aprobado por el dueño, en este orden.
   coches, ni sombras. Al salir se vuelve adonde se estaba. Fuera de esa vista no hay nada de poco detalle.
 - Una vía llega al exterior si desde su casilla se sale del mapa en línea recta sin volver a pisar terreno propio ni cruzar
   la autopista (`Rail.leadsOut`). El tramo de fuera son vías de verdad, así que al comprar la casilla ya están puestas.
+
+## Decidido en los logros
+
+- **`core/Feat`** dice qué se cuenta y hasta dónde, y `core/Feats`, por dónde va la ciudad. Van dentro del presupuesto, que
+  ya viaja al cliente en cada turno.
+- Hay tres clases: lo que se suma (en partes de unidad, para no perder lo poco de cada turno), los días seguidos, que
+  vuelven a cero al fallar y cuentan desde los 500 vecinos, y lo que se tiene ahora.
+- Cada día se muere y acaba los estudios uno de cada cien vecinos atendidos. Son cifras para contar: no quitan a nadie.
+- Medido con unos 900 vecinos: al día, 8 entierros, 17 graduados, 250 viajeros y 107 mercancías; con todos los monumentos,
+  750 visitantes. Los incendios son tan pocos que la meta bajó de 100 a 15.
 
 ## Decidido en los objetivos
 

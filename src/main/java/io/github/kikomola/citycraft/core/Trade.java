@@ -155,6 +155,11 @@ public final class Trade {
         spent = (long) (bought == 0 ? 0 : (double) spent * paid / bought / 1_000_000);
     }
 
+    /** Todo lo que se exporta, en centesimas. */
+    public long sent() {
+        return flows.values().stream().mapToLong(Flow::sent).sum();
+    }
+
     public Flow of(Good good) {
         return flows.getOrDefault(good, Flow.NONE);
     }

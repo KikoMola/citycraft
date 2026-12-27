@@ -1,6 +1,8 @@
 package io.github.kikomola.citycraft.client;
 
 import java.util.Collection;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -14,6 +16,7 @@ import io.github.kikomola.citycraft.core.City;
 import io.github.kikomola.citycraft.core.Coverage;
 import io.github.kikomola.citycraft.core.CitySetup;
 import io.github.kikomola.citycraft.core.Demand;
+import io.github.kikomola.citycraft.core.Feat;
 import io.github.kikomola.citycraft.core.FirstStep;
 import io.github.kikomola.citycraft.core.Freight;
 import io.github.kikomola.citycraft.core.Hitch;
@@ -92,6 +95,10 @@ public final class ClientCity {
     @Nullable
     private Milestone reached;
     private long party;
+    /** Los logros recien conseguidos, que se celebran de uno en uno, y hasta cuando el primero. */
+    private final Deque<Feat> won = new ArrayDeque<>();
+    private long wonParty;
+    private boolean showFeats;
     /** Lo que toca hacer, de que ciudad salio y las carreteras con las que se fundo. */
     @Nullable
     private FirstStep step;
@@ -161,10 +168,12 @@ public final class ClientCity {
             current = new ClientCity(welcome);
         } else if (message instanceof Payloads.Pulse pulse && current != null) {
             Milestone before = current.city.budget().milestone();
+            Set<Feat> feats = current.city.budget().feats().done();
             current.city = current.city.with(pulse.step(), pulse.money(), pulse.population(), pulse.budget()).withJam(pulse.jam());
             current.look();
             current.speed = pulse.speed();
             current.celebrate(before, pulse.budget().milestone());
+            pulse.budget().feats().done().stream().filter(feat -> !feats.contains(feat)).sorted().forEach(current::celebrate);
         } else if (message instanceof Payloads.RoadChange change && current != null) {
             current.change(current.city.roads().apply(change.patch()), current.city.utilities());
             current.sound(!change.patch().removed().isEmpty());
@@ -317,6 +326,27 @@ public final class ClientCity {
         people.refresh();
     }
 
+    private void celebrate(Feat feat) {
+        won.add(feat);
+        if (won.size() == 1) {
+            wonParty = Util.getMillis() + PARTY;
+        }
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.2F, 0.8F));
+    }
+
+    /** El logro que se celebra, o {@code null}. Los puestos van delante. */
+    @Nullable
+    public Feat won() {
+        if (won.isEmpty() || reached() != null) {
+            wonParty = Math.max(wonParty, Util.getMillis() + PARTY);
+            return null;
+        }
+        if (Util.getMillis() > wonParty) {
+            stopParty();
+        }
+        return won.peek();
+    }
+
     private void celebrate(Milestone before, Milestone now) {
         if (now.compareTo(before) > 0) {
             reached = now;
@@ -370,6 +400,10 @@ public final class ClientCity {
     }
 
     public void stopParty() {
+        if (reached() == null) {
+            won.poll();
+            wonParty = Util.getMillis() + PARTY;
+        }
         party = 0;
     }
 
@@ -646,6 +680,15 @@ public final class ClientCity {
     /** Si estan abiertos los objetivos. */
     public boolean showGoals() {
         return showGoals;
+    }
+
+    /** Si los objetivos estan abiertos por los logros, y no por los puestos. */
+    public boolean showFeats() {
+        return showFeats;
+    }
+
+    public void setShowFeats(boolean wanted) {
+        showFeats = wanted;
     }
 
     public void toggleGoals() {

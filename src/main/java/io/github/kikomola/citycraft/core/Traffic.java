@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
@@ -152,6 +153,11 @@ public final class Traffic {
     /** Los camiones al dia que van a cada terminal de mercancias abierta, por su edificio. */
     public Map<Integer, Integer> cargo() {
         return cargo;
+    }
+
+    /** Todos los viajeros al dia del transporte publico, de dentro y de fuera. */
+    public int riders() {
+        return lines.stream().mapToInt(Line::riders).sum() + Stream.of(tramRiders, metroRiders, trainRiders, ferryRiders).flatMap(List::stream).mapToInt(count -> count).sum();
     }
 
     /** Viajeros al dia de cada linea de tranvia. */
