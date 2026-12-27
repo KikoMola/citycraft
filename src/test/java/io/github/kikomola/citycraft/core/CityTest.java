@@ -42,9 +42,9 @@ class CityTest {
 
     @Test
     void namesAreChecked() {
-        assertEquals("Villa", new CitySetup("  Villa ", MapKind.PLAINS, 0).name());
-        assertThrows(IllegalArgumentException.class, () -> new CitySetup("   ", MapKind.PLAINS, 0));
-        assertThrows(IllegalArgumentException.class, () -> new CitySetup("x".repeat(33), MapKind.PLAINS, 0));
+        assertEquals("Villa", new CitySetup("  Villa ", MapKind.PLAINS, 0, false).name());
+        assertThrows(IllegalArgumentException.class, () -> new CitySetup("   ", MapKind.PLAINS, 0, false));
+        assertThrows(IllegalArgumentException.class, () -> new CitySetup("x".repeat(33), MapKind.PLAINS, 0, false));
     }
 
     @Test

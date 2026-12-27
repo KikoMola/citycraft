@@ -221,6 +221,30 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
 - Fuera: señales y horarios de tren, diseñar aviones o barcos, metro en superficie, taxis, monorraíl, teleférico y cocheras.
 - **Hasta la 1.0 no hay que cuidar las partidas de versiones anteriores**: aún no juega nadie. El guardado puede cambiar.
 
+## Décimo bloque: la 1.0
+
+Aprobado por el dueño, en este orden.
+
+1. **Modo creativo**, elegido al fundar y sin vuelta atrás, y los viajes al trabajo a todos los edificios. Hecho.
+2. **Comprar terreno por casillas.** Lo pidió al aprobar el plan. Su vista, con menos detalle, para no ahogar el PC.
+3. **Logros**: contadores de la ciudad, y una segunda pestaña en el panel de objetivos (O).
+4. **Diez maravillas**, una de cada por ciudad y caras. Cada una se abre con su logro, sin pedir además vecinos, y tiene
+   un efecto en toda la ciudad. Primero cinco: Instituto de la Vida (enterrar a 2.000), Estadio Olímpico (12 sitios de
+   deporte y el estadio), Gran Biblioteca (3.000 graduados), Torre Vigía (100 incendios apagados) y Palacio de Justicia
+   (60 días con policía en toda la ciudad).
+5. Las otras cinco: Gran Intercambiador (100.000 viajeros), Palacio de Exposiciones (20.000 mercancías exportadas), Árbol
+   Milenario (30 parques y poca contaminación), Corona Solar (60 días sin carbón) y Gran Noria (50.000 visitantes).
+6. **Equilibrio, repaso, versión 1.0.0 y wiki.** Un hito más, hacia los 8.000 vecinos, si se ve que se puede llegar.
+
+- Las cifras de los logros son orientativas y se ajustan probando.
+- **Desde la 1.0.0 las partidas son compatibles**: las versiones nuevas tienen que abrir las ciudades antiguas.
+
+## Decidido en el modo creativo
+
+- Es un dato del presupuesto (`Budget.creative`). La ciudad deja siempre la caja en `Budget.ENDLESS` al crearse, así que
+  ninguna obra tiene que mirarlo; `reached` dice que sí a todo y `isGrown`, que no.
+- Los puestos se siguen celebrando por los vecinos, pero sin premio ni lo que abren.
+
 ## Decidido en los objetivos
 
 - **`core/Milestone`** sale del máximo de vecinos que ha tenido la ciudad (`Budget.peak`), así que no se guarda y no se
@@ -402,6 +426,10 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
 - **`client/TrafficScenery`** pone coches solo cerca de la cámara, donde hay carga, y siguen por donde más va. No son
   nadie: aparecen y desaparecen. Los aldeanos son entidades que no están en el mundo, solo se dibujan.
 - Lo que cabe en cada carretera y por dónde van sus carriles está en `RoadType` (`capacity`, `lanes`).
+- **Cada vivienda manda gente a cuatro trabajos** (`Traffic.choose`), más a los grandes. Se eligen con un número fijo por
+  pareja de casa y trabajo, así que levantar un edificio no cambia adónde van los demás. Los caminos se buscan para 48
+  sitios como mucho: si hay más, los de una misma manzana comparten el suyo. Los giros permitidos se calculan una vez por
+  red, que es lo que más tarda.
 
 ## Decidido en el autobús
 

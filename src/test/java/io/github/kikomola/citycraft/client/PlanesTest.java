@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class PlanesTest {
     /** Un aeropuerto en el primer sitio que haya, con su calle delante. */
     private static City city(Terrain terrain, BuildingKind kind, int facing) {
-        City empty = new City(0, 10_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, 0, new Budget(9, 9, 9, 9, null, 0, 0, 5_000, false));
+        City empty = new City(0, 10_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).with(0, 10_000_000, 0, new Budget(9, 9, 9, 9, null, 0, 0, 5_000, false, false));
         int width = facing % 2 == 0 ? kind.width : kind.depth;
         int depth = facing % 2 == 0 ? kind.depth : kind.width;
         for (int x = 2; x + width < Grid.SIZE - 2; x += 2) {

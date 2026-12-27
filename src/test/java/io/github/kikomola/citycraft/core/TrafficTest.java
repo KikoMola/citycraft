@@ -6,8 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -218,5 +221,29 @@ class TrafficTest {
             Traffic.of(city);
         }
         assertTrue(System.nanoTime() - start < 20 * 40_000_000L);
+    }
+
+    /** A cualquier trabajo va alguien, y levantar uno mas no cambia adonde van casi todos los demas. */
+    @Test
+    void everyJobGetsSomebody() {
+        List<Building> jobs = new ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            jobs.add(new Building(BuildingKind.STORE, 4 + i % 10 * 4, 4 + i / 10 * 4, 64));
+        }
+        List<Building> homes = IntStream.range(0, 200).mapToObj(i -> new Building(BuildingKind.APARTMENTS, 50 + i % 20 * 2, 40 + i / 20 * 2, 64)).toList();
+        Set<Integer> visited = new HashSet<>();
+        int moved = 0;
+        List<Building> more = new ArrayList<>(jobs);
+        more.add(new Building(BuildingKind.STORE, 90, 90, 64));
+        for (Building home : homes) {
+            List<Integer> before = Arrays.stream(Traffic.choose(home, jobs)).boxed().toList();
+            assertEquals(4, before.stream().distinct().count());
+            visited.addAll(before);
+            moved += (int) Arrays.stream(Traffic.choose(home, more)).filter(job -> !before.contains(job)).count();
+        }
+        assertEquals(jobs.size(), visited.size());
+        assertTrue(moved < 40, "cambian " + moved);
+        assertEquals(1, Traffic.choose(homes.getFirst(), jobs.subList(0, 1)).length);
+        assertEquals(0, Traffic.choose(homes.getFirst(), List.of()).length);
     }
 }

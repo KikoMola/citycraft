@@ -23,7 +23,7 @@ public enum FirstStep {
      */
     @Nullable
     public static FirstStep of(City city, Landscape landscape, RoadNetwork start) {
-        if (city.budget().reached(Milestone.VILLAGE)) {
+        if (city.budget().milestone() != Milestone.HAMLET) {
             return null;
         }
         for (FirstStep step : values()) {

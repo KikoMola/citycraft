@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 1.0.0
+
+- Modo creativo, que se elige al fundar la ciudad: todo abierto desde el principio, dinero sin fin y sin quiebra. No se
+  puede cambiar después.
+- La gente trabaja en toda la ciudad. Antes todos los viajes iban a los mismos diez edificios, y una línea de transporte
+  bien puesta podía quedarse a cero.
+
 ## 0.5.0
 
 - Tren, desde los 500 vecinos. Las vías se trazan como las carreteras y son siempre dobles: suben, bajan, hacen curvas y
