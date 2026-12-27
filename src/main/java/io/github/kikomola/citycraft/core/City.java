@@ -412,9 +412,9 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         return with(transit.with(mode, fare));
     }
 
-    /** Apunta como va el trafico: los atascos y lo que se saca de los billetes. */
+    /** Apunta como va el trafico: los atascos, lo que se saca de los billetes y los que vienen de visita. */
     City with(Traffic traffic) {
-        return withJam(traffic.jam()).with(transit.with(traffic.income()));
+        return withJam(traffic.jam()).with(transit.with(traffic.income(), traffic.visitors()));
     }
 
     /** Cambia como es una linea, pero no sus paradas. Devuelve la misma ciudad si no vale. */
@@ -572,7 +572,7 @@ public record City(long step, long money, int population, RoadNetwork roads, Uti
         Map<Integer, Integer> rest = new HashMap<>(fill);
         rest.remove(draft.building().key());
         City built = withFill(rest).pay(kind.cost, roads, utilities.with(draft.building()));
-        Boats.Passage passage = kind == BuildingKind.CARGO_PORT ? Boats.passage(terrain, roads, draft.building()) : null;
+        Boats.Passage passage = kind.site == BuildingKind.Site.QUAY ? Boats.passage(terrain, roads, draft.building()) : null;
         return passage == null ? built : built.with(built.transit.with(boats().withPort(built.utilities, draft.building().key(), passage)));
     }
 

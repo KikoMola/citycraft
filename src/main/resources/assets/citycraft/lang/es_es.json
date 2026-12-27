@@ -796,9 +796,8 @@
   "citycraft.transit.income": "Al día",
   "citycraft.transit.cheaper": "Billete más barato: sube más gente",
   "citycraft.transit.dearer": "Billete más caro: sube menos gente",
-  "citycraft.transit.free": "Gratis",
   "citycraft.transit.none": "Aún no hay líneas",
-  "citycraft.transit.changes": "Transbordos al día: %s",
+  "citycraft.transit.changes": "Transbordos: %s",
   "citycraft.transit.net": "Billetes menos gastos: %s",
   "citycraft.tram.line": "Tranvía %s",
   "citycraft.bus.rename": "Nombre de la línea",
@@ -885,5 +884,9 @@
   "citycraft.build.airfield": "Aeródromo",
   "citycraft.build.airfield.desc": "Una pista corta para aviones de hélice",
   "citycraft.build.airport": "Aeropuerto",
-  "citycraft.build.airport.desc": "Los reactores aterrizan aquí"
+  "citycraft.build.airport.desc": "Los reactores aterrizan aquí",
+  "citycraft.budget.visitors": "Visitantes",
+  "citycraft.building.visitors": "Visitantes al día: %s",
+  "citycraft.transit.visitors": "Visitantes: %s",
+  "citycraft.boat.regional": "Ferry de fuera"
 }

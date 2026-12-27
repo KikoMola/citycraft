@@ -24,9 +24,12 @@
   terminal hacia una calle, y se enganchan a ella solos. Parte de los que viajan fuera va en avión y paga una tasa.
 - Los aviones aterrizan, ruedan hasta su puerta, esperan y despegan, y suben más si tienen algo alto delante. Hacen mucho
   ruido, sobre todo en las dos puntas de la pista.
+- Visitantes: viene gente de fuera a ver los monumentos, el estadio, los parques y las zonas de ocio y de cultura. Por
+  carretera llegan pocos; con tren, ferry y avión, muchos más. Pagan su billete, gastan en la ciudad y se mueven por ella en
+  transporte público, o en coche si no lo hay. Tienen su línea en el presupuesto.
 - Lo que las tiendas de mercancías traen de fuera también viaja en camión.
 - En los cruces, quien gira deja pasar a quien sigue recto, y los coches ya no se atraviesan.
-- El metro cuesta menos al día: 120 cada tren y 25 cada estación.
+- El metro cuesta menos al día: 100 cada tren y 25 cada estación.
 
 ## 0.4.0
 

@@ -14,7 +14,7 @@ import javax.annotation.Nullable;
  * Los barcos: las lineas de ferry y por donde llegan los de mercancias a cada puerto. Los muelles y los puertos son edificios.
  * El agua no cambia nunca, asi que los caminos se buscan una vez y se guardan. Inmutable.
  *
- * @param ports por el edificio de cada puerto
+ * @param ports por donde se llega de fuera, por el edificio de cada puerto y de cada muelle de ferry que tenga salida
  */
 public record Boats(List<Line> lines, Map<Integer, Passage> ports) {
     public static final Boats NONE = new Boats(List.of(), Map.of());
@@ -22,10 +22,12 @@ public record Boats(List<Line> lines, Map<Integer, Passage> ports) {
     public static final Milestone FROM = Milestone.CITY;
     public static final int MOST_LINES = 8;
     /** Lo que cuesta al dia cada ferry. */
-    public static final int FERRY_UPKEEP = 90;
+    public static final int FERRY_UPKEEP = 65;
     /** Camiones al dia que descarga un puerto al que solo llegan barcazas, y uno al que llegan barcos grandes. */
     public static final int BARGE = 240;
     public static final int SHIP = 480;
+    /** A cuantos muelles llegan ferris de fuera. */
+    private static final int MOST_CALLS = 2;
     /** Viajeros al dia que lleva cada ferry. */
     static final int ROOM = 240;
     /** Lo deprisa que va, comparado con un coche por una calle. */
@@ -65,10 +67,10 @@ public record Boats(List<Line> lines, Map<Integer, Passage> ports) {
         return new Boats(now, ports);
     }
 
-    /** Con un puerto mas, y sin los que ya no estan. */
+    /** Con el camino hasta un puerto o un muelle, y sin los de lo que ya no esta. */
     Boats withPort(Utilities utilities, int port, Passage passage) {
         Map<Integer, Passage> now = new HashMap<>(ports);
-        now.keySet().removeIf(key -> !isA(BuildingKind.CARGO_PORT, utilities.building(key)));
+        now.keySet().removeIf(key -> utilities.building(key) == null || utilities.building(key).kind().site != BuildingKind.Site.QUAY);
         now.put(port, passage);
         return new Boats(lines, now);
     }
@@ -168,7 +170,10 @@ public record Boats(List<Line> lines, Map<Integer, Passage> ports) {
     @Nullable
     static Passage passage(Terrain terrain, RoadNetwork network, Building port) {
         int way = seaward(port);
-        int berth = berth(port);
+        int berth = berth(terrain, port);
+        if (port.kind() == BuildingKind.FERRY_PIER) {
+            return berth < 0 ? null : passage(terrain, network, berth, way, false);
+        }
         // Los grandes atracan una celda mas afuera.
         int deep = beyond(port, berth);
         Passage big = Grid.contains(Road.nodeX(deep), Road.nodeZ(deep)) && terrain.waterway().isWide(Road.nodeX(deep), Road.nodeZ(deep)) ? passage(terrain, network, deep, way, true) : null;
@@ -187,6 +192,11 @@ public record Boats(List<Line> lines, Map<Integer, Passage> ports) {
             }
         }
         return ways.isEmpty() ? null : new Passage(ways.getFirst().reversed(), ways.getLast(), big);
+    }
+
+    /** Los muelles a los que llega un ferry de fuera. */
+    public List<Integer> calls(Utilities utilities) {
+        return ports.keySet().stream().filter(key -> isA(BuildingKind.FERRY_PIER, utilities.building(key))).sorted().limit(MOST_CALLS).toList();
     }
 
     /** Si sobre una celda, o justo al lado, pasa un puente. */

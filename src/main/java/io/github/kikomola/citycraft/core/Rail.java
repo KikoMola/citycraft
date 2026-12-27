@@ -26,7 +26,7 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
     public static final int MOST_STATIONS = 24;
     public static final int MOST_LINES = 8;
     /** Lo que cuesta al dia cada tren y cada estacion. */
-    public static final int TRAIN_UPKEEP = 130;
+    public static final int TRAIN_UPKEEP = 90;
     /** Camiones al dia que descarga cada terminal de mercancias. */
     public static final int CARGO = 240;
     /** Viajeros al dia que lleva cada tren. */
@@ -44,7 +44,7 @@ public record Rail(Map<Integer, Station> stations, List<Metro.Line> lines) {
         /** Para las lineas de la ciudad. */
         HALT(BuildingKind.RAIL_HALT, true, 15),
         /** A la que llegan tambien los trenes de fuera. */
-        TERMINAL(BuildingKind.RAIL_TERMINAL, true, 60),
+        TERMINAL(BuildingKind.RAIL_TERMINAL, true, 45),
         /** Donde los trenes de fuera traen y llevan mercancias. No para ningun otro. */
         CARGO(BuildingKind.RAIL_CARGO, false, 90);
 

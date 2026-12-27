@@ -29,7 +29,7 @@ public record Metro(Set<Span> tracks, Set<Integer> stations, List<Line> lines) {
     /** Lo que cuesta cada tramo y cada estacion, y al dia cada tren y cada estacion. */
     public static final int TRACK_COST = 220;
     public static final int STATION_COST = 5_000;
-    public static final int TRAIN_UPKEEP = 120;
+    public static final int TRAIN_UPKEEP = 100;
     private static final int STATION_UPKEEP = 25;
     /** Viajeros al dia que lleva cada tren. */
     static final int ROOM = 420;

@@ -1,7 +1,7 @@
 package io.github.kikomola.citycraft.core;
 
 /** Lo que entra y lo que sale cada dia tal como esta la ciudad ahora. No se guarda: sale de ella. */
-public record Accounts(long homes, long shops, long industry, long offices, long power, long water, long services, long roads, long transport, long loan, long interest, long trade, long tickets) {
+public record Accounts(long homes, long shops, long industry, long offices, long power, long water, long services, long roads, long transport, long loan, long interest, long trade, long tickets, long visitors) {
     /** Centimos al dia que deja cada vecino y cada empleo ocupado por cada punto de impuesto. */
     private static final int PER_RESIDENT = 30;
     private static final int PER_JOB = 45;
@@ -70,7 +70,7 @@ public record Accounts(long homes, long shops, long industry, long offices, long
                 shopsTaxed * taken * PER_JOB * budget.shops() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100,
                 industryTaxed * taken * PER_JOB * budget.industry() / jobs / 10_000,
                 officesTaxed * taken * PER_JOB * budget.offices() / jobs / 10_000 * (100 + STUDIED_SHOPS * city.studies() / City.EDUCATED) / 100, power, water, services, roads, transport + city.lines().stream().mapToLong(BusLine::upkeep).sum() + Trams.upkeep(city) + city.metro().upkeep() + city.rail().upkeep() + city.boats().upkeep(), budget.loan() == null ? 0 : budget.loan().payment,
-                Math.max(0, -city.money()) * INTEREST / 1_000, Trade.of(city, land.coverage()).balance(), city.transit().income());
+                Math.max(0, -city.money()) * INTEREST / 1_000, Trade.of(city, land.coverage()).balance(), city.transit().income(), (long) city.transit().visitors() * Tourism.SPENDING);
     }
 
     public long tax(Zone.Group group) {
@@ -84,7 +84,7 @@ public record Accounts(long homes, long shops, long industry, long offices, long
     }
 
     public long balance() {
-        return homes + shops + industry + offices - power - water - services - roads - transport - loan - interest + trade + tickets;
+        return homes + shops + industry + offices - power - water - services - roads - transport - loan - interest + trade + tickets + visitors;
     }
 
     /** Lo que toca en un turno, repartido para que entre todos sumen justo lo del dia. @param turn el del dia, desde 1 */

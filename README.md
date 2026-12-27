@@ -6,8 +6,9 @@ Mod para Minecraft 1.21.1 con NeoForge. Sin dependencias de otros mods. En espa�
 
 Un constructor de ciudades en tiempo real, visto desde arriba. En desarrollo: ya se puede fundar una ciudad en uno de
 sus dos mapas, unirla a la autopista, trazar sus calles, llevarles la luz y el agua, marcar zonas en las que crecen los
-edificios, darles servicios, de la basura a la universidad, cuadrar las cuentas, mover a la gente en coche, en autobús y
-en tranvía, sacar lo que hay en el terreno, fabricar con ello y venderlo, y hacerla crecer de aldea a metrópolis.
+edificios, darles servicios, de la basura a la universidad, cuadrar las cuentas, mover a la gente en autobús, tranvía,
+metro, tren y ferry, sacar lo que hay en el terreno, fabricar con ello y venderlo, unirla con el resto del mundo por vía,
+por agua y por aire, y hacerla crecer de aldea a metrópolis.
 
 ## Controles
 
