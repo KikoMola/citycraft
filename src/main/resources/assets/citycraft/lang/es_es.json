@@ -874,5 +874,16 @@
   "citycraft.build.ferry_pier.desc": "Los ferris paran aquí",
   "citycraft.build.cargo_port": "Puerto de mercancías",
   "citycraft.build.cargo_port.desc": "Los barcos traen y llevan lo que iría en camión",
-  "citycraft.problem.no_sea": "Esta agua no sale del mapa"
+  "citycraft.problem.no_sea": "Esta agua no sale del mapa",
+  "citycraft.transit.plane": "Aviones",
+  "citycraft.plane.airfield.desc": "Con hélices. La terminal, hacia una calle; la pista, detrás",
+  "citycraft.plane.airport.desc": "Con reactores: cuatro veces más viajeros, y más ruido",
+  "citycraft.plane.room": "Caben al día: %s",
+  "citycraft.plane.flyers": "Viajeros al día: %s de %s",
+  "citycraft.plane.fees": "Tasas al día: %s",
+  "citycraft.plane.no_street": "No llega nadie: le falta una calle",
+  "citycraft.build.airfield": "Aeródromo",
+  "citycraft.build.airfield.desc": "Una pista corta para aviones de hélice",
+  "citycraft.build.airport": "Aeropuerto",
+  "citycraft.build.airport.desc": "Los reactores aterrizan aquí"
 }

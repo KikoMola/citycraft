@@ -30,6 +30,7 @@ import io.github.kikomola.citycraft.client.MetroTool;
 import io.github.kikomola.citycraft.client.RoadTool;
 import io.github.kikomola.citycraft.client.SunOptions;
 import io.github.kikomola.citycraft.client.Tool;
+import io.github.kikomola.citycraft.client.PlaneTool;
 import io.github.kikomola.citycraft.client.TrainTool;
 import io.github.kikomola.citycraft.client.TramTool;
 import io.github.kikomola.citycraft.client.TransitTool;
@@ -37,6 +38,7 @@ import io.github.kikomola.citycraft.client.UtilityTool;
 import io.github.kikomola.citycraft.client.ZoneTool;
 import io.github.kikomola.citycraft.client.View;
 import io.github.kikomola.citycraft.core.Accounts;
+import io.github.kikomola.citycraft.core.Airport;
 import io.github.kikomola.citycraft.core.Boats;
 import io.github.kikomola.citycraft.core.Branch;
 import io.github.kikomola.citycraft.core.Budget;
@@ -161,6 +163,7 @@ public class CityScreen extends Screen {
     private static final int METER = 14;
     private static final int TRAIN = 0xFFF2C230;
     private static final int FERRY = 0xFF4FC3B0;
+    private static final int PLANE = 0xFFB79CF0;
     private static final int METERS_WIDTH = 41;
 
     private final Map<Speed, UiButton> speeds = new EnumMap<>(Speed.class);
@@ -194,6 +197,7 @@ public class CityScreen extends Screen {
     private final List<UiButton> trainLines = new ArrayList<>();
     private final Map<BoatTool.Mode, UiButton> harbours = new EnumMap<>(BoatTool.Mode.class);
     private final List<UiButton> ferryLines = new ArrayList<>();
+    private final Map<PlaneTool.Mode, UiButton> airports = new EnumMap<>(PlaneTool.Mode.class);
     /** El barrio al que se le esta cambiando el nombre. */
     private int naming;
     /** Donde va el nombre de cada barrio sobre el mapa, y de que barrios salio. */
@@ -431,6 +435,7 @@ public class CityScreen extends Screen {
                 case METRO -> Ui.METRO;
                 case TRAIN -> Ui.TRAIN;
                 case FERRY -> Ui.FERRY;
+                case PLANE -> Ui.PLANE;
                 case LINES -> Ui.LIST;
             };
             UiButton tab = UiButton.icon(utilityPanelX() + 6 + page.ordinal() * (TAB + 3), utilityPanelY() - TAB - 1, TAB, TAB, Component.translatable(page.key()),
@@ -440,6 +445,7 @@ public class CityScreen extends Screen {
                         case METRO -> 0xFF6CC8F5;
                         case TRAIN -> TRAIN;
                         case FERRY -> FERRY;
+                        case PLANE -> PLANE;
                         case LINES -> color;
                     }),
                     () -> ClientCity.current().transitTool().setPage(page));
@@ -495,6 +501,13 @@ public class CityScreen extends Screen {
             }, () -> train.choose(line));
             button.setTooltip(Tooltip.create(button.getMessage()));
             trainLines.add(addRenderableWidget(button));
+        }
+        for (PlaneTool.Mode mode : PlaneTool.Mode.values()) {
+            String[] glyph = mode == PlaneTool.Mode.AIRPORT ? Ui.PLANE : Ui.PROPELLER;
+            UiButton button = UiButton.icon(x + mode.ordinal() * (POWER + 3), utilityPanelY() + 28, POWER, ROAD_HEIGHT, Component.translatable(mode.key()),
+                    (g, fx, fy, w, h, color) -> Ui.icon(g, glyph, fx + (w - glyph[0].length()) / 2, fy + (h - glyph.length) / 2, PLANE), () -> ClientCity.current().planeTool().setMode(mode));
+            button.setTooltip(Tooltip.create(ClientCity.current().city().budget().reached(mode.building.from) ? button.getMessage() : locked(button.getMessage(), mode.building.from)));
+            airports.put(mode, addRenderableWidget(button));
         }
         BoatTool boat = ClientCity.current().boatTool();
         for (BoatTool.Mode mode : BoatTool.Mode.values()) {
@@ -1032,6 +1045,7 @@ public class CityScreen extends Screen {
             city.metroTool().hover(null);
             city.trainTool().hover(null);
             city.boatTool().hover(null);
+            city.planeTool().hover(null);
             city.zoneTool().hover(null);
             city.districtTool().hover(null);
             city.utilityTool().hover(null);
@@ -1215,6 +1229,12 @@ public class CityScreen extends Screen {
             trainLines.get(i).visible = train.isOpen() && i < city.city().rail().lines().size();
             trainLines.get(i).setSelected(i == train.chosen());
         }
+        PlaneTool plane = city.planeTool();
+        airports.forEach((mode, button) -> {
+            button.visible = plane.isOpen();
+            button.active = city.city().budget().reached(mode.building.from);
+            button.setSelected(mode == plane.mode());
+        });
         BoatTool boat = city.boatTool();
         harbours.forEach((mode, button) -> {
             button.visible = boat.isOpen();
@@ -1251,6 +1271,7 @@ public class CityScreen extends Screen {
         metro.hover(free && metro.isOpen() && ready ? pick(city) : null);
         train.hover(free && train.isOpen() && trainReady ? pick(city) : null);
         boat.hover(free && boat.isOpen() ? pick(city) : null);
+        plane.hover(free && plane.isOpen() ? pick(city) : null);
         barrio.hover(free && barrio.isOpen() ? pick(city) : null);
         city.zoneTool().hover(free && city.tool() == Tool.ZONES && !barrio.isOpen() ? pick(city) : null);
         inspect(free && city.tool() == null && !broke ? pick(city) : null, city);
@@ -1313,6 +1334,8 @@ public class CityScreen extends Screen {
             trainPanel(g, city);
         } else if (boat.isOpen()) {
             boatPanel(g, city);
+        } else if (plane.isOpen()) {
+            planePanel(g, city);
         } else if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
             transit.draw(g, city, UTILITY_PANEL_WIDTH);
         } else if (city.tool() == Tool.TRANSPORT) {
@@ -1566,6 +1589,24 @@ public class CityScreen extends Screen {
         figure(g, "budget.daily", (int) -rail.upkeep(), right, y + 56, 1, false);
     }
 
+    private void planePanel(GuiGraphics g, ClientCity city) {
+        int x = utilityPanelX();
+        int y = utilityPanelY();
+        int right = x + UTILITY_PANEL_WIDTH - 8;
+        PlaneTool tool = city.planeTool();
+        BuildingKind kind = tool.mode().building;
+        boolean ready = city.city().budget().reached(kind.from);
+        Ui.panel(g, x, y, UTILITY_PANEL_WIDTH, UTILITY_PANEL);
+        Ui.heading(g, Component.translatable(tool.mode().key()), x + 8, y + 6);
+        g.drawString(font, !ready ? locked(Component.translatable(tool.mode().key()), kind.from) : Component.translatable("citycraft.plane." + kind.id() + ".desc"), x + 8, y + 17, ready ? Ui.MUTED : Ui.BAD, false);
+        String cost = Ui.number(kind.cost);
+        money(g, cost, right - font.width(cost), y + 6, Ui.MONEY);
+        Component room = Component.translatable("citycraft.plane.room", Ui.number(Airport.room(kind)));
+        g.drawString(font, room, right - font.width(room), y + 35, Ui.TEXT, false);
+        figure(g, "bus.riders", city.traffic().flyers().values().stream().mapToInt(Integer::intValue).sum(), x + 8, y + 56, 0, false);
+        figure(g, "budget.daily", -kind.upkeep, right, y + 56, 1, false);
+    }
+
     private void boatPanel(GuiGraphics g, ClientCity city) {
         int x = utilityPanelX();
         int y = utilityPanelY();
@@ -1709,6 +1750,16 @@ public class CityScreen extends Screen {
                     }
                 } else {
                     lines.add(Component.translatable(Freight.hasStreet(city.city(), inspected) ? "citycraft.rail.no_outside" : "citycraft.rail.no_street"));
+                    problems++;
+                }
+            }
+            if (kind.isAirport()) {
+                Integer flyers = city.traffic().flyers().get(inspected.key());
+                if (flyers != null) {
+                    lines.add(Component.translatable("citycraft.plane.flyers", Ui.number(flyers), Ui.number(Airport.room(kind))));
+                    lines.add(Component.translatable("citycraft.plane.fees", Ui.number(flyers * 2L * Airport.FEE / 100)));
+                } else {
+                    lines.add(Component.translatable("citycraft.plane.no_street"));
                     problems++;
                 }
             }
@@ -2188,6 +2239,12 @@ public class CityScreen extends Screen {
             } else if (train.isWrong()) {
                 problem = Component.translatable("citycraft.rail.problem.track");
             }
+        } else if (city.planeTool().isOpen()) {
+            BuildingDraft draft = city.planeTool().draft();
+            if (draft != null) {
+                amount = Ui.number(draft.building().kind().cost);
+                problem = draft.problem() == null ? null : Component.translatable("citycraft.problem." + draft.problem().id());
+            }
         } else if (city.boatTool().isOpen()) {
             BuildingDraft draft = city.boatTool().draft();
             if (draft != null) {
@@ -2468,6 +2525,11 @@ public class CityScreen extends Screen {
         }
         if (milestone == Boats.FROM) {
             gift(g, x, y, count++, Component.translatable("citycraft.transit.ferry"), (left, top) -> Ui.icon(g, Ui.FERRY, left + 3, top + 3, FERRY));
+        }
+        for (PlaneTool.Mode mode : PlaneTool.Mode.values()) {
+            if (milestone == mode.building.from) {
+                gift(g, x, y, count++, Component.translatable(mode.key()), (left, top) -> Ui.icon(g, mode == PlaneTool.Mode.AIRPORT ? Ui.PLANE : Ui.PROPELLER, left + 3, top + 3, PLANE));
+            }
         }
         if (milestone == BuildingKind.CARGO_PORT.from) {
             gift(g, x, y, count++, Component.translatable("citycraft.build.cargo_port"), (left, top) -> Ui.icon(g, Ui.PORT, left + 3, top + 3, FERRY));
@@ -2849,6 +2911,8 @@ public class CityScreen extends Screen {
                 city.trainTool().press();
             } else if (city.boatTool().isOpen()) {
                 city.boatTool().press();
+            } else if (city.planeTool().isOpen()) {
+                city.planeTool().press();
             } else if (city.transitTool().isOpen(TransitTool.Page.LINES)) {
                 return true;
             } else if (city.tramTool().isOpen()) {

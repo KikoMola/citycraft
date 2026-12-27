@@ -353,6 +353,85 @@ enum Vehicle {
         box.of(18, 18.3, 0.15, 4.6, 8, 0x8C949C);
     }
 
+    /**
+     * Un avion: de reaccion, de veintisiete bloques, o de helices, de dieciseis.
+     *
+     * @param at     en el suelo, bajo el centro
+     * @param moving si tiene los motores en marcha
+     * @param low    si lleva las ruedas fuera
+     */
+    static void plane(VertexConsumer out, Vec3 at, Vec3 way, double pitch, boolean jet, int color, boolean moving, boolean low) {
+        Box box = new Box(out, at, way, pitch);
+        int white = 0xF1F5F9;
+        if (jet) {
+            // El fuselaje, que se afina por las dos puntas
+            box.of(-9.5, 9, 1.5, 1.2, 4, white);
+            box.of(-9, 8.5, 1.1, 1, 4.25, white);
+            box.of(9, 11.3, 1.2, 1.35, 3.6, white);
+            box.of(11.3, 12.8, 0.75, 1.6, 2.9, color);
+            box.of(9.7, 11.32, 1.05, 2.9, 3.62, GLASS);
+            box.of(-12, -9.5, 1.1, 1.9, 4, white);
+            box.of(-13.6, -12, 0.6, 2.7, 3.9, white);
+            box.of(-9, 8.2, 1.52, 2.75, 3.15, GLASS);
+            for (double post = -8.2; post < 8; post += 1.4) {
+                box.of(post, post + 0.7, 1.54, 2.7, 3.2, white);
+            }
+            box.of(-9.5, 9, 1.53, 2.15, 2.45, color);
+            // Las alas, en flecha
+            for (int side = -1; side <= 1; side += 2) {
+                for (int i = 0; i < 5; i++) {
+                    Box wing = new Box(out, shift(at, way, side * (2.4 + i * 2.1)), way, pitch);
+                    wing.of(-3.4 - i * 0.75, 2.6 - i * 1.15, 1.06, 1.55 + i * 0.13, 1.85 + i * 0.13, 0xD5DBE0);
+                }
+                Box tip = new Box(out, shift(at, way, side * 11.9), way, pitch);
+                tip.of(-7.2, -5.4, 0.12, 2.1, 3.3, color);
+                Box engine = new Box(out, shift(at, way, side * 4.6), way, pitch);
+                engine.of(-0.8, 2.7, 0.75, 0.35, 1.75, 0x9AA3AD);
+                engine.of(2.7, 2.85, 0.6, 0.5, 1.6, 0x2B2E33);
+                Box tail = new Box(out, shift(at, way, side * 2.4), way, pitch);
+                tail.of(-13.6, -11.3, 2, 3.6, 3.85, 0xD5DBE0);
+            }
+            box.of(-13.4, -9.9, 0.2, 3.9, 5.6, color);
+            box.of(-13.9, -11.2, 0.18, 5.6, 7.9, color);
+        } else {
+            box.of(-4.6, 5, 1.1, 0.8, 2.9, white);
+            box.of(5, 6.6, 0.85, 0.95, 2.2, white);
+            box.of(5, 5.9, 0.9, 2.2, 2.8, GLASS);
+            box.of(6.6, 7.4, 0.5, 1.1, 1.8, color);
+            box.of(-6.4, -4.6, 0.75, 1.4, 2.8, white);
+            box.of(-8, -6.4, 0.4, 2, 2.7, white);
+            box.of(-4.2, 4.4, 1.12, 2, 2.45, GLASS);
+            for (double post = -3.6; post < 4.4; post += 1.3) {
+                box.of(post, post + 0.6, 1.14, 1.95, 2.5, white);
+            }
+            box.of(-4.6, 5, 1.13, 1.45, 1.7, color);
+            box.of(-0.7, 1.9, 9, 2.9, 3.15, 0xD5DBE0);
+            box.of(-8, -5.6, 0.15, 2.7, 5.4, color);
+            box.of(-8.1, -6.2, 3, 5.3, 5.5, 0xD5DBE0);
+            boolean turned = moving && Util.getMillis() / 60 % 2 == 0;
+            for (int side = -1; side <= 1; side += 2) {
+                Box engine = new Box(out, shift(at, way, side * 3.4), way, pitch);
+                engine.of(-1, 2.9, 0.5, 2.2, 3.1, color);
+                engine.of(2.9, 3.05, turned ? 1.35 : 0.12, turned ? 2.55 : 1.3, turned ? 2.75 : 4, 0x33373C);
+            }
+        }
+        if (low) {
+            double main = jet ? 2.1 : 1.6;
+            double top = jet ? 1.3 : 0.9;
+            for (int side = -1; side <= 1; side += 2) {
+                Box wheel = new Box(out, shift(at, way, side * main), way, pitch);
+                wheel.of(-1.5, -0.6, 0.25, 0, 0.75, 0x23262B);
+                wheel.of(-1.2, -0.9, 0.12, 0.6, top + 0.6, 0x8C949C);
+            }
+            box.of(jet ? 8.6 : 5, jet ? 9.3 : 5.6, 0.25, 0, 0.65, 0x23262B);
+            box.of(jet ? 8.8 : 5.2, jet ? 9 : 5.4, 0.1, 0.5, top + 0.3, 0x8C949C);
+        }
+        // Las luces que parpadean
+        if (Util.getMillis() / 90 % 11 == 0) {
+            box.of(-0.3, 0.3, 0.3, jet ? 4.25 : 3.15, jet ? 4.5 : 3.4, 0xFF3A2A);
+        }
+    }
+
     /** Los faros, con el haz en el suelo, y las luces de atras. @param half medio largo; @param front si van delante los blancos */
     static void lights(VertexConsumer out, Vec3 at, Vec3 way, double slope, double half, float night, boolean front) {
         int strong = (int) (0x58 * night) << 24;

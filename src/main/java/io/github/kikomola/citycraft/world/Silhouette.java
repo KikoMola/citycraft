@@ -39,9 +39,25 @@ public record Silhouette(int x, int z, int width, int depth, int top, int side, 
         return KNOWN.computeIfAbsent(key * 2 + (building.abandoned() ? 1 : 0), fresh -> trace(building));
     }
 
+    /** Lo que mide de alto un edificio, sea el que sea, en bloques. */
+    public static int height(Building building) {
+        BuildingKind kind = building.kind();
+        return switch (kind) {
+            case WIND -> WorksPainter.HUB + 13; // con las aspas
+            case COAL -> WorksPainter.CHIMNEY + 2;
+            case PUMP, TOWER, DRAIN, FOUNTAIN, PLAYGROUND, PARK, SPORTS -> 14;
+            // Estos no salen de sus bloques, sino que van dibujados aparte: basta con lo que mide el mas alto.
+            case LANDFILL, RECYCLER, STATION, HEADQUARTERS, PRISON, CLINIC, HEALTH_CENTRE, HOSPITAL, CEMETERY, CREMATORIUM, NURSERY, PRIMARY_SCHOOL, SECONDARY_SCHOOL, UNIVERSITY,
+                    FIRE_STATION, FIRE_HEADQUARTERS, INCINERATOR -> ServicePainter.FLUE + 4;
+            default -> of(building).stream().mapToInt(Silhouette::top).max().orElse(0);
+        };
+    }
+
     private static List<Silhouette> trace(Building building) {
         Sketch sketch = new Sketch(building);
-        if (building.kind().site == BuildingKind.Site.QUAY) {
+        if (building.kind().isAirport()) {
+            Runways.paint(sketch, building);
+        } else if (building.kind().site == BuildingKind.Site.QUAY) {
             Quays.paint(sketch, building);
         } else if (building.kind().isRail()) {
             Stations.paint(sketch, building);

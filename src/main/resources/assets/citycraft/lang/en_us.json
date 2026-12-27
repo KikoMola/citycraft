@@ -874,5 +874,16 @@
   "citycraft.build.ferry_pier.desc": "Ferries stop here",
   "citycraft.build.cargo_port": "Cargo port",
   "citycraft.build.cargo_port.desc": "Ships bring in and take out what would go by truck",
-  "citycraft.problem.no_sea": "This water does not lead out of the map"
+  "citycraft.problem.no_sea": "This water does not lead out of the map",
+  "citycraft.transit.plane": "Planes",
+  "citycraft.plane.airfield.desc": "Propeller planes. The terminal faces a street, the runway behind",
+  "citycraft.plane.airport.desc": "Jets: four times the passengers, and more noise",
+  "citycraft.plane.room": "Room per day: %s",
+  "citycraft.plane.flyers": "Passengers a day: %s of %s",
+  "citycraft.plane.fees": "Fees a day: %s",
+  "citycraft.plane.no_street": "Nobody can get in: it needs a street",
+  "citycraft.build.airfield": "Airfield",
+  "citycraft.build.airfield.desc": "A short runway for propeller planes",
+  "citycraft.build.airport": "Airport",
+  "citycraft.build.airport.desc": "Jets land here"
 }

@@ -19,6 +19,8 @@ public final class Land {
     private static final int HIGHWAY_NOISE = 7;
     private static final int RAIL_NOISE = 3;
     private static final int CARGO_NOISE = 12;
+    private static final int JET_NOISE = 12;
+    private static final int PROPELLER_NOISE = 7;
     /** Hasta donde se oye un local de ocio y lo que baja el suelo, y lo que lo sube tener cultura cerca. Varios juntos no se suman. */
     private static final int PARTY_REACH = 4;
     private static final int PARTY_NOISE = 9;
@@ -120,6 +122,15 @@ public final class Land {
         for (Building building : city.utilities().buildings()) {
             if (building.kind() == BuildingKind.FERRY_PIER) {
                 raise(stops, building.centerX() / Grid.CELL, building.centerZ() / Grid.CELL, 10, 12);
+            } else if (building.kind().isAirport()) {
+                // Lo que mas se oye son los despegues, mas alla de las dos puntas de la pista.
+                boolean big = building.kind() == BuildingKind.AIRPORT;
+                boolean alongX = building.facing() % 2 == 0;
+                double half = (alongX ? building.width() : building.depth()) / 2.0;
+                for (int i = -2; i <= 2; i++) {
+                    double away = i * half * 0.7;
+                    raise(noise, building.centerX() / Grid.CELL + (alongX ? away : 0), building.centerZ() / Grid.CELL + (alongX ? 0 : away), big ? 14 : 9, big ? JET_NOISE : PROPELLER_NOISE);
+                }
             } else if (building.kind() == BuildingKind.CARGO_PORT) {
                 raise(noise, building.centerX() / Grid.CELL, building.centerZ() / Grid.CELL, 9, CARGO_NOISE);
             }

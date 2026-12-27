@@ -209,7 +209,7 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
 2. **Tren de mercancías.** Cada terminal quita camiones de la autopista y abarata lo que se importa, con un tope al día.
    El juego elige solo el camino más barato. Hecho.
 3. **Barcos.** Ferry por líneas y barcazas bajas en los dos mapas; barcos grandes, solo en el mar. Hecho.
-4. **Aeropuerto**, de una pieza y en dos tamaños: aeródromo (unas 20 × 8 celdas) y aeropuerto (unas 32 × 12).
+4. **Aeropuerto**, de una pieza y en dos tamaños: aeródromo (20 × 8 celdas) y aeropuerto (32 × 12). Hecho.
 5. **Visitantes y equilibrio.** Llega gente de fuera en tren, barco y avión, gasta en la ciudad y va a los monumentos.
 
 - **No hay pasos a nivel**: el dueño los ve complejos. Una vía y una carretera solo se cruzan por puente o por túnel.
@@ -456,6 +456,16 @@ Aprobado por el dueño, en este orden. La idea es que la ciudad deje de depender
 - Los puentes dejan tres bloques: el ferry y la barcaza caben, y los grandes no (`takesShips`).
 - **`client/Ships`** los mueve y no guarda nada. Van por el medio del cauce y por su derecha, se separan de los muelles en los
   que no paran y no entran en uno si otro sale de cara. `ShipsTest` comprueba quince minutos que no encallan ni se bloquean.
+
+## Decidido en los aviones
+
+- **`core/Airport`** son cuatro cifras: un aeropuerto es un edificio corriente, el más grande que hay. Necesita una calle, y
+  se allana hasta catorce bloques de desnivel. `BuildingDraft.hooked` lo engancha a la calle más cercana.
+- En `Traffic`, de cada cien que viajan fuera, treinta y cinco van al aeropuerto si caben, en coche o en transporte público.
+- **`client/Planes`** mueve uno cada vez por aeropuerto: así no hay que ordenar el tráfico de la calle de rodaje. Las líneas
+  por las que va son las que pinta `world/Runways`; si se cambia una, hay que cambiar la otra.
+- La cuesta con la que suben y bajan sale de lo que haya delante de la pista (`Silhouette.height`), y se vuela hacia el lado
+  más despejado.
 
 ## Decidido en el valor del suelo
 

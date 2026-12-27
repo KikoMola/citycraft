@@ -220,4 +220,14 @@ class DesignTest {
         }
         return boxes / count;
     }
+
+    /** De todo lo que se puede construir se sabe lo que mide, que los aviones pasan por encima. */
+    @Test
+    void everyBuildingHasAHeight() {
+        for (BuildingKind kind : BuildingKind.values()) {
+            int height = Silhouette.height(new Building(kind, 20, 20, 70));
+            assertTrue(height >= 0 && height < 130, kind + " mide " + height);
+        }
+        assertTrue(Silhouette.height(new Building(BuildingKind.AIRPORT, 20, 20, 70)) > 30);
+    }
 }

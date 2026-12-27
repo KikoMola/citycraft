@@ -132,7 +132,10 @@ public enum BuildingKind {
     /** El muelle de un ferry. */
     FERRY_PIER(3, 2, 4_000, 25, Milestone.CITY),
     /** Un puerto de mercancias. */
-    CARGO_PORT(6, 4, 32_000, 160, Milestone.BIG_CITY);
+    CARGO_PORT(6, 4, 32_000, 160, Milestone.BIG_CITY),
+    /** Un aerodromo, y un aeropuerto grande: la terminal da a la calle y la pista queda al fondo. */
+    AIRFIELD(20, 8, 60_000, 300, Site.STREET, Milestone.BIG_CITY),
+    AIRPORT(32, 12, 180_000, 800, Site.STREET, Milestone.CAPITAL);
 
     /** Donde se puede poner. */
     public enum Site {
@@ -200,7 +203,11 @@ public enum BuildingKind {
 
     /** Lo que se pone en la orilla para los barcos. */
     BuildingKind(int width, int depth, int cost, int upkeep, Milestone from) {
-        this(width, depth, cost, upkeep, Site.QUAY, 0, 0, 0, null, 0, null, 0, 0, from, 0, null, List.of(), null, false);
+        this(width, depth, cost, upkeep, Site.QUAY, from);
+    }
+
+    BuildingKind(int width, int depth, int cost, int upkeep, Site site, Milestone from) {
+        this(width, depth, cost, upkeep, site, 0, 0, 0, null, 0, null, 0, 0, from, 0, null, List.of(), null, false);
     }
 
     /** Una industria especializada: ocupa y emplea lo mismo que una fabrica. */
@@ -259,7 +266,11 @@ public enum BuildingKind {
 
     /** Si es parte del transporte, y no un edificio cualquiera de los que se colocan. */
     public boolean isTransport() {
-        return isRail() || site == Site.QUAY;
+        return isRail() || site == Site.QUAY || isAirport();
+    }
+
+    public boolean isAirport() {
+        return this == AIRFIELD || this == AIRPORT;
     }
 
     /** Si guarda o vende mercancias. */
