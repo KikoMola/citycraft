@@ -22,6 +22,7 @@ import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.RoadDraft;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.RoadUpgrade;
 import io.github.kikomola.citycraft.core.Roundabout;
 import io.github.kikomola.citycraft.core.RoundaboutDraft;
 import io.github.kikomola.citycraft.core.Traffic;
@@ -111,6 +112,19 @@ final class CityRenderer {
                 grid(ribbon, Road.nodeX(zones.hover()), Road.nodeZ(zones.hover()));
             }
             zones.chosen().forEach(cell -> ribbon.cell(Road.nodeX(cell), Road.nodeZ(cell), color));
+        } else if (tool.page() == RoadTool.Page.UPGRADE) {
+            RoadUpgrade upgrade = tool.upgrade();
+            if (upgrade != null) {
+                int color = 0x90000000 | (upgrade.problem() == null ? GOOD : BAD);
+                for (Road road : upgrade.roads()) {
+                    ribbon.road(road, color, city.city().roads().height(road, 0), city.city().roads().height(road, 1));
+                    if (road.type().hasSides()) {
+                        int back = road.reversed() ? 1 : 0;
+                        ribbon.arrow(road.worldX(back), road.worldZ(back), road.worldX(1 - back), road.worldZ(1 - back), city.city().roads().height(road, 0.5) + 1, 0xF0FFFFFF);
+                    }
+                }
+                upgrade.razed().forEach(building -> ribbon.lot(building, 0xC0000000 | BAD));
+            }
         } else if (tool.hover() >= 0) {
             grid(ribbon, Road.nodeX(tool.hover()), Road.nodeZ(tool.hover()));
             RoundaboutDraft ring = tool.ringDraft();

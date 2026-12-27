@@ -59,6 +59,10 @@ final class TerrainPainter {
             if (lamp != null) {
                 works.lamp(canvas, lamp);
             }
+            Landscape.Lamp planter = landscape.planter(road);
+            if (planter != null) {
+                works.planter(canvas, planter, road.direction() == 0);
+            }
         }
         for (Roundabout ring : landscape.roundaboutsNear(canvas.pos.x, canvas.pos.z)) {
             works.island(canvas, ring);
@@ -160,7 +164,10 @@ final class TerrainPainter {
         if (column.bridge()) {
             deck(canvas, x, z, column.paving(), column.deck(), column.edge(), column.ground());
         } else {
-            canvas.set(x, top, z, surface(column.paving(), half));
+            canvas.set(x, top, z, column.paving() == Landscape.Paving.DIRT ? Blocks.DIRT_PATH.defaultBlockState() : surface(column.paving(), half));
+            if (column.paving() == Landscape.Paving.WALL) {
+                screen(canvas, x, top + 1, z);
+            }
         }
     }
 
@@ -171,6 +178,9 @@ final class TerrainPainter {
         if (edge) {
             canvas.set(x, top, z, Blocks.STONE_BRICKS.defaultBlockState());
             canvas.set(x, top + 1, z, Blocks.STONE_BRICK_SLAB.defaultBlockState());
+            if (paving == Landscape.Paving.WALL) {
+                screen(canvas, x, top + 1, z);
+            }
             return;
         }
         if (isPillar(x, z)) {
@@ -181,12 +191,24 @@ final class TerrainPainter {
         canvas.set(x, top, z, surface(paving, deck % 2 != 0));
     }
 
+    /** La pantalla contra el ruido: un zocalo y cristal, con un montante de vez en cuando. */
+    private static void screen(Canvas canvas, int x, int y, int z) {
+        boolean post = Math.floorMod(x + z, 6) == 0;
+        canvas.set(x, y, z, Blocks.CYAN_TERRACOTTA.defaultBlockState());
+        for (int dy = 1; dy <= 2; dy++) {
+            canvas.set(x, y + dy, z, (post ? Blocks.GRAY_CONCRETE : Blocks.LIGHT_BLUE_STAINED_GLASS).defaultBlockState());
+        }
+    }
+
     /** Pizarra pulida, y no hormigon, porque tiene losa: asi las cuestas son del mismo color. */
     private static BlockState surface(Landscape.Paving paving, boolean half) {
         return (switch (paving) {
             case ASPHALT -> half ? Blocks.POLISHED_DEEPSLATE_SLAB : Blocks.POLISHED_DEEPSLATE;
             case TRAM -> half ? Blocks.POLISHED_ANDESITE_SLAB : Blocks.POLISHED_ANDESITE;
             case BUS -> half ? Blocks.RED_NETHER_BRICK_SLAB : Blocks.RED_NETHER_BRICKS;
+            case BIKE -> half ? Blocks.CUT_COPPER_SLAB : Blocks.CUT_COPPER;
+            case DIRT -> Blocks.SPRUCE_PLANKS; // en un puente; en el suelo es un camino
+            case PLAZA -> half ? Blocks.BRICK_SLAB : Blocks.BRICKS;
             case PARKING -> half ? Blocks.STONE_SLAB : Blocks.STONE;
             default -> half ? Blocks.SMOOTH_STONE_SLAB : Blocks.SMOOTH_STONE;
         }).defaultBlockState();

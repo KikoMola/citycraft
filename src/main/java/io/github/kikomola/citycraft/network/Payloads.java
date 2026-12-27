@@ -17,6 +17,7 @@ import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadNetwork;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.RoadUpgrade;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Utilities;
 import io.github.kikomola.citycraft.core.Zone;
@@ -232,6 +233,21 @@ public final class Payloads {
 
         @Override
         public Type<Build> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: cambiar de clase una carretera. */
+    public record Upgrade(RoadUpgrade.Order order) implements CustomPacketPayload {
+        public static final Type<Upgrade> TYPE = new Type<>(CityCraft.id("upgrade"));
+        public static final StreamCodec<ByteBuf, Upgrade> CODEC = StreamCodec.composite(
+                ByteBufCodecs.INT, RoadUpgrade.Order::road,
+                ByteBufCodecs.fromCodec(GameCodecs.ROAD_TYPE), RoadUpgrade.Order::type,
+                ByteBufCodecs.BOOL, RoadUpgrade.Order::onward,
+                RoadUpgrade.Order::new).map(Upgrade::new, Upgrade::order);
+
+        @Override
+        public Type<Upgrade> type() {
             return TYPE;
         }
     }

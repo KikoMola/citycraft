@@ -142,10 +142,31 @@ class TrafficTest {
         for (RoadType type : RoadType.values()) {
             assertEquals(type.ahead - (type == RoadType.ONE_WAY_BUS ? 1 : 0), type.lanes().length, type.id());
             for (double lane : type.lanes()) {
-                assertTrue(Math.abs(lane) + 1 <= type.asphalt && (type.isOneWay() || lane - 1 >= type.median), type.id());
+                assertTrue(Math.abs(lane) + 1 <= (type.hasCars() ? type.asphalt : type.sidewalk) && (type.isOneWay() || lane - 1 >= type.median), type.id());
                 assertFalse(type.hasExtra(lane), type.id());
             }
         }
+    }
+
+    /** Con carril bici, parte de los que no cogen nada mas deja el coche; si queda muy lejos, no. */
+    @Test
+    void cyclistsLeaveTheirCar() {
+        Traffic cars = Traffic.of(commuters(RoadType.STREET, 200));
+        Traffic bikes = Traffic.of(commuters(RoadType.STREET_BIKE, 200));
+        assertEquals(0, cars.cyclists());
+        assertTrue(bikes.cyclists() > 30, "en bici " + bikes.cyclists());
+        assertTrue(Math.abs(cars.trips() - bikes.trips() - bikes.cyclists()) <= 1);
+    }
+
+    /** Por una calle peatonal se llega a la puerta, pero nadie pasa por ella si hay otro camino, ni el autobus. */
+    @Test
+    void pedestrianStreetsHaveNoCars() {
+        City city = commuters(RoadType.PEDESTRIAN, 100).with(0, 10_000, 100, Budget.START);
+        Traffic traffic = Traffic.of(city);
+        assertTrue(traffic.trips() > 0);
+        assertTrue(city.roads().roads().stream().allMatch(road -> traffic.load(road, true) == 0));
+        assertSame(city, city.addLine(line(X + 1, Z, X + 18, Z)));
+        assertTrue(Land.of(city).value(X + 10, Z + 1) > Land.of(commuters(RoadType.STREET, 100)).value(X + 10, Z + 1) + 5);
     }
 
     @Test

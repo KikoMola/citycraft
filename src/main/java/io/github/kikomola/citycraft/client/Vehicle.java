@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Los coches, hechos de cajas. */
 enum Vehicle {
-    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9), GARBAGE(6.6), POLICE(3.9), AMBULANCE(5), HEARSE(5), SCHOOL_BUS(6.8), FIRE_ENGINE(7.4);
+    CAR(3.6), VAN(4.4), TRUCK(7.2), BUS(9), GARBAGE(6.6), POLICE(3.9), AMBULANCE(5), HEARSE(5), SCHOOL_BUS(6.8), FIRE_ENGINE(7.4), BIKE(1.9);
 
     private static final int[] PAINT = {0xD8DCDF, 0x2B2E33, 0x8A9098, 0xB3322C, 0x2F5FA8, 0xE0E3DA, 0x3D6B4A, 0xD9A63A, 0x5B6B7A, 0x7A3B2E};
     private static final int GLASS = 0x26323D;
@@ -30,6 +30,15 @@ enum Vehicle {
         Box box = new Box(out, at, way, slope);
         double half = length / 2;
         switch (this) {
+            case BIKE -> {
+                box.of(-0.9, -0.3, 0.07, 0, 0.6, 0x23262B);
+                box.of(0.3, 0.9, 0.07, 0, 0.6, 0x23262B);
+                box.of(-0.6, 0.6, 0.06, 0.45, 0.6, color);
+                box.of(-0.35, 0.05, 0.26, 0.75, 1.5, color);
+                box.of(-0.05, 0.5, 0.3, 1.1, 1.25, color);
+                box.of(-0.3, 0.2, 0.24, 1.5, 1.98, 0xBD8B72);
+                box.of(-0.32, 0.22, 0.26, 1.88, 2.08, 0xE8ECEF);
+            }
             case CAR -> {
                 box.of(-half, half, 0.85, 0.25, 0.9, color);
                 box.of(-half + 0.6, half - 1.2, 0.72, 0.9, 1.4, GLASS);

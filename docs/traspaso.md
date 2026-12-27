@@ -187,6 +187,21 @@ que el dueño haga su primera partida larga y lo diga.** Lo que pidió:
   fallaba de vez en cuando.
 - Mientras se da una especialidad, los barrios se pintan solo por el borde, para ver los yacimientos que hay debajo.
 
+## Octavo bloque: la 0.4
+
+Aprobado por el dueño, en este orden. Cada punto va en su rama y con su PR.
+
+1. **Mejorar lo ya hecho y carreteras nuevas.** Hecho.
+2. **Túneles** con sus bocas, y una vista subterránea que usará también el metro.
+3. **Cruces.** Lo pidió así: en el juego original era horrible y hacía falta un mod (Traffic Manager: President Edition)
+   para elegir qué hace cada carril. Se elige a dónde va cada carril, y se ponen semáforos, stops o preferencia. **Los
+   tiempos de los semáforos, no**: es demasiado. Además, tres enlaces de autopista prefabricados: diamante, trompeta y
+   trébol.
+4. **Transbordos, panel de líneas y billetes**, con un precio por tipo de transporte y sin cocheras. Hasta 16 líneas.
+5. **Metro**, hacia los 1.000 vecinos.
+
+Para la 0.5: tren de pasajeros y mercancías, puerto y aeropuerto. Fuera: taxis, monorraíl y teleférico.
+
 ## Decidido en los objetivos
 
 - **`core/Milestone`** sale del máximo de vecinos que ha tenido la ciudad (`Budget.peak`), así que no se guarda y no se
@@ -328,6 +343,13 @@ que el dueño haga su primera partida larga y lo diga.** Lo que pidió:
 - A la autopista se le une cualquier carretera en cualquier celda, porque así lo quiere el dueño. Con una calle a ras hay
   un cruce normal, con la mediana abierta; con rampas, no.
 - Lo que hay de autopista fuera del mapa no se puede demoler. El mantenimiento de las autopistas no lo paga la ciudad.
+
+- **`core/RoadUpgrade`** cambia de clase una vía de un cruce al siguiente. Lo que ha crecido solo y estorba, o se queda sin
+  calle, se derriba; lo que ha puesto el jugador lo impide. Trazar por encima, en cambio, nunca estrecha nada.
+- **`RoadType.isHighway`, `isAvenue` y `hasCars`** en lugar de comparar con una clase: hay varias de cada.
+- Un camino de tierra no tiene losas y sube de bloque en bloque (`Landscape.Mix.deck`).
+- La calle peatonal está en la red, pero tan lenta que solo se usa para llegar a una puerta, y no suma tráfico.
+- Las bicis salen de los viajes que no cogen nada más, según cuánto carril bici hay por el camino (`Traffic.Graph.cycles`).
 
 ## Decidido en el tráfico
 

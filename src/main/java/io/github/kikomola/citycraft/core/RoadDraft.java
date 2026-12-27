@@ -21,7 +21,7 @@ import javax.annotation.Nullable;
 public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integer> levels, long cost, int bridges,
         @Nullable Problem problem) {
     /** Cuantas veces mas cuesta un tramo en puente. */
-    private static final int BRIDGE_FACTOR = 4;
+    static final int BRIDGE_FACTOR = 4;
     /** Lo mas baja que pasa una calzada sobre el agua. */
     static final int BRIDGE_Y = Terrain.WATER_Y + 3;
     /** A partir de cuantos bloques sobre el suelo se hace un puente y no un terraplen. */
@@ -32,7 +32,9 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     private static final int MAX_LENGTH = 2 * Grid.SIZE;
 
     public enum Problem {
-        OUTSIDE, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY, WATER;
+        OUTSIDE, RAMP, BLOCKED, CROSSING, TOO_CLOSE, STEEP, MONEY, WATER,
+        /** Una carretera que no se puede cambiar por esa otra. */
+        KIND;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -94,7 +96,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
             if (old != null && (old.equals(road) || old.type() == road.type() && !road.type().hasSides())) {
                 continue; // ya esta hecho
             }
-            if (old != null && (old.type() == RoadType.HIGHWAY || old.type().half > road.type().half)) {
+            if (old != null && old.type() != road.type() && (old.type().isHighway() && !old.type().continues(road.type()) || old.type().half > road.type().half)) {
                 continue; // pasar por encima de una carretera mas ancha no la estrecha, y una autopista no se cambia
             }
             if (road.isDiagonal() && !road.isOver() && network.road(crossing(road)) != null) {
@@ -148,7 +150,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         if (!network.isHighway(node)) {
             return 0;
         }
-        List<Road> highway = network.at(node).stream().filter(road -> road.type() == RoadType.HIGHWAY).toList();
+        List<Road> highway = network.at(node).stream().filter(road -> road.type().isHighway()).toList();
         if (highway.get(0).direction() != highway.get(1).direction()) {
             return WRONG;
         }
@@ -157,6 +159,11 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
         int dz = road.endZ() - road.z();
         int outX = Road.nodeX(next) - Road.nodeX(node);
         int outZ = Road.nodeZ(next) - Road.nodeZ(node);
+        if (highway.stream().allMatch(part -> part.type().isOneWay())) {
+            // En una de un solo sentido da igual el lado.
+            int onward = Integer.signum(outX * dx + outZ * dz) * (road.reversed() ? -1 : 1);
+            return onward == 0 || outX * dz == outZ * dx ? WRONG : onward;
+        }
         int side = Integer.signum(outZ * dx - outX * dz);
         int along = Integer.signum(outX * dx + outZ * dz) * side;
         return along == 0 ? WRONG : along;
@@ -238,7 +245,7 @@ public record RoadDraft(List<Integer> path, List<Road> roads, Map<Integer, Integ
     }
 
     /** Si se mete en el sitio de otra carretera sin cruzarse con ella. */
-    private static boolean tooClose(RoadNetwork network, List<Integer> path, List<Road> added, Map<Integer, Integer> levels) {
+    static boolean tooClose(RoadNetwork network, List<Integer> path, List<Road> added, Map<Integer, Integer> levels) {
         int reach = REACH;
         for (Road road : added) {
             double midX = road.worldX(0.5);

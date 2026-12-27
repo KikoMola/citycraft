@@ -38,6 +38,18 @@ public final class MapColors {
         if (paving == Landscape.Paving.SIDEWALK) {
             return 0x9E9E9E;
         }
+        if (paving == Landscape.Paving.BIKE) {
+            return 0xB0593F;
+        }
+        if (paving == Landscape.Paving.DIRT) {
+            return 0x947A41;
+        }
+        if (paving == Landscape.Paving.PLAZA) {
+            return 0x9A6C57;
+        }
+        if (paving == Landscape.Paving.WALL) {
+            return 0x5E7F86;
+        }
         if (paving == Landscape.Paving.LOT) {
             return 0x807D7A;
         }

@@ -205,7 +205,8 @@ final class RoadMarks implements AutoCloseable {
             Road current = from;
             for (int hop = 0; hop < 3; hop++) {
                 if (type == RoadType.RAMP && network.isHighway(node)) {
-                    return new Approach(RoadType.HIGHWAY.half * 1.5 - hop * length, false); // hasta el borde de la autopista
+                    double wide = network.at(node).stream().filter(other -> other.type().isHighway()).mapToInt(other -> other.type().half).max().orElse(0);
+                    return new Approach(wide * 1.5 - hop * length, false); // hasta el borde de la autopista
                 }
                 List<Road> here = network.main(node);
                 Road last = current;
@@ -213,7 +214,7 @@ final class RoadMarks implements AutoCloseable {
                     double room = here.stream().filter(other -> other.direction() != last.direction())
                             .mapToDouble(other -> other.type().crossing()).max().orElse(0.5);
                     boolean acute = here.stream().anyMatch(other -> other.direction() != last.direction() && other.isDiagonal() != last.isDiagonal());
-                    return new Approach(room * (acute ? 1.5 : 1) - hop * length, here.size() > 2 && type.street);
+                    return new Approach(room * (acute ? 1.5 : 1) - hop * length, here.size() > 2 && type.street && type != RoadType.DIRT_ROAD && type != RoadType.PEDESTRIAN);
                 }
                 if (here.size() < 2) {
                     return new Approach(-1, false);
@@ -247,6 +248,31 @@ final class RoadMarks implements AutoCloseable {
                         solid(-type.extraFrom);
                         solid(type.extraFrom);
                     }
+                }
+                case STREET_BIKE -> {
+                    dash(0);
+                    bikes();
+                }
+                case AVENUE_BIKE -> {
+                    dash(-4);
+                    dash(4);
+                    bikes();
+                }
+                case BOULEVARD -> {
+                    for (int side = -1; side <= 1; side += 2) {
+                        dash(side * 4);
+                        dash(side * 7);
+                    }
+                }
+                case DIRT_ROAD, PEDESTRIAN -> {
+                    return;
+                }
+                case HIGHWAY_ONE_WAY -> {
+                    solid(-3.6);
+                    solid(3.6);
+                    dash(0);
+                    arrow(-1.8);
+                    arrow(1.8);
                 }
                 case AVENUE_TRAM -> {
                     dash(-7);
@@ -284,17 +310,36 @@ final class RoadMarks implements AutoCloseable {
                 case ROUNDABOUT_FLOWERS, ROUNDABOUT_OBELISK, ROUNDABOUT_FOUNTAIN, ROUNDABOUT_TREES -> {
                     return; // van aparte, en circulo
                 }
-                case HIGHWAY -> {
+                case HIGHWAY, HIGHWAY_WALLS -> {
                     for (int side = -1; side <= 1; side += 2) {
                         solid(side * 2.5);
                         dash(side * 5.5);
                         dash(side * 8.5);
-                        shoulder(side * 11.5);
+                        shoulder(side * (type.extra == RoadType.Extra.WALLS ? 10.7 : 11.5));
                     }
                 }
             }
             crossing(start, false);
             crossing(end, true);
+        }
+
+        /** Las rayas de un carril bici, y una bici pintada en un tramo si y otro no. */
+        private void bikes() {
+            for (int side = -1; side <= 1; side += 2) {
+                solid(side * type.extraFrom);
+                double middle = length / 2;
+                double center = side * (type.extraFrom + type.extraTo) / 2.0;
+                if ((road.x() + road.z()) % 2 != 0 || middle - 1.6 < from() || middle + 1.6 > to()) {
+                    continue;
+                }
+                for (double wheel : new double[] {-0.9, 0.9}) {
+                    strip(middle + wheel - 0.45, middle + wheel + 0.45, center - 0.55, center - 0.4);
+                    strip(middle + wheel - 0.45, middle + wheel + 0.45, center + 0.4, center + 0.55);
+                    strip(middle + wheel - 0.55, middle + wheel - 0.4, center - 0.5, center + 0.5);
+                    strip(middle + wheel + 0.4, middle + wheel + 0.55, center - 0.5, center + 0.5);
+                }
+                strip(middle - 0.9, middle + 0.9, center - 0.09, center + 0.09);
+            }
         }
 
         private double from() {

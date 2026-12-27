@@ -18,6 +18,7 @@ en tranvía, sacar lo que hay en el terreno, fabricar con ello y venderlo, y hac
 | Girar e inclinar | Arrastrar con el botón central; Q y E solo giran |
 | Mirar al norte | N o la brújula |
 | Trazar carreteras | R, y arrastrar o hacer dos clics; C cambia entre recta y ángulo, y V pasa por encima de otras |
+| Mejorar carreteras | R, segunda pestaña, y clic o arrastrar sobre ellas; otro clic en una de un sentido le da la vuelta |
 | Rotondas | R y la segunda pestaña, y un clic en el campo o sobre un cruce |
 | Marcar zonas | Z, y arrastrar junto a una calle |
 | Barrios | Z y la segunda pestaña; se pintan arrastrando |

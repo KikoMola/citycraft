@@ -23,6 +23,11 @@ public final class Land {
     private static final int CULTURE_REACH = 7;
     private static final int CULTURE = 9;
 
+    /** Lo que sube el suelo junto a una calle peatonal o un carril bici, y hasta donde. */
+    private static final int WALK_REACH = 4;
+    private static final int WALK = 11;
+    private static final int BIKE = 4;
+
     private final double[] pollution = new double[Grid.SIZE * Grid.SIZE];
     private final double[] value = new double[Grid.SIZE * Grid.SIZE];
     private final City city;
@@ -76,8 +81,16 @@ public final class Land {
         }
         double[] noise = new double[land.value.length];
         for (Road road : city.roads().roads()) {
-            if (road.type() == RoadType.HIGHWAY && Grid.contains(road.x(), road.z())) {
+            if (road.type().isHighway() && road.type().extra != RoadType.Extra.WALLS && Grid.contains(road.x(), road.z())) {
                 stamp(noise, road.x() + 0.5, road.z() + 0.5, 4, HIGHWAY_NOISE);
+            }
+        }
+        double[] walks = new double[land.value.length];
+        for (Road road : city.roads().roads()) {
+            if (road.type() == RoadType.PEDESTRIAN) {
+                raise(walks, road.x() + 0.5, road.z() + 0.5, WALK_REACH, WALK);
+            } else if (road.type().extra == RoadType.Extra.BIKE) {
+                raise(walks, road.x() + 0.5, road.z() + 0.5, WALK_REACH, BIKE);
             }
         }
         double[] stops = new double[land.value.length];
@@ -94,7 +107,7 @@ public final class Land {
         city.stations().keySet().forEach(node -> raise(stops, Road.nodeX(node) + 0.5, Road.nodeZ(node) + 0.5, 10, 13));
         for (int i = 0; i < land.value.length; i++) {
             land.pollution[i] = Math.min(100, land.pollution[i] + Math.min(20, noise[i]));
-            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + culture[i] - party[i] + city.districts().in(Road.node(i % Grid.SIZE, i / Grid.SIZE)).value()
+            land.value[i] = Math.clamp(BARE + MOST_BUILT * (1 - Math.exp(-built[i] / 9)) + Math.clamp(nice[i], -30, 26) + stops[i] + comfort[i] + culture[i] + walks[i] - party[i] + city.districts().in(Road.node(i % Grid.SIZE, i / Grid.SIZE)).value()
                     - DIRT * land.pollution[i] - city.jam() / 5.0, 0, 100);
         }
         return land;

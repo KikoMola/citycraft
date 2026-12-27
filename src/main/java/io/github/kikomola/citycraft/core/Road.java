@@ -82,7 +82,7 @@ public record Road(int x, int z, int direction, RoadType type, boolean reversed,
     }
 
     /** En que punto del tramo, de 0 a 1, queda mas cerca una posicion del mundo. */
-    double nearest(double worldX, double worldZ) {
+    public double nearest(double worldX, double worldZ) {
         double ax = Grid.center(x);
         double az = Grid.center(z);
         double dx = DX[direction] * Grid.CELL;

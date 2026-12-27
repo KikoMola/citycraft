@@ -12,6 +12,7 @@ import io.github.kikomola.citycraft.core.Good;
 import io.github.kikomola.citycraft.core.Loan;
 import io.github.kikomola.citycraft.core.RoadOrder;
 import io.github.kikomola.citycraft.core.RoadType;
+import io.github.kikomola.citycraft.core.RoadUpgrade;
 import io.github.kikomola.citycraft.core.Simulation;
 import io.github.kikomola.citycraft.core.Speed;
 import io.github.kikomola.citycraft.core.Terrain;
@@ -108,6 +109,10 @@ public final class CityGame extends SavedData {
     /** @return si se ha podido construir */
     boolean build(RoadOrder order) {
         return change(city.build(terrain, order));
+    }
+
+    boolean upgrade(RoadUpgrade.Order order) {
+        return change(city.upgrade(terrain, order));
     }
 
     boolean roundabout(RoadType type, int x, int z) {

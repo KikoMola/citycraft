@@ -279,6 +279,18 @@ public final class WorksPainter {
         }
     }
 
+    /** Un macetero con un banco a cada lado. @param alongX si la calle va de este a oeste */
+    void planter(Canvas canvas, Landscape.Lamp place, boolean alongX) {
+        int y = (landscape.column(place.x(), place.z()).deck() + 1) / 2;
+        canvas.set(place.x(), y, place.z(), Blocks.MOSS_BLOCK.defaultBlockState());
+        canvas.leaf(place.x(), y + 1, place.z(), Blocks.FLOWERING_AZALEA_LEAVES);
+        for (int side = -1; side <= 1; side += 2) {
+            for (int step = 1; step <= 2; step++) {
+                canvas.set(place.x() + (alongX ? side * step : 0), y, place.z() + (alongX ? 0 : side * step), Blocks.SPRUCE_SLAB.defaultBlockState());
+            }
+        }
+    }
+
     void lamp(Canvas canvas, Landscape.Lamp lamp) {
         int y = (landscape.column(lamp.x(), lamp.z()).deck() + 1) / 2;
         for (int dy = 0; dy < 3; dy++) {
