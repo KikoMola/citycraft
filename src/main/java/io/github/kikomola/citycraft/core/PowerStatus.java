@@ -1,11 +1,9 @@
 package io.github.kikomola.citycraft.core;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -86,12 +84,12 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> loose, Set<Integer>
                 needs.put(building.key(), building.load());
             }
         }
-        Set<Integer> loose = new HashSet<>();
-        utilities.pylons().forEach(pylon -> loose.addAll(around(utilities, pylon)));
+        boolean[] zones = new boolean[Grid.SIZE * Grid.SIZE];
+        utilities.pylons().forEach(pylon -> spread(utilities, pylon, zones));
         List<Building> plants = new ArrayList<>();
         for (Building building : utilities.buildings()) {
             if (!building.abandoned()) {
-                loose.addAll(around(utilities, building.key()));
+                spread(utilities, building.key(), zones);
                 if (building.kind().isPlant()) {
                     plants.add(building);
                 }
@@ -112,19 +110,26 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> loose, Set<Integer>
             if (covered.contains(plant.key())) {
                 continue;
             }
-            Set<Integer> area = walk(List.of(plant.key()), loose, wires).keySet();
-            List<Building> sources = plants.stream().filter(other -> area.contains(other.key())).toList();
+            int[] area = walk(List.of(plant), zones, wires);
+            List<Building> sources = plants.stream().filter(other -> area[index(other.key())] >= 0).toList();
             int left = sources.stream().mapToInt(building -> building.power(terrain)).sum();
             supply += left;
             // Lo lejos que queda cada sitio de su central mas cercana. A un edificio le basta con una de sus celdas.
             Map<Integer, Integer> away = new HashMap<>();
-            walk(sources.stream().map(Building::key).toList(), loose, wires).forEach((cell, steps) -> {
-                Building building = utilities.at(cell);
-                int place = building == null ? cell : building.key();
-                if (needs.containsKey(place)) {
-                    away.merge(place, steps, Math::min);
+            int[] steps = sources.size() == 1 ? area : walk(sources, zones, wires);
+            for (int i = 0; i < steps.length; i++) {
+                if (steps[i] >= 0) {
+                    int cell = Road.node(Grid.cellX(i), Grid.cellZ(i));
+                    Building building = utilities.at(cell);
+                    int place = building == null ? cell : building.key();
+                    if (needs.containsKey(place)) {
+                        away.merge(place, steps[i], Math::min);
+                    }
+                    covered.add(cell);
+                    idle.remove(cell);
+                    zones[i] = false;
                 }
-            });
+            }
             int over = left - away.keySet().stream().mapToInt(needs::get).sum();
             away.keySet().forEach(place -> spare.put(place, over));
             // Si no hay para todos, se quedan sin luz los que estan mas lejos.
@@ -135,32 +140,59 @@ public record PowerStatus(Set<Integer> covered, Set<Integer> loose, Set<Integer>
                     left -= need;
                 }
             }
-            covered.addAll(area);
-            idle.removeAll(area);
-            loose.removeAll(area);
+        }
+        Set<Integer> loose = new HashSet<>();
+        for (int i = 0; i < zones.length; i++) {
+            if (zones[i]) {
+                loose.add(Road.node(Grid.cellX(i), Grid.cellZ(i)));
+            }
         }
         return new PowerStatus(covered, loose, served, missing(needs.keySet(), served, spare.keySet(), utilities), needs.size(), supply, needs.values().stream().mapToInt(Integer::intValue).sum(), idle, spare);
     }
 
-    /** Las celdas de unas zonas a las que se llega, de una en una o por un cable, con los pasos que hay que dar. */
-    private static Map<Integer, Integer> walk(Collection<Integer> from, Set<Integer> zones, Map<Integer, List<Integer>> wires) {
-        Map<Integer, Integer> steps = new HashMap<>();
-        Deque<Integer> queue = new ArrayDeque<>(from);
-        from.forEach(cell -> steps.put(cell, 0));
-        while (!queue.isEmpty()) {
-            int cell = queue.poll();
-            for (int next : beside(cell)) {
-                if (zones.contains(next) && steps.putIfAbsent(next, steps.get(cell) + 1) == null) {
-                    queue.add(next);
+    /** Los pasos que hay que dar hasta cada celda de unas zonas, de una en una o por un cable, o -1 donde no se llega. */
+    private static int[] walk(List<Building> from, boolean[] zones, Map<Integer, List<Integer>> wires) {
+        int[] steps = new int[zones.length];
+        Arrays.fill(steps, -1);
+        int[] queue = new int[zones.length];
+        int last = 0;
+        for (Building plant : from) {
+            int cell = index(plant.key());
+            steps[cell] = 0;
+            queue[last++] = cell;
+        }
+        for (int first = 0; first < last; first++) {
+            int cell = queue[first];
+            int column = cell % Grid.SIZE;
+            for (int side = 0; side < 4; side++) {
+                int next = switch (side) {
+                    case 0 -> column == 0 ? -1 : cell - 1;
+                    case 1 -> column == Grid.SIZE - 1 ? -1 : cell + 1;
+                    case 2 -> cell - Grid.SIZE;
+                    default -> cell + Grid.SIZE;
+                };
+                if (next >= 0 && next < zones.length && zones[next] && steps[next] < 0) {
+                    steps[next] = steps[cell] + 1;
+                    queue[last++] = next;
                 }
             }
-            for (int next : wires.getOrDefault(cell, List.of())) {
-                if (zones.contains(next) && steps.putIfAbsent(next, steps.get(cell) + 1) == null) {
-                    queue.add(next);
+            for (int node : wires.getOrDefault(Road.node(Grid.cellX(cell), Grid.cellZ(cell)), List.of())) {
+                int next = index(node);
+                if (zones[next] && steps[next] < 0) {
+                    steps[next] = steps[cell] + 1;
+                    queue[last++] = next;
                 }
             }
         }
         return steps;
+    }
+
+    private static int index(int cell) {
+        return Grid.index(Road.nodeX(cell), Road.nodeZ(cell));
+    }
+
+    private static void spread(Utilities utilities, int node, boolean[] zones) {
+        around(utilities, node).forEach(cell -> zones[index(cell)] = true);
     }
 
     private static int[] beside(int cell) {

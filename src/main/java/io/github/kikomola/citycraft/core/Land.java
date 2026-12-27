@@ -157,6 +157,17 @@ public final class Land {
         return here;
     }
 
+    /** Las distancias, contadas de media en media celda. */
+    private static final double[][] AWAY = new double[64][64];
+
+    static {
+        for (int x = 0; x < AWAY.length; x++) {
+            for (int z = 0; z < AWAY.length; z++) {
+                AWAY[x][z] = Math.hypot(x / 2.0, z / 2.0);
+            }
+        }
+    }
+
     private interface Mix {
         double of(double old, double fresh);
     }
@@ -172,9 +183,12 @@ public final class Land {
     }
 
     private static void spread(double[] map, double x, double z, double reach, double amount, Mix mix) {
+        // Casi todo esta en el centro o en la esquina de una celda, y entonces las distancias son siempre las mismas.
+        boolean even = 2 * x == Math.rint(2 * x) && 2 * z == Math.rint(2 * z) && reach < AWAY.length / 2 - 1;
         for (int cx = Math.max(Grid.MIN, (int) Math.floor(x - reach)); cx <= Math.min(Grid.MAX - 1, (int) Math.floor(x + reach)); cx++) {
             for (int cz = Math.max(Grid.MIN, (int) Math.floor(z - reach)); cz <= Math.min(Grid.MAX - 1, (int) Math.floor(z + reach)); cz++) {
-                double near = 1 - Math.hypot(cx + 0.5 - x, cz + 0.5 - z) / reach;
+                double away = even ? AWAY[(int) Math.abs(2 * (cx + 0.5 - x))][(int) Math.abs(2 * (cz + 0.5 - z))] : Math.hypot(cx + 0.5 - x, cz + 0.5 - z);
+                double near = 1 - away / reach;
                 if (near > 0) {
                     int cell = Grid.index(cx, cz);
                     map[cell] = mix.of(map[cell], amount * Math.min(1, near * 1.5));

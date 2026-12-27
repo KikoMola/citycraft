@@ -11,10 +11,10 @@ public enum BuildingKind {
     /** Produce segun el viento que haga donde esta. */
     WIND(1, 1, 3_000, 30, Site.ANYWHERE, 0, 0, 0),
     COAL(4, 3, 15_000, 400, Site.STREET, 0, 0, 0),
-    PUMP(2, 2, 4_000, 60, Site.SHORE, 60, 300, 0),
+    PUMP(2, 2, 4_000, 60, Site.SHORE, 60, 600, 0),
     /** Saca menos que una bomba, pero vale en cualquier sitio: para empezar. */
     TOWER(1, 1, 1_500, 25, Site.ANYWHERE, 15, 80, 0),
-    DRAIN(2, 2, 3_500, 60, Site.SHORE, 40, 300, 0),
+    DRAIN(2, 2, 3_500, 60, Site.SHORE, 40, 600, 0),
     /** Una plaza con su fuente. */
     FOUNTAIN(2, 2, 1_500, 15, Site.STREET, 10, 0, 20),
     HOUSE(1, 2, Zone.RES_LOW, 10, 3, 5),

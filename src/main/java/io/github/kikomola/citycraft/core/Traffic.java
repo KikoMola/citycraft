@@ -494,7 +494,7 @@ public final class Traffic {
         long visitors = 0;
         if (wanting > 0) {
             if (outside != null) {
-                long driving = wanting * Tourism.BY_ROAD / 100;
+                long driving = Math.min(wanting * Tourism.BY_ROAD / 100, graph.room(border, load));
                 visitors += driving;
                 total += roam(graph, passengers, sights, toSights, onFoot, null, border, driving, load);
             }
@@ -945,6 +945,19 @@ public final class Traffic {
                 }
             }
             return best;
+        }
+
+        /** Los visitantes que caben por la entrada, en centesimas: si va cargada, casi todos se quedan en casa. */
+        long room(Road border, long[] load) {
+            long room = Long.MAX_VALUE;
+            for (boolean ahead : new boolean[] {true, false}) {
+                Integer way = index.get(way(border, ahead));
+                if (way != null) {
+                    long full = border.type().capacity(ahead != border.reversed());
+                    room = Math.min(room, Math.clamp(full * Tourism.ROAD_FULL - load[way], full * Tourism.ROAD_LEAST, full * Tourism.ROAD_MOST));
+                }
+            }
+            return room == Long.MAX_VALUE ? 0 : room;
         }
 
         Tree tree(Road place) {

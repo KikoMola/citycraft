@@ -28,6 +28,13 @@
   - Árbol Milenario: la mitad de contaminación en toda la ciudad.
   - Corona Solar: 20.000 kW limpios, los de cinco centrales de carbón.
   - Gran Noria: la mitad más de visitantes.
+- Un hito más: megalópolis, al llegar a 8.000 vecinos.
+- Las bombas de agua y los desagües dan para el doble, 600 m³ al día. Una ciudad grande se quedaba sin orilla donde ponerlos.
+- Los visitantes que vienen en coche ya no colapsan la autopista: por ella solo llegan los que caben. Para llenar la ciudad
+  de gente hacen falta trenes, barcos o aviones.
+- Las ciudades grandes van mucho más finas. Con 10.000 vecinos, el juego se paraba hasta medio segundo cada poco; ahora esas
+  cuentas se hacen aparte y no se nota.
+- Desde esta versión, las partidas se podrán abrir en todas las que vengan.
 
 ## 0.5.0
 

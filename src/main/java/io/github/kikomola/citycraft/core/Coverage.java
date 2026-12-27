@@ -69,7 +69,6 @@ public final class Coverage {
                 coverage.wonders.put(building.kind(), building);
             }
         }
-        Map<Building, Set<Integer>> doors = new HashMap<>();
         for (Service service : Service.values()) {
             Reach reach = coverage.reaches.get(service);
             List<Building> asking = utilities.buildings().stream().filter(service::isFor).toList();
@@ -81,7 +80,7 @@ public final class Coverage {
             // Los que no atienden a nadie ayudan a los demas a los que llegan.
             Set<Integer> helped = new HashSet<>();
             working.stream().filter(from -> from.kind().serves == 0)
-                    .forEach(from -> helped.addAll(walk(network, doors.computeIfAbsent(from, key -> streets(network, key)), from.kind().reach).keySet()));
+                    .forEach(from -> helped.addAll(network.walk(from, from.kind().reach).keySet()));
             for (Building from : working) {
                 BuildingKind kind = from.kind();
                 if (kind.serves == 0) {
@@ -90,13 +89,13 @@ public final class Coverage {
                 if (service == Service.BURIAL && coverage.has(BuildingKind.LIFE_INSTITUTE)) {
                     coverage.most.put(from.key(), kind.serves * 2); // se muere la mitad de gente
                 }
-                if (doors.computeIfAbsent(from, key -> streets(network, key)).stream().anyMatch(helped::contains)) {
+                if (network.doors(from).stream().anyMatch(helped::contains)) {
                     coverage.most.put(from.key(), kind.serves * (100 + HELP) / 100);
                 }
-                Map<Integer, Double> away = walk(network, doors.computeIfAbsent(from, key -> streets(network, key)), kind.reach);
+                Map<Integer, Double> away = network.walk(from, kind.reach);
                 away.forEach((node, distance) -> reach.near.merge(node, 1 - distance / (kind.reach + 1), Math::max));
                 for (Building to : asking) {
-                    doors.computeIfAbsent(to, key -> streets(network, key)).stream().filter(away::containsKey).mapToDouble(away::get).min()
+                    network.doors(to).stream().filter(away::containsKey).mapToDouble(away::get).min()
                             .ifPresent(distance -> offers.add(new Offer(distance, from, to)));
                 }
             }
@@ -166,7 +165,7 @@ public final class Coverage {
     }
 
     /** Lo que hay por carretera hasta cada esquina, en celdas, sin pasar de un limite. No mira el sentido de la marcha. */
-    private static Map<Integer, Double> walk(RoadNetwork network, Collection<Integer> from, double limit) {
+    static Map<Integer, Double> walk(RoadNetwork network, Collection<Integer> from, double limit) {
         Map<Integer, Double> away = new HashMap<>();
         PriorityQueue<Step> queue = new PriorityQueue<>(Comparator.comparingDouble(Step::distance).thenComparingInt(Step::node));
         from.forEach(node -> queue.add(new Step(0, node)));

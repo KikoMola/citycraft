@@ -24,6 +24,9 @@ public final class RoadNetwork {
     private final Parcels parcels;
     /** Los carriles de los cruces por los que ya se ha preguntado. */
     private final Map<Integer, Set<Integer>> links = new ConcurrentHashMap<>();
+    /** Lo que ya se ha andado por estas calles: no cambia mientras no cambien ellas, y es lo que mas tarda. */
+    private final Map<Lot, Set<Integer>> doors = new ConcurrentHashMap<>();
+    private final Map<Walk, Map<Integer, Double>> walks = new ConcurrentHashMap<>();
     private final Map<Integer, List<Road>> byNode = new HashMap<>();
     private final List<Roundabout> roundabouts = new ArrayList<>();
 
@@ -58,6 +61,22 @@ public final class RoadNetwork {
      * @param parcels   el terreno, como en {@link Parcels}
      */
     public record Patch(List<Integer> removed, List<Integer> roads, List<Integer> levels, boolean crossed, List<Integer> crossings, int parcels) {
+    }
+
+    private record Lot(int x, int z, int width, int depth) {
+    }
+
+    private record Walk(Lot from, double limit) {
+    }
+
+    /** Las esquinas de las calles a las que da un edificio, como en {@link Coverage#streets}. */
+    Set<Integer> doors(Building building) {
+        return doors.computeIfAbsent(new Lot(building.x(), building.z(), building.width(), building.depth()), lot -> Coverage.streets(this, building));
+    }
+
+    /** Lo que hay por la calle desde un edificio hasta cada esquina, sin pasar de un limite. */
+    Map<Integer, Double> walk(Building building, double limit) {
+        return walks.computeIfAbsent(new Walk(new Lot(building.x(), building.z(), building.width(), building.depth()), limit), key -> Coverage.walk(this, doors(building), limit));
     }
 
     public Parcels parcels() {

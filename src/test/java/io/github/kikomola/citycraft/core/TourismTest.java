@@ -54,6 +54,17 @@ class TourismTest {
         assertTrue(Traffic.of(city(true, BuildingKind.CASTLE, BuildingKind.COLOSSUS)).visitors() > 2 * train.visitors());
     }
 
+    /** Con mucho que ver no se llena la autopista de coches: por ella solo vienen los que caben. */
+    @Test
+    void theHighwayIsNotFlooded() {
+        BuildingKind[] wonders = {BuildingKind.OLYMPIC_STADIUM, BuildingKind.GREAT_WHEEL, BuildingKind.SOLAR_CROWN};
+        Traffic road = Traffic.of(city(false, wonders));
+        int most = RoadType.STREET.capacity(true) * Tourism.ROAD_MOST / 100;
+        assertTrue(Tourism.appeal(city(false, wonders)) * Tourism.BY_ROAD / 100 > most);
+        assertEquals(most, road.visitors(), 1);
+        assertTrue(Traffic.of(city(true, wonders)).visitors() > road.visitors() * 2, "en tren vienen mas");
+    }
+
     /** Lo que gastan llega a las cuentas, y se reparten segun lo que atrae cada cosa. */
     @Test
     void theySpendMoney() {

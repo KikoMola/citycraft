@@ -6,7 +6,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+
+import javax.annotation.Nullable;
 
 /**
  * Hace pasar el tiempo. Lo que cuesta calcular se guarda mientras no cambie lo construido, pero el resultado depende solo
@@ -26,17 +28,27 @@ public final class Simulation {
 
     private final Terrain terrain;
 
-    // Lo calculado para la ultima red.
-    private RoadNetwork roads;
-    private Utilities utilities;
-    private PowerStatus power;
-    private WaterStatus water;
-    private RoadNetwork frontsOf;
-    private Land land;
-    private Coverage coverage;
-    private Set<Integer> stuffed;
-    private Set<Service> needed;
-    private List<Zones.Front> fronts;
+    /**
+     * Lo que se sabe de una ciudad al empezar un turno. Todo el turno se hace con ello: lo que se levanta en uno no cuenta
+     * hasta el siguiente, y asi se puede calcular antes de que toque.
+     *
+     * @param traffic el trafico, si en ese turno toca mirarlo
+     */
+    private record Look(City city, PowerStatus power, WaterStatus water, Coverage coverage, Land land, List<Zones.Front> fronts, @Nullable Traffic traffic) {
+        /** Si vale para un turno de una ciudad. El trafico depende de todo, asi que no puede haber cambiado nada mas que la hora. */
+        boolean fits(City now, long turn) {
+            return land.fits(now, coverage) && city.needs().equals(now.needs()) && city.stuffed().equals(now.stuffed())
+                    && (!watches(turn) || traffic != null && city.equals(now.with(city.step(), now.money(), now.population(), now.budget())));
+        }
+    }
+
+    private Look last;
+    /** La que se esta preparando para el turno que viene. */
+    @Nullable
+    private CompletableFuture<Look> ahead;
+    // Lo que gasta de mas lo levantado en este turno.
+    private int usedPower;
+    private int usedWater;
 
     public Simulation(Terrain terrain) {
         this.terrain = terrain;
@@ -52,46 +64,64 @@ public final class Simulation {
         return city;
     }
 
-    private void look(City city) {
-        if (city.roads() != roads || city.utilities() != utilities) {
-            roads = city.roads();
-            utilities = city.utilities();
-            power = PowerStatus.of(terrain, roads, utilities);
-            water = WaterStatus.of(roads, utilities, power);
-            coverage = null;
-        }
-        if (coverage == null || !needed.equals(city.needs()) || !stuffed.equals(city.stuffed())) {
-            needed = city.needs();
-            stuffed = city.stuffed();
-            coverage = Coverage.of(roads, utilities, power, water, stuffed, needed);
-        }
-        if (city.roads() != frontsOf) {
-            frontsOf = city.roads();
-            fronts = Zones.fronts(frontsOf);
-        }
+    /** Si en un turno toca mirar el trafico. */
+    private static boolean watches(long turn) {
+        return turn % TRAFFIC_TURNS == 0;
     }
 
-    private Land land(City city) {
-        look(city);
-        if (land == null || !land.fits(city, coverage)) {
-            land = Land.of(city, coverage);
+    /** @param old lo ultimo que se miro, para no repetir lo que no ha cambiado */
+    private Look look(City city, long turn, @Nullable Look old) {
+        if (old != null && old.fits(city, turn)) {
+            return old;
         }
-        return land;
+        boolean same = old != null && old.city.roads() == city.roads() && old.city.utilities() == city.utilities();
+        PowerStatus power = same ? old.power : PowerStatus.of(terrain, city.roads(), city.utilities());
+        WaterStatus water = same ? old.water : WaterStatus.of(city.roads(), city.utilities(), power);
+        Coverage coverage = same && old.city.needs().equals(city.needs()) && old.city.stuffed().equals(city.stuffed()) ? old.coverage
+                : Coverage.of(city.roads(), city.utilities(), power, water, city.stuffed(), city.needs());
+        Land land = old != null && old.land.fits(city, coverage) ? old.land : Land.of(city, coverage);
+        List<Zones.Front> fronts = old != null && old.city.roads() == city.roads() ? old.fronts : Zones.fronts(city.roads());
+        return new Look(city, power, water, coverage, land, fronts, watches(turn) ? Traffic.of(city, coverage) : null);
+    }
+
+    /**
+     * Va calculando aparte lo que hara falta en el turno que viene, para que al llegar no se pare el juego. Si no se llama, o
+     * no da tiempo, sale lo mismo: solo tarda mas.
+     */
+    public void prepare(City city) {
+        if (ahead != null) {
+            if (!ahead.isDone()) {
+                return;
+            }
+            last = ahead.join();
+            ahead = null;
+        }
+        long turn = Calendar.turns(city.step()) + 1;
+        City then = city.with(turn * Calendar.STEPS_PER_TURN, city.money(), city.population(), city.budget());
+        Look old = last;
+        if (old == null || !old.fits(then, turn)) {
+            ahead = CompletableFuture.supplyAsync(() -> look(then, turn, old));
+        }
     }
 
     private City turn(City city) {
-        look(city);
-        City next = store(books(specialise(grade(grow(learn(collect(Fires.turn(live(city), coverage))))))));
-        Traffic traffic = Calendar.turns(city.step()) % TRAFFIC_TURNS == 0 ? Traffic.of(next, coverage) : null;
+        if (ahead != null) {
+            last = ahead.join();
+            ahead = null;
+        }
+        last = look(city, Calendar.turns(city.step()), last);
+        usedPower = 0;
+        usedWater = 0;
+        City next = store(books(specialise(grade(grow(learn(collect(Fires.turn(live(city), last.coverage))))))));
+        Traffic traffic = watches(Calendar.turns(city.step())) ? last.traffic : null;
         next = traffic == null ? next : next.with(traffic);
-        Feats feats = Feats.turn(city, next, coverage, land(next), traffic, TRAFFIC_TURNS);
+        Feats feats = Feats.turn(city, next, last.coverage, last.land, traffic, TRAFFIC_TURNS);
         return feats == next.budget().feats() ? next : next.with(next.step(), next.money(), next.population(), next.budget().with(feats));
     }
 
     /** Mete y saca de los almacenes lo del turno. */
     private City store(City city) {
-        look(city);
-        return city.with(Trade.of(city, coverage).turn(city.industry()));
+        return city.with(Trade.of(city, last.coverage).turn(city.industry()));
     }
 
     /** De cada cuanto se cambia una fabrica por otra de lo que toca en su barrio. */
@@ -124,13 +154,12 @@ public final class Simulation {
         if (Calendar.turns(city.step()) % REFIT != 0) {
             return city;
         }
-        look(city);
         List<Building> factories = city.utilities().buildings().stream().filter(building -> building.kind().zone == Zone.INDUSTRY && !building.abandoned() && !city.fires().containsKey(building.key()))
                 .sorted(Comparator.comparingLong(building -> Noise.hash(city.step(), building.key(), 77))).toList();
         if (factories.stream().noneMatch(building -> building.kind().branch() != city.districts().in(building).branch() || building.kind().branch() != null)) {
             return city;
         }
-        Trade trade = Trade.of(city, coverage);
+        Trade trade = Trade.of(city, last.coverage);
         for (Building building : factories) {
             Building now = specialised(city, trade, building);
             if (now != building) {
@@ -142,7 +171,7 @@ public final class Simulation {
 
     /** Cobra y paga lo del turno. */
     private City books(City city) {
-        long money = city.money() + Accounts.of(city, land(city)).now((int) (Math.floorMod(Calendar.turns(city.step()) - 1, Calendar.TURNS_PER_DAY)) + 1);
+        long money = city.money() + Accounts.of(city, last.land).now((int) (Math.floorMod(Calendar.turns(city.step()) - 1, Calendar.TURNS_PER_DAY)) + 1);
         if (!city.budget().isGrown() && money < -Budget.TOWN_DEBT) {
             money = Math.min(-Budget.TOWN_DEBT, Math.max(money, city.money()));
         }
@@ -152,7 +181,7 @@ public final class Simulation {
 
     /** Los vecinos aprenden poco a poco lo que ensenan las escuelas a las que llegan, y mas despacio lo olvidan. */
     private City learn(City city) {
-        int change = Math.clamp(Math.round(coverage.schooling() * City.EDUCATED) - city.studies(), -1, 2);
+        int change = Math.clamp(Math.round(last.coverage.schooling() * City.EDUCATED) - city.studies(), -1, 2);
         return change == 0 ? city : city.withStudies(city.studies() + change);
     }
 
@@ -162,7 +191,7 @@ public final class Simulation {
         for (Building building : city.utilities().buildings()) {
             int store = building.kind().store();
             if (store > 0) {
-                fill.put(building.key(), Math.min(store, city.fill().getOrDefault(building.key(), 0) + coverage.used(building.key())));
+                fill.put(building.key(), Math.min(store, city.fill().getOrDefault(building.key(), 0) + last.coverage.used(building.key())));
             }
         }
         return fill.equals(city.fill()) ? city : city.withFill(fill);
@@ -185,9 +214,9 @@ public final class Simulation {
             }
             int key = building.key();
             Life now = city.life().getOrDefault(key, Life.NEW);
-            int trash = Life.wait(Service.GARBAGE, now.trash(), coverage.lacks(Service.GARBAGE, building));
-            int dead = Life.wait(Service.BURIAL, now.dead(), coverage.lacks(Service.BURIAL, building));
-            boolean well = !building.abandoned() && trash <= Service.GARBAGE.patience(key) && dead <= Service.BURIAL.patience(key) && power.served().contains(key) && water.served().contains(key);
+            int trash = Life.wait(Service.GARBAGE, now.trash(), last.coverage.lacks(Service.GARBAGE, building));
+            int dead = Life.wait(Service.BURIAL, now.dead(), last.coverage.lacks(Service.BURIAL, building));
+            boolean well = !building.abandoned() && trash <= Service.GARBAGE.patience(key) && dead <= Service.BURIAL.patience(key) && last.power.served().contains(key) && last.water.served().contains(key);
             int trouble = well ? Math.max(0, now.trouble() - 2) : now.trouble() + 1;
             int people = now.people();
             if (people < 0) {
@@ -217,13 +246,11 @@ public final class Simulation {
      * secas otro que ya estaba, y acabaria abandonado.
      */
     private City grow(City city) {
-        Demand demand = Demand.of(city, coverage);
+        Demand demand = Demand.of(city, last.coverage);
         List<Building> built = new ArrayList<>();
         Map<Integer, Life> life = new HashMap<>(city.life());
         Utilities now = city.utilities();
-        Trade trade = Trade.of(city, coverage);
-        int usedPower = 0;
-        int usedWater = 0;
+        Trade trade = Trade.of(city, last.coverage);
         for (Zone.Group group : Zone.Group.values()) {
             long roll = Noise.hash(city.step(), group.ordinal(), 17);
             int chance = demand.of(group) * GROWTH / 100;
@@ -231,8 +258,8 @@ public final class Simulation {
             for (int i = 0; i < count; i++) {
                 int kilowatts = usedPower;
                 int litres = usedWater;
-                List<Zones.Plot> plots = city.zones().plots(terrain, city.roads(), now, fronts, group).stream()
-                        .filter(this::hasServices).filter(plot -> plot.building().load() <= power.spare(plot.node()) - kilowatts && plot.building().water() <= water.spare(plot.node()) - litres).filter(plot -> city.districts().in(plot.building()).allows(plot.building().kind().zone)).toList();
+                List<Zones.Plot> plots = city.zones().plots(terrain, city.roads(), now, last.fronts, group).stream()
+                        .filter(this::hasServices).filter(plot -> plot.building().load() <= last.power.spare(plot.node()) - kilowatts && plot.building().water() <= last.water.spare(plot.node()) - litres).filter(plot -> city.districts().in(plot.building()).allows(plot.building().kind().zone)).toList();
                 if (plots.isEmpty()) {
                     break;
                 }
@@ -243,7 +270,7 @@ public final class Simulation {
                 for (int pick = 0; pick < CHOICES; pick++) {
                     Zones.Plot plot = plots.get((int) Math.floorMod(Noise.hash(roll, i, 3 + pick), (long) plots.size()));
                     Building other = plot.building();
-                    double liking = land(city).value(other) * (group == Zone.Group.INDUSTRY ? -1 : 1) + WHIM * Noise.roll(roll, i, 31 + pick);
+                    double liking = last.land.value(other) * (group == Zone.Group.INDUSTRY ? -1 : 1) + WHIM * Noise.roll(roll, i, 31 + pick);
                     if (liking > best) {
                         best = liking;
                         building = other;
@@ -252,7 +279,7 @@ public final class Simulation {
                 }
                 if (group == Zone.Group.INDUSTRY) {
                     building = specialised(city, trade, building);
-                    if (building.load() > power.spare(street) - usedPower || building.water() > water.spare(street) - usedWater) {
+                    if (building.load() > last.power.spare(street) - usedPower || building.water() > last.water.spare(street) - usedWater) {
                         break; // una aceria gasta mas del doble que una fabrica corriente
                     }
                 }
@@ -275,12 +302,10 @@ public final class Simulation {
      * y agua, que una ciudad no se puede quedar a oscuras por ir bien.
      */
     private City grade(City city) {
-        Land ground = land(city);
-        Demand demand = Demand.of(city, coverage);
+        Land ground = last.land;
+        Demand demand = Demand.of(city, last.coverage);
         int jobs = demand.jobs();
         int mostJobs = Demand.workers(city.population()) * 5 / 4;
-        int usedPower = 0;
-        int usedWater = 0;
         List<Building> changed = new ArrayList<>();
         for (Building building : city.utilities().buildings().stream().sorted(Comparator.comparingInt(Building::key)).toList()) {
             if (building.kind().zone == null || building.abandoned() || city.fires().containsKey(building.key()) || Math.floorMod(Noise.hash(city.step(), building.key(), 53), 1_000) >= CHANGE) {
@@ -296,8 +321,8 @@ public final class Simulation {
             if (Grade.falls(building, value, city.studies())) {
                 changed.add(building.graded(building.grade() - 1));
             } else if (Grade.rises(building, value, city.studies()) && life.trouble() == 0
-                    && (home ? demand.homes() > 0 && life.people() >= capacity(city, building) : own ? demand.of(group) > 0 : jobs + better.room() - building.room() <= mostJobs) && power.served().contains(building.key()) && water.served().contains(building.key())
-                    && better.load() - building.load() <= power.spare(building.key()) - usedPower && better.water() - building.water() <= water.spare(building.key()) - usedWater) {
+                    && (home ? demand.homes() > 0 && life.people() >= capacity(city, building) : own ? demand.of(group) > 0 : jobs + better.room() - building.room() <= mostJobs) && last.power.served().contains(building.key()) && last.water.served().contains(building.key())
+                    && better.load() - building.load() <= last.power.spare(building.key()) - usedPower && better.water() - building.water() <= last.water.spare(building.key()) - usedWater) {
                 usedPower += better.load() - building.load();
                 usedWater += better.water() - building.water();
                 jobs += home ? 0 : better.room() - building.room();
@@ -310,6 +335,6 @@ public final class Simulation {
     /** Con agua y luz en la calle, y un poste que alcance el solar. */
     private boolean hasServices(Zones.Plot plot) {
         Building building = plot.building();
-        return power.reaches(building, plot.node()) && water.served().contains(plot.node());
+        return last.power.reaches(building, plot.node()) && last.water.served().contains(plot.node());
     }
 }

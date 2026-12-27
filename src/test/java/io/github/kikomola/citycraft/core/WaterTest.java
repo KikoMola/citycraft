@@ -114,7 +114,7 @@ class WaterTest {
         Town town = new Town();
         town.city = town.city.pipe(town.pump.key(), town.street()).pipe(town.drain.key(), town.street());
         for (int row = 20; row < 44; row += 3) {
-            town.city = town.city.build(PLAINS, new RoadOrder(RoadType.STREET, 5, row, 30, row, false));
+            town.city = town.city.build(PLAINS, new RoadOrder(RoadType.STREET, 5, row, 50, row, false));
         }
         town.city = town.city.build(PLAINS, new RoadOrder(RoadType.STREET, 30, 20, 30, 48, false)).pipe(Road.node(30, 48), Road.node(town.streetX, town.row));
         WaterStatus water = town.water();

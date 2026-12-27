@@ -66,6 +66,26 @@ class ZoneTest {
         return city.paint(PLAINS, Zone.INDUSTRY, Road.node(X, Z + 19), Road.node(X + 26, Z + 31));
     }
 
+    /** Calcular aparte lo del turno que viene no cambia nada, aunque se construya entre medias. */
+    @Test
+    void preparingChangesNothing() {
+        City plain = zoned();
+        City ready = plain;
+        Simulation slow = new Simulation(PLAINS);
+        Simulation quick = new Simulation(PLAINS);
+        for (int i = 0; i < 12 * Calendar.STEPS_PER_DAY; i++) {
+            plain = slow.advance(plain, 1);
+            ready = quick.advance(ready, 1);
+            quick.prepare(ready);
+            if (i % 777 == 0) {
+                plain = plain.clear(Road.node(X + 2, Z)).tax(Zone.Group.HOMES, 5 + i % 7);
+                ready = ready.clear(Road.node(X + 2, Z)).tax(Zone.Group.HOMES, 5 + i % 7);
+            }
+        }
+        assertTrue(plain.population() > 0);
+        assertEquals(plain, ready);
+    }
+
     @Test
     void theTownWorks() {
         Landscape landscape = new Landscape(PLAINS, town());

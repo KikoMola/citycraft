@@ -237,6 +237,7 @@ Aprobado por el dueño, en este orden.
    Milenario (30 parques y poca contaminación), Corona Solar (60 días sin carbón) y Gran Noria (50.000 visitantes).
    Hecho.
 6. **Equilibrio, repaso, versión 1.0.0 y wiki.** Un hito más, hacia los 8.000 vecinos, si se ve que se puede llegar.
+   Hecho: se llega a 10.000 con el terreno comprado, y el hito es la megalópolis.
 
 - Las cifras de los logros son orientativas y se ajustan probando.
 - **Desde la 1.0.0 las partidas son compatibles**: las versiones nuevas tienen que abrir las ciudades antiguas.
@@ -533,6 +534,22 @@ Aprobado por el dueño, en este orden.
   por las que va son las que pinta `world/Runways`; si se cambia una, hay que cambiar la otra.
 - La cuesta con la que suben y bajan sale de lo que haya delante de la pista (`Silhouette.height`), y se vuela hacia el lado
   más despejado.
+
+## Decidido en el repaso de la 1.0
+
+- **Un turno se hace con una sola foto de la ciudad** (`Simulation.Look`: luz, agua, cobertura, suelo y tráfico), la del
+  principio. Así `Simulation.prepare` la calcula en otro hilo durante el turno anterior. Si no da tiempo o se construye
+  entre medias, se calcula en el momento y sale lo mismo (`ZoneTest.preparingChangesNothing`). Con 10.000 vecinos, el peor
+  turno pasó de 777 a 9 ms.
+- **El cliente atiende los mensajes en cola** (`ClientCity.inbox`): el que cambia la ciudad espera a que esté calculado su
+  `Outlook`, también aparte, y los de detrás esperan con él. Nada nuevo debe hacer `new Landscape` en el hilo de dibujo.
+- Lo que se anda por las calles desde cada edificio se guarda en la propia `RoadNetwork` (`doors`, `walk`), que no cambia.
+- **Partidas compatibles**: `SaveTest` abre una ciudad de la 1.0.0 (`src/test/resources/partidas`), y ese archivo no se toca.
+  Las carreteras, las zonas, las señales y las estaciones se guardan por su número de orden: lo nuevo va siempre al final.
+  Los edificios van por su nombre. El terreno sale de la semilla, así que tampoco puede cambiar.
+- Por carretera vienen visitantes hasta el 40 % de la autopista, sin pasar del 80 % con lo que ya lleva, y al menos el 10 %
+  (`Tourism.ROAD_*`). Sin ese tope, las diez maravillas dejaban el 90 % del tráfico en atascos.
+- Con 9.000 vecinos se ganan unos 19.000 al día con las diez maravillas puestas; con 6.500, unos 6.700.
 
 ## Decidido en los visitantes
 

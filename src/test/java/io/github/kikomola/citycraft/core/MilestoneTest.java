@@ -19,7 +19,7 @@ class MilestoneTest {
                 assertSame(milestone, Milestone.at(milestone.next().population - 1));
             }
         }
-        assertNull(Milestone.METROPOLIS.next());
+        assertNull(Milestone.MEGALOPOLIS.next());
     }
 
     @Test

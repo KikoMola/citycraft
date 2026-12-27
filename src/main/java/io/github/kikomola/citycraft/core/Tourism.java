@@ -9,6 +9,10 @@ public final class Tourism {
     public static final int SPENDING = 4;
     /** De cada cien que querrian venir, los que lo hacen de cada forma si la hay. */
     static final int BY_ROAD = 20;
+    /** Lo que ocupan de la autopista, en tanto por ciento: como mucho, como poco, y hasta donde la llenan con lo que ya va por ella. */
+    static final int ROAD_MOST = 40;
+    static final int ROAD_LEAST = 10;
+    static final int ROAD_FULL = 80;
     static final int BY_TRAIN = 30;
     static final int BY_BOAT = 20;
     static final int BY_PROPELLER = 20;
