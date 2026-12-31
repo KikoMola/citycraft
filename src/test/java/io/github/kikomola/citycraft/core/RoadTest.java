@@ -317,6 +317,15 @@ class RoadTest {
         assertEquals(Landscape.Paving.BUS, bus.column(x, z - 9).paving());
         Landscape bays = new Landscape(PLAINS, empty().build(PLAINS, order(RoadType.STREET_PARKING, -6, 0, 6, 0)));
         assertEquals(Landscape.Paving.PARKING, bays.column(x, z + 5).paving());
+        // En linea, a un solo lado, y no ocupa mas que una calle.
+        Landscape kerb = new Landscape(PLAINS, empty().build(PLAINS, order(RoadType.STREET_KERB, -6, 0, 6, 0)));
+        assertEquals(Landscape.Paving.PARKING, kerb.column(x, z + 1).paving());
+        assertEquals(Landscape.Paving.ASPHALT, kerb.column(x, z - 2).paving());
+        assertEquals(Landscape.Paving.SIDEWALK, kerb.column(x, z - 4).paving());
+        assertEquals(RoadType.STREET.half, RoadType.STREET_KERB.half);
+        // La de bateria solo queda en las ciudades de antes.
+        assertEquals(RoadType.STREET_KERB, RoadType.STREET.with(RoadType.Extra.PARKING));
+        assertEquals(RoadType.STREET, RoadType.STREET_PARKING.with(RoadType.Extra.NONE));
         // De un sentido, solo a la derecha de quien circula.
         Landscape east = new Landscape(PLAINS, empty().build(PLAINS, order(RoadType.ONE_WAY_BUS, -6, 0, 6, 0)));
         assertEquals(Landscape.Paving.BUS, east.column(x, z + 1).paving());

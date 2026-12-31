@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class WaterTest {
@@ -109,18 +112,47 @@ class WaterTest {
         assertSame(town.city, town.city.pipe(Road.node(5, 5), Road.node(-3, 9)));
     }
 
+    /** Por las calles pasa el agua, pero no la gastan: llega igual a la mas lejana, por muchas que haya. */
     @Test
-    void shortageLeavesTheFarthestDry() {
+    void waterReachesTheFarthestStreet() {
         Town town = new Town();
         town.city = town.city.pipe(town.pump.key(), town.street()).pipe(town.drain.key(), town.street());
+        int before = town.water().demand();
         for (int row = 20; row < 44; row += 3) {
             town.city = town.city.build(PLAINS, new RoadOrder(RoadType.STREET, 5, row, 50, row, false));
         }
         town.city = town.city.build(PLAINS, new RoadOrder(RoadType.STREET, 30, 20, 30, 48, false)).pipe(Road.node(30, 48), Road.node(town.streetX, town.row));
         WaterStatus water = town.water();
-        assertTrue(water.demand() > water.supply());
+        assertTrue(water.places() > 300);
+        assertEquals(before, water.demand());
         assertTrue(water.served().contains(town.street()));
-        assertFalse(water.served().contains(Road.node(5, 20)));
+        assertTrue(water.served().contains(Road.node(5, 20)));
+        assertEquals(0, water.dry());
+    }
+
+    /** Si no hay para todos, se quedan sin ella algunas casas, esten donde esten, pero no las calles ni los servicios. */
+    @Test
+    void shortageSparesTheServices() {
+        Town town = new Town();
+        town.city = town.city.pipe(town.pump.key(), town.street()).pipe(town.drain.key(), town.street());
+        Utilities utilities = town.city.utilities();
+        int level = town.city.roads().level(town.street());
+        List<Building> homes = new ArrayList<>();
+        // Mucho mas de lo que saca la bomba, todas enganchadas por una tuberia a la misma calle.
+        for (int i = 0; i < 40; i++) {
+            Building home = new Building(BuildingKind.APARTMENTS, 4 + i * 2, 10, level);
+            homes.add(home);
+            utilities = utilities.with(home);
+        }
+        Building hospital = new Building(BuildingKind.HOSPITAL, 4, 13, level);
+        utilities = utilities.with(hospital);
+        town.city = town.city.with(town.city.roads(), utilities).pipe(Road.node(4, 12), Road.node(84, 12)).pipe(Road.node(town.streetX, 12), Road.node(town.streetX, town.row));
+        WaterStatus water = town.water();
+        assertTrue(water.demand() > water.supply(), water.demand() + " " + water.supply());
+        assertTrue(water.served().contains(town.street()));
+        assertTrue(water.served().contains(hospital.key()), "el hospital");
+        long wet = homes.stream().filter(home -> water.served().contains(home.key())).count();
+        assertTrue(wet > 0 && wet < homes.size(), "con agua " + wet);
         assertTrue(water.dry() > 0);
     }
 }

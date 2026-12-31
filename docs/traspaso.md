@@ -535,6 +535,18 @@ Aprobado por el dueño, en este orden.
 - La cuesta con la que suben y bajan sale de lo que haya delante de la pista (`Silhouette.height`), y se vuela hacia el lado
   más despejado.
 
+## Decidido en la 1.1
+
+- Sale de lo que contó el dueño tras jugar: costaba arrancar, el agua no llegaba a las puntas, no se veía dónde fallaba la
+  luz y la calle con aparcamiento abultaba demasiado.
+- **El alcance de los servicios** se subió la mitad en `BuildingKind`. A cuántos atienden no ha cambiado.
+- **Las calles llevan agua, pero piden cero** (`WaterStatus`). Con que la red tenga caudal, están servidas. Si no hay para
+  todos los edificios, se reparte por turno (`rank`: servicios y luego los demás) y en un orden fijo, sin mirar la distancia.
+- **`RoadType.STREET_KERB`** sustituye a `STREET_PARKING` en el menú. La vieja no se quita, porque las partidas de la 1.0 la
+  tienen guardada (`isOld`). Es la primera calle con los carriles descentrados: por eso `lanes` y `busLane` preguntan si se va
+  en el sentido del trazado.
+- La capa de la luz es una sola para todas sus herramientas. El mapa del viento solo se pinta donde no hay ninguna zona.
+
 ## Decidido en el repaso de la 1.0
 
 - **Un turno se hace con una sola foto de la ciudad** (`Simulation.Look`: luz, agua, cobertura, suelo y tráfico), la del

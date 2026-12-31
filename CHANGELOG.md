@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 1.1.0
+
+Con lo que ha salido de las primeras partidas largas.
+
+- Todos los servicios llegan un 50 % más lejos, de la basura a los parques. Arrancar una ciudad cuesta bastante menos.
+- Las calles ya no gastan agua: solo la llevan. Antes, si el caudal iba justo, se secaban las más lejanas aunque no viviera
+  nadie en ellas. Ahora el agua llega igual a cualquier calle unida a una torre o una bomba y a un desagüe.
+- Si no hay agua para todos, tampoco cuenta la distancia: se la quedan primero los servicios.
+- Con el aerogenerador en la mano se ve lo mismo que con los postes y la central: las zonas con luz, las que no están
+  unidas y lo que se ha quedado a oscuras. El viento se ve alrededor, y las aspas también se marcan.
+- La calle con aparcamiento es ahora igual de estrecha que una normal, con una fila de plazas en línea a un lado. Un clic
+  con Mejorar la cambia de lado. Las de plazas en batería que ya tengas siguen ahí, y también se pueden cambiar.
+
 ## 1.0.0
 
 - Modo creativo, que se elige al fundar la ciudad: todo abierto desde el principio, dinero sin fin y sin quiebra. No se

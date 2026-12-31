@@ -354,7 +354,7 @@ final class CityRenderer {
         if (route != null) {
             for (Traffic.Leg leg : route.legs()) {
                 Road road = leg.road();
-                double side = (leg.forward() ? 1 : -1) * (road.type().busLane() + shift) / road.length();
+                double side = (leg.forward() ? 1 : -1) * (road.type().busLane(leg.forward() != road.reversed()) + shift) / road.length();
                 double x = -(road.worldZ(1) - road.worldZ(0)) * side;
                 double z = (road.worldX(1) - road.worldX(0)) * side;
                 ribbon.line(road.worldX(0) + x, road.worldZ(0) + z, road.worldX(1) + x, road.worldZ(1) + z, 0.4, color);

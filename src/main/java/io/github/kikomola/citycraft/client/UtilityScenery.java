@@ -69,7 +69,7 @@ final class UtilityScenery implements AutoCloseable {
         this.wires = new TiledMesh(this::wires);
     }
 
-    /** El viento de todo el mapa. No cambia nunca. */
+    /** El viento donde aun no llega ninguna zona de corriente: dentro de ellas se ve lo mismo que con las demas herramientas de la luz. */
     private TiledMesh wind;
     private TiledMesh districts;
     /** El borde de las zonas de corriente: se ve tambien sobre el mapa del viento, que es cuando se elige donde poner un molino. */
@@ -85,6 +85,9 @@ final class UtilityScenery implements AutoCloseable {
     /** Pone al dia las capas. */
     void refresh() {
         layers.values().forEach(TiledMesh::rebuildAll);
+        if (wind != null) {
+            wind.rebuildAll();
+        }
         if (edges != null) {
             edges.rebuildAll();
         }
@@ -192,8 +195,9 @@ final class UtilityScenery implements AutoCloseable {
             if (building.kind() == BuildingKind.WIND && !city.sites().isRising(building.key())) {
                 Vec3 hub = new Vec3(building.centerX(), building.level() + 1 + WorksPainter.HUB, building.centerZ() + 2.4).subtract(eye);
                 double wind = city.terrain().wind(building.centerX(), building.centerZ());
+                boolean marked = city.tool() == Tool.POWER || city.tool() == null && city.view() == View.POWER;
                 for (int blade = 0; blade < 3; blade++) {
-                    blade(out, hub, seconds * (0.3 + 2.2 * wind) + building.x() * 0.7 + blade * Math.PI * 2 / 3);
+                    blade(out, hub, seconds * (0.3 + 2.2 * wind) + building.x() * 0.7 + blade * Math.PI * 2 / 3, marked);
                 }
             }
         }
@@ -201,7 +205,10 @@ final class UtilityScenery implements AutoCloseable {
         buffers.endBatch(RenderType.debugQuads());
     }
 
-    private static void blade(VertexConsumer out, Vec3 hub, double angle) {
+    /** @param marked si se esta viendo la electricidad: entonces van del color de las centrales */
+    private static void blade(VertexConsumer out, Vec3 hub, double angle, boolean marked) {
+        int face = marked ? 0xFF000000 | PLANT : BLADE;
+        int shade = marked ? 0xFF000000 | MapColors.scale(PLANT & 0xFFFFFF, 0.8) : BLADE_SHADE;
         Vec3 along = new Vec3(Math.cos(angle), Math.sin(angle), 0);
         Vec3 across = new Vec3(-Math.sin(angle), Math.cos(angle), 0);
         Vec3 depth = new Vec3(0, 0, 0.35);
@@ -209,10 +216,10 @@ final class UtilityScenery implements AutoCloseable {
         Vec3 rootB = hub.add(across.scale(0.8));
         Vec3 tipA = hub.add(along.scale(BLADE_LENGTH)).add(across.scale(-0.2));
         Vec3 tipB = hub.add(along.scale(BLADE_LENGTH)).add(across.scale(0.2));
-        quad(out, rootA.add(depth), rootB.add(depth), tipB.add(depth), tipA.add(depth), BLADE);
-        quad(out, rootA, rootA.add(depth), tipA.add(depth), tipA, BLADE_SHADE);
-        quad(out, rootB, rootB.add(depth), tipB.add(depth), tipB, BLADE_SHADE);
-        quad(out, rootA, rootB, tipB, tipA, BLADE_SHADE);
+        quad(out, rootA.add(depth), rootB.add(depth), tipB.add(depth), tipA.add(depth), face);
+        quad(out, rootA, rootA.add(depth), tipA.add(depth), tipA, shade);
+        quad(out, rootB, rootB.add(depth), tipB.add(depth), tipB, shade);
+        quad(out, rootA, rootB, tipB, tipA, shade);
     }
 
     /** El humo de las chimeneas, el vapor de la torre y el agua de las fuentes. */
@@ -333,7 +340,7 @@ final class UtilityScenery implements AutoCloseable {
         if (onlyBorders && borders == null) {
             borders = new TiledMesh(this::borders);
         }
-        TiledMesh layer = city.utilityTool().showsWind() ? wind : onlyBorders ? borders : showsDistricts ? districts : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> {
+        TiledMesh layer = onlyBorders ? borders : showsDistricts ? districts : layers.computeIfAbsent(tool, key -> new TiledMesh((out, tile) -> {
             if (key == Tool.ZONES) {
                 zones(out, tile);
             } else {
@@ -346,6 +353,9 @@ final class UtilityScenery implements AutoCloseable {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         Matrix4f view = new Matrix4f(modelView).scale(0.998F).translate((float) -eye.x, (float) -eye.y, (float) -eye.z);
+        if (city.utilityTool().showsWind()) {
+            wind.draw(view, projection);
+        }
         layer.draw(view, projection);
         if (tool == Tool.POWER) {
             if (edges == null) {
@@ -558,8 +568,13 @@ final class UtilityScenery implements AutoCloseable {
             return;
         }
         Landscape landscape = city.landscape();
+        PowerStatus power = landscape.power();
         for (int x = TiledMesh.tileX(tile); x < TiledMesh.tileX(tile) + TiledMesh.SIDE; x += Grid.CELL) {
             for (int z = TiledMesh.tileZ(tile); z < TiledMesh.tileZ(tile) + TiledMesh.SIDE; z += Grid.CELL) {
+                int cell = Road.node(x / Grid.CELL, z / Grid.CELL);
+                if (power.covered().contains(cell) || power.loose().contains(cell)) {
+                    continue;
+                }
                 double wind = landscape.terrain().wind(x + Grid.CELL / 2.0, z + Grid.CELL / 2.0);
                 int color = (int) (0x18 + 0xB0 * wind) << 24 | (wind < 0.33 ? 0x3E6FA3 : wind < 0.66 ? 0x63B7D8 : 0xD9F6FF);
                 float y = (float) Math.max(landscape.terrain().standY(x + 4, z + 4), Terrain.WATER_Y + 1) + 0.6F;

@@ -183,9 +183,11 @@ class TrafficTest {
     void lanesFitTheirRoad() {
         for (RoadType type : RoadType.values()) {
             assertEquals(type.ahead - (type == RoadType.ONE_WAY_BUS ? 1 : 0), type.lanes().length, type.id());
-            for (double lane : type.lanes()) {
-                assertTrue(Math.abs(lane) + 1 <= (type.hasCars() ? type.asphalt : type.sidewalk) && (type.isOneWay() || lane - 1 >= type.median), type.id());
-                assertFalse(type.hasExtra(lane), type.id());
+            for (boolean along : type.isOneWay() ? new boolean[] {true} : new boolean[] {true, false}) {
+                for (double lane : type.lanes(along)) {
+                    assertTrue(Math.abs(lane) + 0.9 <= (type.hasCars() ? type.asphalt : type.sidewalk) && (type.isOneWay() || type == RoadType.STREET_KERB || lane - 1 >= type.median), type.id());
+                    assertFalse(type.hasExtra(along ? lane : -lane), type.id());
+                }
             }
         }
     }
