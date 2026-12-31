@@ -1408,7 +1408,7 @@ public class CityScreen extends Screen {
             inspection(g, city, mouseX, mouseY);
         } else if (free && city.zoneTool().hoverReason() != null) {
             Stall.Reason reason = city.zoneTool().hoverReason();
-            card(g, List.of(Component.translatable(zoneKey(city.zoneTool().hoverZone())), Component.translatable("citycraft.stall.at." + reason.id())),
+            card(g, List.of(Component.translatable(zoneKey(city.zoneTool().hoverZone())), stallText(city.zoneTool().hoverZone(), reason)),
                     reason == Stall.Reason.SOON || reason == Stall.Reason.NO_DEMAND ? 0 : 1, mouseX, mouseY);
         } else if (free && city.landTool().isOpen()) {
             if (city.landTool().hover() >= 0) {
@@ -2091,22 +2091,37 @@ public class CityScreen extends Screen {
             texts.add(Component.translatable("citycraft.hitch." + hitch.id()));
         }
         Stall stall = hitch == null ? city.stall() : null;
+        stallAlert = -1;
         if (stall != null) {
+            stallAlert = stall.cell() < 0 ? -1 : texts.size();
             texts.add(Component.translatable("citycraft.stall." + stall.reason().id(), Component.translatable(groupKey(stall.group())).getString().toLowerCase(Locale.ROOT)));
         }
         int x = 4;
         int y = 4;
+        int room = width - 8 - 8 * 21;
+        int tall = 18;
         for (Component text : texts) {
-            int w = font.width(text) + 16;
-            if (x > 4 && x + w > width - 8 - 8 * 21) {
+            List<FormattedCharSequence> lines = font.split(text, room - 20); // uno muy largo va en dos lineas
+            int w = lines.stream().mapToInt(font::width).max().orElse(0) + 16;
+            int h = 8 + 10 * lines.size();
+            if (x > 4 && x + w > room) {
                 x = 4; // que no se meta debajo de los botones
-                y += 20;
+                y += tall + 2;
+                tall = 18;
             }
-            Ui.panel(g, x, y, w, 18);
-            g.drawString(font, text, x + 8, y + 5, alerts.size() < sure ? Ui.BAD : SOON, false);
-            alerts.add(new int[] {x, y, x + w});
+            Ui.panel(g, x, y, w, h);
+            for (int i = 0; i < lines.size(); i++) {
+                g.drawString(font, lines.get(i), x + 8, y + 5 + 10 * i, alerts.size() < sure ? Ui.BAD : SOON, false);
+            }
+            alerts.add(new int[] {x, y, x + w, y + h});
+            tall = Math.max(tall, h);
             x += w + 3;
         }
+    }
+
+    private static Component stallText(Zone zone, Stall.Reason reason) {
+        BuildingKind kind = BuildingKind.of(zone);
+        return Component.translatable("citycraft.stall.at." + reason.id(), kind.width, kind.depth);
     }
 
     /** Donde acaba cada aviso de arriba. */
@@ -2114,6 +2129,8 @@ public class CityScreen extends Screen {
     private final Map<int[], Component> gifts = new HashMap<>();
     private final List<int[]> alerts = new ArrayList<>();
     private int seenFire;
+    /** Cual de ellos dice que algo no crece, si se sabe donde. */
+    private int stallAlert = -1;
 
     private boolean overAlerts(double mouseX, double mouseY) {
         return alertAt(mouseX, mouseY) >= 0;
@@ -2123,15 +2140,23 @@ public class CityScreen extends Screen {
     private int alertAt(double mouseX, double mouseY) {
         for (int i = 0; i < alerts.size(); i++) {
             int[] box = alerts.get(i);
-            if (mouseX >= box[0] && mouseX < box[2] && mouseY >= box[1] && mouseY < box[1] + 18) {
+            if (mouseX >= box[0] && mouseX < box[2] && mouseY >= box[1] && mouseY < box[3]) {
                 return i;
             }
         }
         return -1;
     }
 
-    /** Un clic en el aviso de incendio lleva la camara a uno, y el siguiente, al siguiente. */
+    /** Un clic en el aviso de incendio lleva la camara a uno, y el siguiente, al siguiente. En el de una zona parada, a ella, con lo que le falta. */
     private boolean pressAlert(ClientCity city, double mouseX, double mouseY) {
+        Stall stall = city.stall();
+        if (stallAlert >= 0 && stall != null && stall.cell() >= 0 && alertAt(mouseX, mouseY) == stallAlert) {
+            city.camera().lookAt(Grid.center(Road.nodeX(stall.cell())), Grid.center(Road.nodeZ(stall.cell())));
+            if (city.tool() != Tool.ZONES) {
+                city.toggleTool(Tool.ZONES);
+            }
+            return true;
+        }
         List<Building> burning = city.city().fires().keySet().stream().sorted().map(city.city().utilities()::building).filter(Objects::nonNull).toList();
         if (burning.isEmpty() || alertAt(mouseX, mouseY) != 0) {
             return false;
