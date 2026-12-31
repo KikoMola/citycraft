@@ -21,6 +21,7 @@ import io.github.kikomola.citycraft.core.MapColors;
 import io.github.kikomola.citycraft.core.PowerStatus;
 import io.github.kikomola.citycraft.core.Road;
 import io.github.kikomola.citycraft.core.Span;
+import io.github.kikomola.citycraft.core.Stall;
 import io.github.kikomola.citycraft.core.Terrain;
 import io.github.kikomola.citycraft.core.Zone;
 import io.github.kikomola.citycraft.world.ServicePainter;
@@ -82,8 +83,20 @@ final class UtilityScenery implements AutoCloseable {
         refresh();
     }
 
+    /** Lo que impide construir en las zonas marcadas, dibujado encima. */
+    private TiledMesh signs;
+    private Map<Integer, Stall.Reason> blocked;
+
+    private void refreshSigns() {
+        blocked = null;
+        if (signs != null) {
+            signs.rebuildAll();
+        }
+    }
+
     /** Pone al dia las capas. */
     void refresh() {
+        refreshSigns();
         layers.values().forEach(TiledMesh::rebuildAll);
         if (wind != null) {
             wind.rebuildAll();
@@ -95,6 +108,7 @@ final class UtilityScenery implements AutoCloseable {
 
     /** Solo la capa de zonas, y solo donde ha cambiado alguna celda. */
     void refreshZones(Collection<Integer> cells) {
+        refreshSigns();
         TiledMesh layer = layers.get(Tool.ZONES);
         if (layer != null) {
             layer.rebuild(cells.stream().map(cell -> Landscape.regions(cell)).flatMap(Collection::stream).toList());
@@ -357,6 +371,12 @@ final class UtilityScenery implements AutoCloseable {
             wind.draw(view, projection);
         }
         layer.draw(view, projection);
+        if (tool == Tool.ZONES && !onlyBorders && !showsDistricts) {
+            if (signs == null) {
+                signs = new TiledMesh(this::signs);
+            }
+            signs.draw(view, projection);
+        }
         if (tool == Tool.POWER) {
             if (edges == null) {
                 edges = new TiledMesh(this::edges);
@@ -542,6 +562,75 @@ final class UtilityScenery implements AutoCloseable {
                     cell(out, city.landscape(), x, z, zone == null ? FREE : 0xA0000000 | color(zone));
                 } else if (zone != null && !city.city().utilities().isFree(cell)) {
                     cell(out, city.landscape(), x, z, 0xC0000000 | color(zone));
+                }
+            }
+        }
+    }
+
+    private static final String[] BOLT = {"   ##", "  ## ", " ##  ", "#####", "  ## ", " ##  ", "##   "};
+    private static final String[] DROP = {"  #  ", "  #  ", " ### ", " ### ", "#####", "#####", " ### "};
+    private static final String[] CROSS = {"     ", "#   #", "## ##", " ### ", "## ##", "#   #", "     "};
+    /** Lo que mide cada punto de un dibujo, en bloques, y lo que se levanta del suelo. */
+    private static final double DOT = 0.9;
+
+    /**
+     * En cada mancha en la que no puede crecer nada, un rayo si falta luz, una gota si falta agua y una cruz si no cabe un
+     * edificio. No van en todas las celdas, para que se lean.
+     */
+    private void signs(BufferBuilder out, int tile) {
+        if (tile == TiledMesh.OUTER) {
+            return;
+        }
+        if (blocked == null) {
+            blocked = Stall.blocked(city.city(), city.landscape(), city.zoneTool().available());
+        }
+        for (int dx = 0; dx < TiledMesh.SIDE / Grid.CELL; dx++) {
+            for (int dz = 0; dz < TiledMesh.SIDE / Grid.CELL; dz++) {
+                int x = TiledMesh.tileX(tile) / Grid.CELL + dx;
+                int z = TiledMesh.tileZ(tile) / Grid.CELL + dz;
+                Stall.Reason reason = blocked.get(Road.node(x, z));
+                if (reason == null || !signed(x, z, reason)) {
+                    continue;
+                }
+                switch (reason) {
+                    case NO_POWER, SHORT_POWER -> sign(out, x, z, BOLT, 0xFFFFD02E);
+                    case NO_WATER, SHORT_WATER -> sign(out, x, z, DROP, 0xFF5CC8FF);
+                    default -> sign(out, x, z, CROSS, 0xFFFF6A55);
+                }
+            }
+        }
+    }
+
+    /** Si le toca llevar el dibujo: una de cada dos celdas en cada sentido, y las que no tengan al lado ninguna que lo lleve. */
+    private boolean signed(int x, int z, Stall.Reason reason) {
+        if (x % 2 == 0 && z % 2 == 0) {
+            return true;
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                boolean before = dz < 0 || dz == 0 && dx < 0;
+                if (blocked.get(Road.node(x + dx, z + dz)) == reason && ((x + dx) % 2 == 0 && (z + dz) % 2 == 0 || before)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void sign(BufferBuilder out, int cellX, int cellZ, String[] rows, int color) {
+        Landscape landscape = city.landscape();
+        for (int i = 0; i < Grid.CELL; i += 2) {
+            for (int j = 0; j < Grid.CELL; j += 2) {
+                patch(out, landscape, cellX * Grid.CELL + i, cellZ * Grid.CELL + j, 0.3, 0xD0141C26);
+            }
+        }
+        for (int row = 0; row < rows.length; row++) {
+            for (int col = 0; col < rows[row].length(); col++) {
+                if (rows[row].charAt(col) == '#') {
+                    double x = Grid.center(cellX) + (col - rows[row].length() / 2.0) * DOT;
+                    double z = Grid.center(cellZ) + (row - rows.length / 2.0) * DOT;
+                    double y = 0.5 + Math.max(landscape.standY(x, z), landscape.standY(x + DOT, z + DOT));
+                    quad(out, new Vec3(x, y, z), new Vec3(x, y, z + DOT), new Vec3(x + DOT, y, z + DOT), new Vec3(x + DOT, y, z), color);
                 }
             }
         }

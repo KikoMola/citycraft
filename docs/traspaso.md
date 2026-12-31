@@ -545,6 +545,10 @@ Aprobado por el dueño, en este orden.
 - **`RoadType.STREET_KERB`** sustituye a `STREET_PARKING` en el menú. La vieja no se quita, porque las partidas de la 1.0 la
   tienen guardada (`isOld`). Es la primera calle con los carriles descentrados: por eso `lanes` y `busLane` preguntan si se va
   en el sentido del trazado.
+- **Zonas paradas** (`Stall`): el dueño no entendía por qué no crecían unas oficinas con demanda. Repetido el caso, faltaban
+  28 m³ de agua de 2.348, y 874 se iban en las calles. Ahora `Stall.blocked` da lo que le falta a cada celda, y
+  `UtilityScenery.signs` lo dibuja. Un hueco entre edificios de la misma zona no se marca: ahí no hay nada que arreglar.
+- `Stall.Reason.FULL` avisa de que piden algo y no queda ni un solar, con una demanda de 60 o más y si no hay nada peor.
 - La capa de la luz es una sola para todas sus herramientas. El mapa del viento solo se pinta donde no hay ninguna zona.
 
 ## Decidido en el repaso de la 1.0

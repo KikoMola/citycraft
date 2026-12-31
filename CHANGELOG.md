@@ -10,6 +10,10 @@ Con lo que ha salido de las primeras partidas largas.
 - Si no hay agua para todos, tampoco cuenta la distancia: se la quedan primero los servicios.
 - Con el aerogenerador en la mano se ve lo mismo que con los postes y la central: las zonas con luz, las que no están
   unidas y lo que se ha quedado a oscuras. El viento se ve alrededor, y las aspas también se marcan.
+- Si una zona está parada, se ve por qué: con la herramienta de Zonas (Z) sale encima un rayo si le falta luz, una gota si
+  le falta agua y una cruz si no cabe un edificio.
+- Un clic en el aviso de arriba lleva a la zona que no crece. Y hay uno nuevo para cuando piden algo y ya no queda sitio.
+- Al dejar el ratón sobre una zona en la que no cabe nada, pone cuántas celdas hacen falta.
 - La calle con aparcamiento es ahora igual de estrecha que una normal, con una fila de plazas en línea a un lado. Un clic
   con Mejorar la cambia de lado. Las de plazas en batería que ya tengas siguen ahí, y también se pueden cambiar.
 
