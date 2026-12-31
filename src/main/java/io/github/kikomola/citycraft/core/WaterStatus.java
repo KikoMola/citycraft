@@ -2,6 +2,7 @@ package io.github.kikomola.citycraft.core;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,18 +30,15 @@ import javax.annotation.Nullable;
  * @param spare   lo que sobra en la red de cada sitio que la pide, o menos de cero si no llega para todos
  */
 public record WaterStatus(Set<Integer> served, int dry, int places, int supply, int drained, int demand, int stopped, int apart, Map<Integer, Integer> spare) {
-    /** Metros cubicos al dia que gasta una celda de calle. */
-    public static final int STREET = 2;
-
     static WaterStatus of(RoadNetwork network, Utilities utilities, PowerStatus power) {
         Map<Integer, Integer> needs = new HashMap<>();
         Map<Integer, List<Integer>> links = new HashMap<>();
         for (Road road : network.roads()) {
             if (road.type().street) {
-                // Un paso elevado no lleva farolas ni gasta agua, aunque la deja pasar.
+                // Por un paso elevado pasa, pero nadie la coge ahi.
                 for (int node : new int[] {road.start(), road.end()}) {
                     if (Road.isGround(node)) {
-                        needs.put(node, STREET);
+                        needs.put(node, 0); // la lleva, pero no la gasta
                     }
                 }
                 link(links, road.start(), road.end());
@@ -88,7 +86,6 @@ public record WaterStatus(Set<Integer> served, int dry, int places, int supply, 
             }
             Set<Integer> grid = walk(List.of(pump.key()), links).keySet();
             seen.addAll(grid);
-            List<Integer> sources = pumps.stream().map(Building::key).filter(grid::contains).toList();
             // Sin desague que se la lleve, el agua no corre.
             int left = Math.min(flow(pumps, grid), flow(drains, grid));
             if (left > 0) {
@@ -96,9 +93,14 @@ public record WaterStatus(Set<Integer> served, int dry, int places, int supply, 
             }
             int over = left - grid.stream().mapToInt(node -> needs.getOrDefault(node, 0)).sum();
             grid.stream().filter(needs::containsKey).forEach(node -> spare.put(node, over));
-            for (int node : sources.size() == 1 ? grid : walk(sources, links).keySet()) {
-                int need = needs.getOrDefault(node, 0);
-                if (need > 0 && need <= left) {
+            if (left <= 0) {
+                continue;
+            }
+            // Da igual lo lejos que este cada uno. Si no hay para todos, primero los servicios, y los demas siempre en el mismo orden.
+            for (int node : grid.stream().filter(needs::containsKey).sorted(Comparator.<Integer>comparingInt(node -> rank(utilities.building(node), needs.get(node)))
+                    .thenComparingLong(node -> Noise.hash(node, 0, 23)).thenComparingInt(node -> node)).toList()) {
+                int need = needs.get(node);
+                if (need <= left) {
                     left -= need;
                     served.add(node);
                 }
@@ -107,6 +109,11 @@ public record WaterStatus(Set<Integer> served, int dry, int places, int supply, 
         return new WaterStatus(served, PowerStatus.missing(needs.keySet(), served, spare.keySet(), utilities), needs.size(), flow(pumps, null), flow(drains, null),
                 needs.values().stream().mapToInt(Integer::intValue).sum(), stopped,
                 (int) Stream.concat(pumps.stream(), drains.stream()).filter(building -> !joined.contains(building.key())).count(), spare);
+    }
+
+    /** El turno de cada uno: las calles, los edificios publicos y los demas. */
+    private static int rank(@Nullable Building building, int need) {
+        return need == 0 || building == null ? 0 : building.kind().zone == null ? 1 : 2;
     }
 
     /** Lo que sobra donde esta un sitio que ya la pide. */

@@ -87,6 +87,18 @@ class RoadUpgradeTest {
         assertTrue(!half.roads().isJunction(Road.node(X + 10, Z)));
     }
 
+    /** Con otro clic, la fila de coches aparcados pasa al otro lado. Y la de bateria de antes se puede estrechar. */
+    @Test
+    void parkingChangesSides() {
+        City city = new City(0, 1_000_000, 0, RoadNetwork.EMPTY, Utilities.EMPTY).build(PLAINS, new RoadOrder(RoadType.STREET_PARKING, X, Z, X + 6, Z, false));
+        City kerb = upgrade(city, X + 3, RoadType.STREET_KERB, true);
+        assertEquals(6, count(kerb, RoadType.STREET_KERB));
+        boolean side = kerb.roads().road(key(X + 3)).reversed();
+        City turned = upgrade(kerb, X + 3, RoadType.STREET_KERB, true);
+        assertEquals(6, count(turned, RoadType.STREET_KERB));
+        assertEquals(!side, turned.roads().road(key(X + 3)).reversed());
+    }
+
     /** Las clases nuevas se guardan igual que las demas. */
     @Test
     void newRoadsSurviveSaving() {

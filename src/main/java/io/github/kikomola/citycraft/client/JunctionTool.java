@@ -120,7 +120,7 @@ public final class JunctionTool {
                 int count = in ? Lanes.arriving(road, node) : Lanes.leaving(road, node);
                 Vec3 out = outward(arm);
                 for (int lane = 0; lane < count; lane++) {
-                    tips.add(new Tip(arm, lane, in, at(road, out, span(network(), node, road) + BACK, road.type().lanes()[lane], in), in ? out.scale(-1) : out));
+                    tips.add(new Tip(arm, lane, in, at(road, out, span(network(), node, road) + BACK, road.type().lanes((road.end() == node) == in != road.reversed())[lane], in), in ? out.scale(-1) : out));
                 }
             }
         }

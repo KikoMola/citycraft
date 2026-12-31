@@ -334,7 +334,7 @@ final class TrafficScenery implements AutoCloseable {
             super(road, forward, done);
             this.kind = kind;
             this.color = color;
-            double[] lanes = road.type().lanes();
+            double[] lanes = road.type().lanes(forward != road.reversed());
             side = lanes[random.nextInt(lanes.length)];
         }
 
@@ -365,7 +365,7 @@ final class TrafficScenery implements AutoCloseable {
 
         /** Sigue por su carril si puede; al girar, coge el de su lado. */
         private double lane(RoadNetwork network) {
-            double[] lanes = next.type().lanes();
+            double[] lanes = next.type().lanes(nextForward != next.reversed());
             if (isCrossing(network, node())) {
                 int arm = Lanes.arm(road, node());
                 int to = Lanes.arm(next, node());
@@ -375,7 +375,7 @@ final class TrafficScenery implements AutoCloseable {
                 }
             }
             if (next.type() == road.type() && next.direction() == road.direction()) {
-                return lanes.length > 1 ? settle(network, lanes) : side;
+                return lanes.length > 1 ? settle(network, lanes) : lanes[0];
             }
             boolean toHighway = next.type().isHighway();
             return lanes[toHighway ? lanes.length - 1 : random.nextInt(lanes.length)];
@@ -383,7 +383,7 @@ final class TrafficScenery implements AutoCloseable {
 
         /** El carril por el que va, de izquierda a derecha. */
         private int lane() {
-            double[] lanes = road.type().lanes();
+            double[] lanes = road.type().lanes(forward != road.reversed());
             int best = 0;
             for (int i = 1; i < lanes.length; i++) {
                 best = Math.abs(lanes[i] - side) < Math.abs(lanes[best] - side) ? i : best;
@@ -482,7 +482,7 @@ final class TrafficScenery implements AutoCloseable {
             this.line = line;
             this.route = route;
             this.leg = leg - 1;
-            side = road.type().busLane();
+            side = road.type().busLane(forward != road.reversed());
         }
 
         @Override
@@ -492,7 +492,7 @@ final class TrafficScenery implements AutoCloseable {
             Traffic.Leg after = route.legs().get((leg + 1) % route.legs().size());
             next = after.road();
             nextForward = after.forward();
-            nextSide = next.type().busLane();
+            nextSide = next.type().busLane(nextForward != next.reversed());
         }
 
         @Override

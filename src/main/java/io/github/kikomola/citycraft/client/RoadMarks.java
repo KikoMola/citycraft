@@ -318,6 +318,10 @@ final class RoadMarks implements AutoCloseable {
         void paint() {
             switch (type) {
                 case STREET -> dash(0);
+                case STREET_KERB -> {
+                    dash(RoadType.KERB_AXIS * way());
+                    bays(way() > 0 ? type.extraFrom : -type.extraTo, way() > 0 ? type.extraTo : -type.extraFrom, 2);
+                }
                 case STREET_PARKING -> {
                     dash(0);
                     bays(type.extraFrom, type.extraTo, 3);
@@ -440,7 +444,7 @@ final class RoadMarks implements AutoCloseable {
                 return;
             }
             int arm = Lanes.arm(nearest(approach.node), approach.node);
-            double[] lanes = type.lanes();
+            double[] lanes = type.lanes(atEnd != road.reversed());
             for (int lane = 0; lane < lanes.length; lane++) {
                 boolean left = false;
                 boolean ahead = false;
@@ -610,7 +614,8 @@ final class RoadMarks implements AutoCloseable {
             // Solo se detiene quien llega al cruce: por la derecha, o por toda la calzada si es de un sentido.
             double gap = Math.max(type.median, 0.2);
             if (!type.isOneWay()) {
-                across(approach.clear + STOP_FROM, approach.clear + STOP_TO, atEnd ? gap : -type.crossing() + 0.2, atEnd ? type.crossing() - 0.2 : -gap, atEnd);
+                double axis = type == RoadType.STREET_KERB ? RoadType.KERB_AXIS * way() : 0;
+                across(approach.clear + STOP_FROM, approach.clear + STOP_TO, atEnd ? axis + gap : -type.crossing() + 0.2, atEnd ? type.crossing() - 0.2 : axis - gap, atEnd);
             } else if (atEnd != road.reversed()) {
                 across(approach.clear + STOP_FROM, approach.clear + STOP_TO, -type.crossing() + 0.2, type.crossing() - 0.2, atEnd);
             }

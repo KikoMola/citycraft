@@ -34,10 +34,10 @@ class ServiceTest {
 
     @Test
     void itReachesAlongTheStreets() {
-        City city = with(with(street(60, BuildingKind.INCINERATOR), BuildingKind.HOUSE, X + 30), BuildingKind.HOUSE, X + 58);
+        City city = with(with(street(75, BuildingKind.INCINERATOR), BuildingKind.HOUSE, X + 58), BuildingKind.HOUSE, X + 75);
         Coverage coverage = coverage(city);
-        assertTrue(coverage.serves(Service.GARBAGE, Road.node(X + 30, Z - 2)));
-        assertFalse(coverage.serves(Service.GARBAGE, Road.node(X + 58, Z - 2)), "demasiado lejos");
+        assertTrue(coverage.serves(Service.GARBAGE, Road.node(X + 58, Z - 2)));
+        assertFalse(coverage.serves(Service.GARBAGE, Road.node(X + 75, Z - 2)), "demasiado lejos");
         assertEquals(1, coverage.missing(Service.GARBAGE));
         // Cortar la calle deja sin servicio aunque quede cerca.
         Road cut = city.roads().at(Road.node(X + 15, Z)).getFirst();

@@ -20,7 +20,7 @@ public enum RoadType {
     ONE_WAY_DOUBLE(2, 0, true, true, 45, 0, 3, 4, 4, 2),
     /** Tres carriles por sentido. Una viene de fuera, y se puede alargar. No da a ella ningun edificio. */
     HIGHWAY(3, 3, false, true, 220, 2, 12, 12, 12, 1),
-    /** Una calle con aparcamiento en bateria a los dos lados. */
+    /** Una calle con aparcamiento en bateria a los dos lados. Ya no se traza: queda para las ciudades de la 1.0. */
     STREET_PARKING(STREET, Extra.PARKING, 70, 3, 3, 8, 10, 12),
     /** Una avenida con aparcamiento en linea a los dos lados. */
     AVENUE_PARKING(AVENUE, Extra.PARKING, 140, 7, 7, 9, 12, 12),
@@ -54,7 +54,9 @@ public enum RoadType {
     /** Una autopista que apenas se oye. */
     HIGHWAY_WALLS(HIGHWAY, Extra.WALLS, 300, 12, 11, 12, 12, 12),
     /** Una via de tren, siempre doble. No se junta con las carreteras: las cruza por encima o por debajo. */
-    RAIL(1, 1, false, true, 130, 0, 4, 4, 4, 1);
+    RAIL(1, 1, false, true, 130, 0, 4, 4, 4, 1),
+    /** Una calle con una fila de aparcamiento en linea, a la derecha segun se traza. No ocupa mas que una calle. */
+    STREET_KERB(STREET, Extra.PARKING, 55, 3, 1, 3, 4, 4);
 
     /** Lo que puede llevar una carretera ademas de sus carriles. */
     public enum Extra {
@@ -152,11 +154,16 @@ public enum RoadType {
     @Nullable
     public RoadType with(Extra wanted) {
         for (RoadType type : values()) {
-            if (type.base == base && type.extra == wanted) {
+            if (type.base == base && type.extra == wanted && !type.isOld()) {
                 return type;
             }
         }
         return null;
+    }
+
+    /** Si solo queda en las ciudades de antes. */
+    public boolean isOld() {
+        return this == STREET_PARKING;
     }
 
     /** Lo deprisa que se va, comparado con una calle. */
@@ -188,13 +195,22 @@ public enum RoadType {
 
     private static final double[][] LANES = {{1.5}, {2.5, 5.5}, {0}, {-1.5, 1.5}, {4, 7, 10}};
 
-    /** Por donde va el centro de cada carril de un sentido, a la derecha del eje segun se circula. */
+    /** Donde va la raya que separa los dos sentidos de una calle con coches a un solo lado. */
+    public static final double KERB_AXIS = -1.05;
+
+    /** Por donde va el centro de cada carril de un sentido, a la derecha del eje segun se circula. @param along en el sentido del trazado, o en el contrario */
+    public double[] lanes(boolean along) {
+        return this == STREET_KERB && !along ? new double[] {2.1} : lanes();
+    }
+
+    /** Los del sentido del trazado, que casi siempre son iguales que los del contrario. */
     public double[] lanes() {
         if (ring > 0) {
             return ring == 2 ? new double[] {0} : new double[] {-2, 2};
         }
         return switch (this) {
             case ONE_WAY_PARKING -> new double[] {-1};
+            case STREET_KERB -> new double[] {0};
             case ONE_WAY_BUS -> new double[] {-1.5};
             case RAMP -> LANES[2];
             case AVENUE_TRAM -> new double[] {5.5, 8.5};
@@ -208,8 +224,8 @@ public enum RoadType {
     }
 
     /** Por donde va el autobus: por su carril si lo hay, y si no por el de la derecha. */
-    public double busLane() {
-        double[] lanes = lanes();
+    public double busLane(boolean along) {
+        double[] lanes = lanes(along);
         return extra == Extra.BUS ? (extraFrom + extraTo) / 2.0 : lanes[lanes.length - 1];
     }
 
@@ -249,7 +265,7 @@ public enum RoadType {
 
     /** Si no es igual por los dos lados, y entonces cuenta en que sentido se trazo. */
     public boolean hasSides() {
-        return isOneWay() || extra == Extra.TRAM_SIDE;
+        return isOneWay() || extra == Extra.TRAM_SIDE || this == STREET_KERB;
     }
 
     /** Si a cierta distancia del eje va el aparcamiento, el carril bus o la via. @param side a la derecha del que circula; negativo, a la izquierda */
